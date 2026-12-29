@@ -1,4 +1,5 @@
 // Late bootstrap: session restore, service worker, URL params.
+import { t } from "./i18n/index.js";
 import { platform } from "./platform/index.js";
 import { registerServiceWorker } from "./platform/pwa.js";
 import { log } from "./core/log.js";
@@ -42,8 +43,8 @@ export async function boot(app) {
   if (studio === "export") app.run("file.export"); // legacy launcher shortcut: Export is a popup now
 
   // optional update check (off by default, at most once a day)
-  // the MCP server for coding agents (desktop app, off by default; mcp/host.js)
-  if (app.prefs.mcpServer && window.__TAURI__) setTimeout(() => import("./mcp/host.js").then((m) => m.autoStartMcp(app)).catch(() => {}), 1500);
+  // the MCP server for coding agents (desktop app, off by default, main window only; mcp/host.js)
+  if (!popout && app.prefs.mcpServer && window.__TAURI__) setTimeout(() => import("./mcp/host.js").then((m) => m.autoStartMcp(app)).catch(() => {}), 1500);
   setTimeout(() => import("./ui/update-check.js").then((m) => m.maybeAutoCheck(app)).catch(() => {}), 4000);
 
   // returning from "Sign in with OpenRouter"
@@ -92,9 +93,9 @@ export async function boot(app) {
       onUpdate: async (applyUpdate) => {
         const { confirmDialog } = await import("./ui/dialogs.js");
         const ok = await confirmDialog({
-          title: "Update available",
-          message: "A new version of OpenFini is ready. Your work is autosaved on this device and will be restored after the update.",
-          ok: "Update now",
+          title: t("Update available"),
+          message: t("A new version of OpenFini is ready. Your work is autosaved on this device and will be restored after the update."),
+          ok: t("Update now"),
           cancel: "Later",
         });
         if (ok) {

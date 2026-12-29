@@ -10,7 +10,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRelay, sameOriginAllowed, safeStaticPath, lanAddresses, parseArgs } from "../../scripts/relay.mjs";
-import { selfSignedCert } from "../../scripts/relay-tls.mjs";
+import { selfSignedCert, serialNumber } from "../../scripts/relay-tls.mjs";
 import { TestWebSocket } from "./ws-client.js";
 import { CollabSession } from "../../app/src/collab/session.js";
 import { createRelayTransport, relayCandidates } from "../../app/src/collab/transport.js";
@@ -116,6 +116,13 @@ test("relay --serve-app: static files, no path traversal, same-origin pages may 
   assert.equal(sameOriginAllowed("https://[::1]:8787", "[::1]:8787"), true);
   assert.equal(sameOriginAllowed("http://192.168.1.20:8787", "192.168.1.20:9999"), false);
   assert.equal(sameOriginAllowed("http://attacker.example:8787", "attacker.example:8787"), false);
+});
+
+test("certificate: the serial number never starts with a zero byte", () => {
+  for (let first = 0; first < 256; first++) {
+    const [byte] = serialNumber(Buffer.from([first, 1]));
+    assert.ok(byte > 0 && byte < 0x80, `${first} becomes ${byte}`);
+  }
 });
 
 test("relay: one port answers plain http and TLS (self-signed certificate)", async (t) => {

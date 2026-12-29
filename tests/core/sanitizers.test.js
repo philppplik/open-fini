@@ -6,7 +6,7 @@ import { buildPanelDocument } from "../../app/src/extensions/html.js";
 import { parseHtmlTable } from "../../app/src/engine/layout/table-model.js";
 import { renderMarkdown } from "../../app/src/engine/web/markdown.js";
 import { compactCss } from "../../app/src/engine/web/tpl/shared.js";
-import { uid } from "../../app/src/core/util.js";
+import { h, uid } from "../../app/src/core/util.js";
 import { newId } from "../../app/src/platform/popout.js";
 import { makeId } from "../../app/src/ai/util.js";
 
@@ -56,4 +56,12 @@ test("generated ids are well-formed and unique", () => {
   assert.match(newId(), /^[0-9a-z]+$/);
   assert.notEqual(newId(), newId());
   assert.match(makeId("x"), /^x_[0-9a-z]+$/);
+});
+
+test("h() refuses anything that is not a plain element name before it reaches the page", () => {
+  for (const bad of ["<img src=x onerror=alert(1)>", "a b", " div", "svg:script", ["script x"]]) assert.throws(() => h(bad), /needs an element name/, String(bad));
+});
+
+test("fenced code loses at most the indent of its fence", () => {
+  assert.match(renderMarkdown("  ```\n  two\n    four\n one\nnone\n  ```").html, /<code[^>]*>two\n  four\none\nnone/);
 });

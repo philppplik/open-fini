@@ -92,7 +92,7 @@ export function registerFileCommands(app) {
         return (await import("../ui/doctor-dialog.js")).damagedFileDialog(app, file, err);
       }
       if (doc.formatNotes?.length) app.toast(doc.formatNotes.join(" "), doc.formatNewer ? "warning" : "primary", doc.formatNewer ? 12000 : 6000);
-      if (!doc.name || doc.name === "Untitled") doc.name = file.name.replace(/\.ofini$/i, "");
+      if (!doc.name || ["Untitled", t("Untitled")].includes(doc.name)) doc.name = file.name.replace(/\.ofini$/i, "");
       doc.path = file.path || null;
       if (file.handle) doc.handle = file.handle; // File System Access: Save writes back to this file
       doc.saved = true;
@@ -149,12 +149,12 @@ export function registerFileCommands(app) {
     if (!doc) return;
     if (doc.formatNewer && !doc.formatNewerAck) {
       // the file came from a newer OpenFini: saving with this version can drop what it does not understand
-      const ok = await confirmDialog({ title: "Saved by a newer version", message: `“${doc.name}” was saved by a newer version of OpenFini. Saving it here may remove features this version cannot show. Use Save As to keep the original untouched, or continue.`, ok: "Save anyway", cancel: "Cancel" });
+      const ok = await confirmDialog({ title: "Saved by a newer version", message: t("“{name}” was saved by a newer version of OpenFini. Saving it here may remove features this version cannot show. Use Save As to keep the original untouched, or continue.", { name: doc.name }), ok: "Save anyway", cancel: "Cancel" });
       if (!ok) return;
       doc.formatNewerAck = true;
     }
     if (a.studio === "code" && a.prefs.codeFormatOnSave && a.codeUI?.built) a.codeUI.editors.format();
-    a.status("Saving…");
+    a.status(t("Saving…"));
     try {
       // an image opened from a Code studio project is written back into that project (ui/code/asset-edit.js)
       if (doc.assetLink && !forceDialog) return void (await (await import("../ui/code/asset-edit.js")).saveAssetBack(a, doc));
@@ -166,12 +166,17 @@ export function registerFileCommands(app) {
     }
   }
   async function writeOfini(a, doc, forceDialog) {
-    const bytes = await activity.run({ label: t("Saving “{name}”…", { name: doc.name }) }, () => saveOfini(doc));
+    // the file holds the name it is saved under, so the content is made once the name is known
+    let bytes = null;
+    const bytesFor = async (name) => (bytes = await activity.run({ label: t("Saving “{name}”…", { name }) }, () => saveOfini(doc, { fileName: name })));
     let res;
-    if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, bytes);
+    if (doc.path && platform.isDesktop && !forceDialog) res = await platform.saveFileTo(doc.path, await bytesFor(doc.path.split(/[\\/]/).pop()));
     // browser: write to the file it was opened from or last saved to; ask again when that is not allowed any more
-    else if (doc.handle && !forceDialog) res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
-    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytes, mime: OFINI_MIME, filters: SAVE_FILTERS });
+    else if (doc.handle && !forceDialog) {
+      await bytesFor(doc.handle.name);
+      res = await platform.saveFileTo(doc.handle, bytes).catch(() => null);
+    }
+    if (!res) res = await platform.saveFile({ suggestedName: downloadName(doc.name, "ofini"), bytesFor, mime: OFINI_MIME, filters: SAVE_FILTERS });
     if (!res) return;
     if (res.path) doc.path = res.path;
     if (res.handle) doc.handle = res.handle;

@@ -9,7 +9,7 @@
 //   openAiSettings(app, tab)                    opens Settings at Artificial intelligence ▸ tab
 // Invariants: one panel instance per tab and app (they subscribe to vibeStore once); remounting just moves the element.
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { vibeStore } from "../../vibe/store.js";
 import { getVibeHub } from "../../vibe/hub.js";
 
@@ -31,6 +31,7 @@ const LOADERS = {
   logging: () => import("./panel-ailog.js").then((m) => m.createLogPanel),
 };
 
+const MAIN_ONLY = new Set(["computer", "mcp"]); // the native side takes their commands from the main window only
 const cache = new WeakMap(); // app → { panels: Map, vs }
 
 /** Opens Settings ▸ Artificial intelligence at one page. */
@@ -74,13 +75,17 @@ export function aiSettingsPanel(app, tab) {
   (async () => {
     try {
       await vibeStore.load();
+      if (MAIN_ONLY.has(tab) && globalThis.window?.__TAURI__ && !(await import("../../platform/native-door.js")).isMainWindow()) {
+        root.replaceChildren((await import("./native-help.js")).sideWindowCard(app, tab));
+        return;
+      }
       st.vs ||= settingsVs(app);
       if (!st.panels.has(tab)) st.panels.set(tab, (await LOADERS[tab]())(st.vs));
       const p = st.panels.get(tab);
       root.replaceChildren(p.el);
       p.show?.();
     } catch (err) {
-      root.replaceChildren(h("div.of-empty", err?.message || String(err)));
+      root.replaceChildren(h("div.of-empty", tm(err?.message || String(err))));
     }
   })();
   return root;

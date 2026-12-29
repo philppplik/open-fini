@@ -10,7 +10,7 @@ import { PANELS, registerPanel } from "../ui/panels/index.js";
 import { STUDIOS, onStudioRegistered } from "../studios/index.js";
 import { validateManifest, checkPackageFiles, API_VERSION, STUDIO_IDS } from "./manifest.js";
 import { localizeManifest, loadMessages } from "./i18n.js";
-import { localeTag, t, N_ } from "../i18n/index.js";
+import { localeTag, t, t as tr, N_ } from "../i18n/index.js";
 import { createDispatcher, RpcError, v } from "./rpc.js";
 import { classifyTool, vibeToolName, findShortcutConflict, hasPermission, originOf } from "./permissions.js";
 import { buildMainDocument, buildPanelDocument } from "./html.js";
@@ -247,7 +247,7 @@ export class ExtensionHost extends Emitter {
     for (const t of c.themes) {
       const tid = `x${[...ext.id].reduce((h, ch) => ((h << 5) + h + ch.charCodeAt(0)) >>> 0, 5381).toString(36).slice(0, 5)}-${slugId(t.id)}`.slice(0, 40).replace(/-+$/, "");
       try {
-        const off = registerTheme({ id: tid, name: t.label, group: ext.name, description: `From the extension ${ext.name}`, light: { vars: t.light }, dark: { vars: t.dark } }, { replace: true });
+        const off = registerTheme({ id: tid, name: t.label, group: ext.name, description: tr("From the extension {name}", { name: ext.name }), light: { vars: t.light }, dark: { vars: t.dark } }, { replace: true });
         ext.unreg.push(off);
       } catch (err) {
         this.#log(ext, "warn", `Theme “${t.label}” was rejected: ${err.message}`);
@@ -883,10 +883,10 @@ export class ExtensionHost extends Emitter {
       for (const t of tools) {
         out.push({
           name: vibeToolName(ext.id, t.name),
-          description: `${t.description} (extension tool from “${ext.name}”)`,
+          description: /* i18n-ignore: the model reads it */ `${t.description} (extension tool from “${ext.name}”)`,
           inputSchema: t.inputSchema,
           origin: { type: "extension", id: ext.id, name: ext.name },
-          needsApproval: () => `Run the tool “${t.name}” from the extension “${ext.name}”?`,
+          needsApproval: () => tr("Run the tool “{tool}” from the extension “{name}”?", { tool: t.name, name: ext.name }),
           run: async (input) => {
             await this.activate(ext.id);
             const { validateSchema } = await import("../ai/agent.js");

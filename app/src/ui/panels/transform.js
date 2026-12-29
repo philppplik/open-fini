@@ -1,4 +1,5 @@
 // Transform panel: position, size, rotation, alignment and arrangement of the selection.
+import { t } from "../../i18n/index.js";
 import { h, frameScheduler, deg, rad } from "../../core/util.js";
 import { translate, scaleAbout, rotateAbout, decompose } from "../../core/math.js";
 import { pageBoundsOf, captureTransform, applyPageDelta, transformKeys } from "../../core/transform.js";
@@ -87,7 +88,7 @@ export function createTransformPanel(app) {
     group("distribute.h", "distribute.v", "arrange.flipH", "arrange.flipV", "arrange.rotateCCW", "arrange.rotateCW"),
     group("arrange.front", "arrange.forward", "arrange.backward", "arrange.back", "arrange.group", "arrange.ungroup"),
   );
-  const el = h("div.of-panel", section("Transform", body), section("Align & Arrange", alignBox));
+  const el = h("div.of-panel", section("Transform", body), section(t("Align & Arrange"), alignBox));
 
   function sync() {
     const nodes = topLevelSelection(app);

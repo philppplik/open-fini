@@ -1,7 +1,8 @@
 // Brush, Pencil, Eraser and the Pixel fill (loaded on demand, see lazy-pixel-tool.js).
 import { StrokeEngine } from "../../engine/brush.js";
 import { floodFill, Mask } from "../../engine/pixel/index.js";
-import { paintTarget, toLayer, layerSpaceMask, commitPixelEdit } from "../../core/pixel.js";
+import { toLayer, layerSpaceMask, filledAll } from "../../core/pixel.js";
+import { toolTarget, commitTarget, dropTarget } from "./pixel-target.js";
 import { brightness } from "../../core/color.js";
 import { ctx2d } from "../../core/doc.js";
 import { PixelToolImpl } from "./lazy-pixel-tool.js";
@@ -46,9 +47,8 @@ export class PaintImpl extends PixelToolImpl {
 
   pointerDown(e) {
     const app = this.app;
-    const t = paintTarget(app);
+    const t = toolTarget(app, e, this.erase ? {} : { create: "over" });
     if (!t) return;
-    if (t.locked) return app.toast("This layer is locked.", "warning");
     this.t = t;
     const mask = layerSpaceMask(app, t);
     this.engine = new StrokeEngine(t.canvas, { ...this.#settings(t), mask });
@@ -84,14 +84,14 @@ export class PaintImpl extends PixelToolImpl {
     if (!this.engine) return;
     const edit = this.engine.end();
     this.engine = null;
-    commitPixelEdit(this.app, this.t, edit, this.erase ? "Erase" : "Paint");
+    commitTarget(this.app, this.t, edit, this.erase ? "Erase" : "Paint");
     this.app.doc.touch(this.t.node);
     this.app.requestRender();
     this.app.emit("pixels");
   }
 
   cancel() {
-    this.engine = null;
+    this.pointerUp(); // what is on the layer already stays, as an undo step
   }
 
   keyDown(ev) {
@@ -135,20 +135,19 @@ export class PaintImpl extends PixelToolImpl {
 
 /** Flood-fills the active pixel layer at the event position with the foreground color. */
 export function pixelFill(app, e, opts) {
-  const t = paintTarget(app);
+  const t = toolTarget(app, e, { create: "new" });
   if (!t) return;
-  if (t.locked) return app.toast("This layer is locked.", "warning");
   const [lx, ly] = toLayer(t, e.x, e.y);
   const W = t.canvas.width;
   const H = t.canvas.height;
-  if (lx < 0 || ly < 0 || lx >= W || ly >= H) return;
+  if (lx < 0 || ly < 0 || lx >= W || ly >= H) return dropTarget(app, t);
   const img = t.ctx.getImageData(0, 0, W, H);
   const before = new Uint8ClampedArray(img.data);
   const selMask = layerSpaceMask(app, t);
   const mask = selMask ? Mask.fromAlpha(ctx2d(selMask).getImageData(0, 0, W, H)) : undefined;
   const color = t.isMask ? (brightness(app.style.primary) >= 0.5 ? "#ffffff" : "#000000") : app.style.primary;
   const rect = floodFill(img, lx, ly, color, { tolerance: opts.tolerance, contiguous: opts.contiguous, antialias: opts.antialias !== false, grow: opts.grow, mask, opacity: app.brush.opacity });
-  if (!rect.width) return;
+  if (!rect.width) return dropTarget(app, t);
   t.ctx.putImageData(img, 0, 0);
   const rb = t.ctx.getImageData(rect.x, rect.y, rect.width, rect.height);
   // build the "before" patch from the saved copy
@@ -157,7 +156,8 @@ export function pixelFill(app, e, opts) {
     const srcOff = ((rect.y + y) * W + rect.x) * 4;
     bp.data.set(before.subarray(srcOff, srcOff + rect.width * 4), y * rect.width * 4);
   }
-  commitPixelEdit(app, t, { x: rect.x, y: rect.y, before: bp, after: rb }, "Fill");
+  commitTarget(app, t, { x: rect.x, y: rect.y, before: bp, after: rb }, "Fill");
+  if (!mask && rect.width === W && rect.height === H && !t.isMask && !before.some((v, i) => i % 4 === 3 && v)) filledAll(app, t.node);
   app.doc.touch(t.node);
   app.requestRender();
 }

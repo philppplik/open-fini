@@ -366,6 +366,7 @@ function cameraFields(plan, id, f, path) {
 
 async function build(plan, shapes, spec, parent, path, budget) {
   if (!isObj(spec)) bad(path, "needs an object such as {\"type\":\"box\",\"size\":[1,1,1],\"on\":\"ground\"}.");
+  spec = tidy(plan, spec, path);
   if (++budget.n > LIMITS.objects) fail("limit", `At most ${LIMITS.objects} objects in one call. For many equal things, make one and use world_arrange with action scatter, grid or circle.`);
   const type = String(spec.type ?? (spec.children ? "group" : ""));
   if (!OBJECT_TYPES.includes(type)) bad(`${path}.type`, type ? `“${type}” is not a type.${type === "text" ? " World has no 3D text yet: draw the letters as an SVG path and use extrude." : ""}` : "is missing.", { hint: `Types: ${OBJECT_TYPES.join(", ")}.` });
@@ -464,6 +465,59 @@ const names = (plan, ids) => `${ids.slice(0, 5).map((id) => label(plan.node(id))
 const unknownFields = (o, allowed, path) => {
   for (const k of Object.keys(o)) if (!allowed.includes(k)) bad(`${path}.${k}`, `there is no “${k}” here. Known: ${allowed.join(", ")}.`);
 };
+
+/** Everyday names of types, and fields that say the type under another name. */
+const TYPE_WORDS = { cube: "box", cuboid: "box", ball: "sphere", ground: "plane", floor: "plane", cylindre: "cylinder", ring: "torus", donut: "torus", lamp: "light", pointlight: "light", spotlight: "spot", sunlight: "sun", directional: "sun" };
+const typeWord = (v) => {
+  const low = String(v ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  return OBJECT_TYPES.includes(low) ? low : TYPE_WORDS[low.replace(/-/g, "")];
+};
+/** How a new object was meant when its spec nearly fits. Nothing exists yet, so the worst case is one object to correct. */
+function tidy(plan, spec, path) {
+  const s = { ...spec };
+  const say = (text) => plan.note(`${path}: ${text}`);
+  let type = typeWord(s.type);
+  if (s.type === undefined && !s.children) {
+    for (const k of ["kind", "shape", "primitive", "geometry", "object"]) {
+      if (typeof s[k] === "string" && (type = typeWord(s[k]))) {
+        delete s[k];
+        break;
+      }
+    }
+    // "Tree 3", "pine tree": the last word of the name is a type
+    type ||= typeWord(String(s.name || "").replace(/[\s_-]*\d+$/, "").split(/[\s_-]+/).pop());
+    if (type) say(`has no type; made a ${type}`);
+  }
+  if (type) s.type = type;
+  else return s;
+  if (num(s.rotation)) {
+    s.rotation = [0, s.rotation, 0];
+    say(`rotation is [x, y, z]; turned it ${s.rotation[1]}° about the vertical`);
+  }
+  // a flat thing with a thickness: [width, thickness, depth] or [width, depth, 0]
+  if (["plane", "grid", "terrain"].includes(type) && Array.isArray(s.size) && s.size.length === 3 && s.size.every(num)) {
+    const [x, y, z] = s.size;
+    s.size = y <= Math.min(x, z) ? [x, z] : [x, y];
+    say(`the size of a ${type} is [width, depth]; used ${JSON.stringify(s.size)}`);
+  }
+  const extra = type === "camera" ? CAMERA : ["light", "sun", "spot"].includes(type) ? LIGHT : [];
+  const known = (k) => k === "type" || k === "target" || COMMON.includes(k) || extra.includes(k) || k === "of" || k in (PRIM_PARAMS[type] || GENERATORS[type]?.params || DRAWN[type]?.params || {}) || (PRIM_PARAMS[type] && k in SAME);
+  const odd = Object.keys(s).filter((k) => !known(k));
+  if (odd.length) {
+    for (const k of odd) delete s[k];
+    say(`a ${type} has no ${odd.join(", ")}; left out${extra === LIGHT ? ". Brightness is power" : ""}. It has: ${[...Object.keys(PRIM_PARAMS[type] || GENERATORS[type]?.params || DRAWN[type]?.params || {}), ...extra, ...COMMON].join(", ")}`);
+  }
+  if (typeof s.material === "string" && s.material[0] !== "#") {
+    try {
+      materialFor(plan, s.material, `${path}.material`);
+    } catch (e) {
+      if (!(e instanceof CapabilityError) || e.code !== "not_found") throw e;
+      say(`there is no material “${s.material}”; it is plain for now. Similar: ${suggest(s.material).slice(0, 6).map((m) => m.ref).join(", ")}, or #rrggbb`);
+      delete s.material;
+    }
+  }
+  return s;
+}
 
 export async function planCreate(ctx, a) {
   const plan = new Plan(worldOf(ctx));

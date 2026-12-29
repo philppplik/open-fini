@@ -21,6 +21,7 @@
 //   isUnread(thread, seenAt, myId) → boolean     a message by someone else after `seenAt`
 //   threadLastActivity(thread) → ms
 //   anchorLabel(anchor, model) → string          "Sticky note “Ideas”", "Deleted element “…”", "Page 2"
+import { t } from "../../i18n/index.js";
 const N_ = (s) => s; // marks text for the i18n extractor (this module does not import the i18n runtime)
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -179,7 +180,7 @@ export function describeBoardAnchor(anchor, model) {
   const point = pin ? { x: r1(pin.x), y: r1(pin.y) } : anchor.pin || null;
   if (!id) return { exists: !!pin, board: "point", ...(page ? { page } : {}), ...(point ? { point } : {}) };
   const el = model?.elements?.[id];
-  if (!el) return { exists: false, board: "element", elementId: id, ...(page ? { page } : {}), ...(point ? { point } : {}), note: "The element was deleted; the comment stays at its last position." };
+  if (!el) return { exists: false, board: "element", elementId: id, ...(page ? { page } : {}), ...(point ? { point } : {}), note: t("The element was deleted; the comment stays at its last position.") };
   const b = { x: r1(num(el.x)), y: r1(num(el.y)), w: r1(num(el.w)), h: r1(num(el.h)) };
   const text = elementLabel(el);
   return { exists: true, board: "element", elementId: id, elementType: el.type, ...(text ? { text } : {}), bounds: b, ...(page ? { page } : {}), ...(point ? { point } : {}) };

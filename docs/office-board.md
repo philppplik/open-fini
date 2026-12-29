@@ -30,9 +30,15 @@ selection, `Shift+1` zooms to fit, `Mod+0` / `Mod+=` / `Mod+-` zoom, `Mod+wheel`
 change pages. `Shift` keeps proportions while resizing, snaps rotation to 15° and lines to 15° steps.
 
 * **Selection**: click, `Shift`-click, marquee; eight resize handles and a rotation handle; lines and arrows show their
-  end points instead (drag an end onto a shape to connect it).
+  end points instead (drag an end onto a shape to connect it). The element under the pointer comes first, also inside a
+  selected frame. `Escape` takes back a gesture that is still running.
+* **Frames**: what lies inside a frame when it is drawn, inserted or dropped belongs to it and moves with it. Align and
+  distribute treat a group, and a frame with its content, as one.
 * **Connectors**: an arrow or line started or ended on a shape binds to it and follows when the shape moves, resizes
   or rotates. The end point sits on the shape's outline (rectangle, ellipse or diamond).
+  A frame takes connectors at its edge only; its inside is a place to draw.
+* **Text**: written where it will stand, centered in shapes and notes. A note shows long text smaller so that it fits
+  (`render.js` ▸ `fitTextSize`; the chosen size is kept in the document).
 * **Style**: stroke and fill colors, hatched / cross-hatched / solid fill, width, solid / dashed / dotted, font, and the
   *Hand-drawn style* toggle (rough, Excalidraw-like strokes from `toolkit/rough.js`, seeded so they never "boil") versus
   clean geometry. Changing a control restyles the selection and becomes the default for new elements.

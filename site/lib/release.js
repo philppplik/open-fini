@@ -35,6 +35,8 @@ export async function fetchRelease({ token } = {}) {
   // publication dates of every published release, for the changelog page and feed.xml
   const list = await (await getJson(`https://api.github.com/repos/${REPO}/releases?per_page=100`, token)).json();
   const history = list.filter((x) => !x.draft && !x.prerelease).map((x) => ({ tag: x.tag_name, publishedAt: x.published_at }));
+  // previews that anyone can download, so the site never announces one that is still a draft
+  const previews = list.filter((x) => !x.draft && x.prerelease).map((x) => x.tag_name);
   return {
     tag: r.tag_name,
     version: r.tag_name.replace(/^v/, ""),
@@ -45,6 +47,7 @@ export async function fetchRelease({ token } = {}) {
       .filter((a) => classifyAsset(a.name))
       .map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url, ...(sums[a.name] ? { sha256: sums[a.name] } : {}) })),
     history,
+    previews,
   };
 }
 

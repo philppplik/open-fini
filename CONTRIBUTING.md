@@ -83,4 +83,5 @@ reproduce, what you expected and what happened; attach a minimal `.ofini` file i
 ## Releases
 
 Maintainers follow [docs/release-process.md](docs/release-process.md). Version numbers use
-[SemVer](https://semver.org); user-visible changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+[SemVer](https://semver.org); a user-visible change adds a small file to
+[changes/](changes/README.md), which a release collects into [CHANGELOG.md](CHANGELOG.md).

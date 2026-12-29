@@ -5,6 +5,7 @@
 //      collab.stopSharing, collab.resync, collab.relayHelp
 // Also registers the "Share with collaboration room" context-menu section (document tabs, empty canvas, Code explorer
 // files and tabs, the Office editor) and opens the join dialog for links of the form …/#join=<invite code>.
+import { t } from "../i18n/index.js";
 import { registerContextProvider } from "../ui/context-menu/index.js";
 import { getStudio } from "../studios/registry.js";
 import { canShareLive } from "../core/live-kinds.js";
@@ -74,11 +75,11 @@ export function registerCollabCommands(app) {
     matches: (c) => ["doc-tab", "canvas-empty", "explorer-file", "editor-tab", "office-document"].includes(c.kind) && !!(c.data?.doc || c.app.doc),
     items: (c) => {
       const doc = c.data?.doc || c.app.doc;
-      if (shared(c.app, doc)) return [{ label: "Stop sharing", icon: "x-circle", run: () => c.app.run("collab.stopSharing", { doc }) }, { label: "Share a copy (snapshot)", icon: "share", run: () => c.app.run("collab.shareCopy", { doc }) }];
+      if (shared(c.app, doc)) return [{ label: "Stop sharing", icon: "x-circle", run: () => c.app.run("collab.stopSharing", { doc }) }, { label: t("Share a copy (snapshot)"), icon: "share", run: () => c.app.run("collab.shareCopy", { doc }) }];
       return [
-        { label: "Share with collaboration room…", icon: "people", run: () => c.app.run("collab.shareDocument", { doc }) },
-        { label: "Share as linked live document", icon: "link-45deg", hidden: !canShareLive(doc), run: () => c.app.run("collab.shareLive", { doc }) },
-        { label: "Share a copy (snapshot)", icon: "share", run: () => c.app.run("collab.shareCopy", { doc }) },
+        { label: t("Share with collaboration room…"), icon: "people", run: () => c.app.run("collab.shareDocument", { doc }) },
+        { label: t("Share as linked live document"), icon: "link-45deg", hidden: !canShareLive(doc), run: () => c.app.run("collab.shareLive", { doc }) },
+        { label: t("Share a copy (snapshot)"), icon: "share", run: () => c.app.run("collab.shareCopy", { doc }) },
       ];
     },
   });

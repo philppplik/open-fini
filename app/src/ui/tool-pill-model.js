@@ -1,3 +1,4 @@
+import { localeTag } from "../i18n/index.js";
 // Tool pill model: decides what the floating "context pill" at the bottom of the canvas says and offers. Pure (no DOM),
 // unit-tested in tests/ui/tool-pill.test.js. The DOM side is ui/tool-pill.js. See docs/studios.md ▸ Tool pill.
 //
@@ -23,7 +24,7 @@ export const PIXEL_SELECTION_ACTIONS = [
   { id: "fill", label: "Fill", command: "pixel.fillForeground", key: "Alt+Backspace" },
 ];
 
-const fmt = (n) => Math.round(n).toLocaleString("en-US");
+const fmt = (n) => Math.round(n).toLocaleString(localeTag());
 
 /** @param {object} snap @returns {null | {kind: string, text: string, actions: object[]}} */
 export function buildPillModel(snap = {}) {

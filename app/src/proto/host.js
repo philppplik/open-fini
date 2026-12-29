@@ -33,7 +33,7 @@ let commands = false;
  * @param {{ starter?: string, title?: string }} [o]
  */
 export function starterModel({ starter = "blank", title = "" } = {}) {
-  let model = emptyDocument({ title: title || "Untitled design" });
+  let model = emptyDocument({ title: title || t("Untitled design"), pageName: t("Page {n}", { n: 1 }) });
   const p = FRAME_PRESETS[starter];
   if (p) {
     const page = Object.keys(model.pages)[0];

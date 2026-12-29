@@ -66,7 +66,7 @@ export class ImportReport {
     return parts.join(", ") || t("Nothing to report");
   }
   toText() {
-    const lines = [`Import report: ${this.file || "document"} (${this.format})`];
+    const lines = [/* i18n-ignore: text file */ `Import report: ${this.file || "document"} (${this.format})`];
     for (const [status, title] of [["kept", "Kept editable"], ["flattened", "Flattened"], ["dropped", "Not imported"], ["note", "Notes"]]) {
       const list = this.by(status);
       if (!list.length) continue;

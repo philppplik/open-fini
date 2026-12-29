@@ -1,4 +1,5 @@
 // Context menu providers of the Code studio: the editor, editor tabs and the website designer's elements.
+import { t } from "../../i18n/index.js";
 import * as CM from "../../../vendor/codemirror/codemirror.js";
 import { registerContextProvider, openContextMenu } from "../context-menu/index.js";
 import { transformMenuItems } from "./text-tools.js";
@@ -21,8 +22,8 @@ export function registerCodeContext(editors) {
         { label: "Paste", icon: "clipboard-plus", shortcut: "Mod+V", run: async () => { const t = await navigator.clipboard.readText().catch(() => ""); if (t) view.dispatch(view.state.replaceSelection(t)); } },
         { label: "Select all", shortcut: "Mod+A", run: () => CM.selectAll(view) },
         "-",
-        { label: "Format document", icon: "text-indent-left", shortcut: "Shift+Alt+F", run: () => editors.format() },
-        { label: "Toggle comment", shortcut: "Mod+/", run: () => CM.toggleComment(view) },
+        { label: t("Format document"), icon: "text-indent-left", shortcut: "Shift+Alt+F", run: () => editors.format() },
+        { label: t("Toggle comment"), shortcut: "Mod+/", run: () => CM.toggleComment(view) },
       ];
     },
   });
@@ -63,11 +64,11 @@ export function registerCodeContext(editors) {
       return [
         { label: "Close", icon: "x-lg", shortcut: "Mod+W", run: () => editors.close(path) },
         { label: "Close others", disabled: open.length < 2, run: () => open.filter((p) => p !== path).forEach((p) => editors.close(p)) },
-        { label: "Close to the right", disabled: i < 0 || i >= open.length - 1, run: () => open.slice(i + 1).forEach((p) => editors.close(p)) },
+        { label: t("Close to the right"), disabled: i < 0 || i >= open.length - 1, run: () => open.slice(i + 1).forEach((p) => editors.close(p)) },
         { label: "Close all", run: () => editors.closeAll?.() },
         "-",
-        { label: "Copy path", icon: "link-45deg", run: () => navigator.clipboard?.writeText(path) },
-        { label: "Reveal in explorer", icon: "files", run: () => app.codeUI?.showSide?.("explorer") },
+        { label: t("Copy path"), icon: "link-45deg", run: () => navigator.clipboard?.writeText(path) },
+        { label: t("Reveal in explorer"), icon: "files", run: () => app.codeUI?.showSide?.("explorer") },
       ];
     },
   });

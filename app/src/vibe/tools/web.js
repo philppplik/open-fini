@@ -155,7 +155,7 @@ export function webTools(app) {
       } else {
         const r = E.formatText(lang, text, opts);
         if (!r.ok) throw new Error(r.error);
-        if (r.text !== text) change = trimmedChange(text, r.text);
+        if (r.text !== text) change = (await import("../../ui/code/util.js")).trimmedChange(text, r.text);
       }
       if (change && text.slice(change.from, change.to) !== change.insert) ws.editors.applyChanges(a.path, [change], { userEvent: "input.ai" });
       else change = null;
@@ -279,7 +279,7 @@ export function webTools(app) {
     tool("check_problems", "Runs the HTML/CSS/JS/JSON checks and the preview's missing-file checks; also returns recent console output of the page. Fix what it reports.", {}, [], async () => {
       const ws = await workspace({ show: false });
       ws.computeProblems();
-      return { problems: ws._problems.slice(0, 40).map((p) => `${p.severity} ${p.path}: ${p.message}`), console: ws.consoleLines.slice(-15).map((l) => `${l.level}: ${l.text}`) };
+      return { problems: ws._problems.slice(0, 40).map((p) => `${p.severity} ${p.path}: ${p.message}`), console: ws.consoleLines.slice(-15).map((l) => `${l.level}: ${l.text}`), ...(ws.checked && { note: ws.checked }) };
     }, { readOnly: true }),
   ];
 }

@@ -7,6 +7,7 @@ import { h, empty } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { copyText } from "./tool-cards.js";
+import { checkCard } from "./native-help.js";
 import { confirmDialog, openDialog } from "../dialogs.js";
 
 const PROFILES = [
@@ -45,6 +46,7 @@ export function createMcpServerPanel(vs) {
   const el = h("div.of-vweb");
   let M = null;
   let off = null;
+  let check = null; // stays, with its result, when the page is drawn again
   const draft = { program: "claude", name: "" };
   let fresh = null; // { id, name, program, token }: the connection just made, the only place where its token is
   const fail = (err) => app.toast(err?.message || String(err), "danger", 6000);
@@ -221,6 +223,7 @@ export function createMcpServerPanel(vs) {
       !desktop ? h("p.of-hint", t("Not available in the browser: a web page cannot open a port. Use the OpenFini desktop app, or run “ofini mcp --file work.ofini” in a terminal on a saved file.")) : sw,
       running ? h("p", { role: "status" }, t("Running at {url}", { url: status.url })) : null));
     if (!desktop) return;
+    el.append((check ||= checkCard(app)));
 
     if (running) el.append(connectCard(mod, status));
 

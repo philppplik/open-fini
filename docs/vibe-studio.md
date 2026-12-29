@@ -136,17 +136,24 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
 
 - **Live transcript**: in the other studios the last three to four lines of what the assistant says and does stand above the pill.
   It fades when nothing happens and goes away after the run. Drag it by its handle or move it with the arrow keys (Home puts it back),
-  make it larger, or switch it off with the speech bubble in the pill. It moves aside when you write below it or the assistant works
+  make it larger, or switch it off with the eye in the pill. It moves aside when you write below it or the assistant works
   there. Questions and approvals appear there too, even when it is switched off, and you can answer them on the spot.
-- **Pointer**: a second pointer with a few words shows the object, tab or button the assistant is acting on. It shows real actions only;
-  your own mouse, focus and selection stay with you.
+- **Pointer**: a second pointer with a few words travels to the control that belongs to an action (a tool, a panel, a layer row, a menu, a
+  file, a clip on the timeline), presses it, and goes on to the object on the canvas. It leaves as soon as the assistant begins to write the step, and a new object
+  comes in together with it. Far ways are a short jump, and when several helpers work at the same time, each has a pointer with its own
+  color and name. At rest it floats a little, and a soft light runs
+  over its words while the assistant thinks. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
+  selection stay with you. It shows real actions only. When they come fast it goes straight to the objects and leaves some out; the work never waits for it. With
+  reduced motion or in energy saving mode it stands at the object at once. Switch it off with the eye in the pill.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
   their rings and slides get the frame.
 - **Follow** keeps that place in view. It moves the view only when the place is not visible, and lets go as soon as you pan, zoom,
   click or edit. Switch it on again at any time; otherwise it is back with your next request.
-- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates. Screen readers hear the line, but not
+- Nothing is selected or changed by watching. With reduced motion or in energy saving mode nothing animates.
+- For developers: `ui/vibe/ai-anchors.js` is the one table from tools to controls. A new tool needs a line there only when a control on
+  screen belongs to it; give the control a `data-control` when it has no stable attribute yet. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
 
@@ -506,14 +513,25 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   run. Checkpoints live in the chat until the document or OpenFini is closed (at most 12,
   and 64 MB of file contents); for layers they rely on the undo history. *Undo this run* takes back the files a restore
   wrote, not the layer steps it undid: use Redo for those.
-- **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, off by default): every request
-  normally carries the definition of every tool. With the compact list, at most
-  12 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build), the tools of an active
+- **Compact tool list** (Settings ▸ Artificial intelligence ▸ Models ▸ Engine, on by default since 1.4.0-beta.4): with the
+  definition of every tool, each request carries about 98,000 tokens, and models choose badly from 440 tools. With the
+  compact list, at most
+  15 core tools, 20 tools for what is open (the studio or Office app of the active document, or the app you build; ways to
+  begin when nothing is open), the tools of an active
   skill and your custom, MCP and extension tools are listed (`CORE_TOOLS` and `STUDIO_TOOLSETS` in
-  `vibe/script-lib.js`): under 12,000 tokens instead of about 88,000. The assistant finds the others with `find_tools` and runs them
+  `vibe/tool-sets.js`): 6,000 to 12,000 tokens. The list follows the open document during a run. The assistant finds the others with `find_tools` and runs them
   with `call_tool`. `call_tool` asks exactly what the called tool would ask, in every approval mode, and offers no
   "Always allow" of its own. The price is one extra step
   when a tool from another area is needed.
+- **Tool search** (`vibe/tool-search.js`): works offline, without a model, for sentences and for two words, in English and German.
+  What people call things is data in `capabilities/tool-words.js`: one line for each idea, first the words of the tools, then
+  everyday words. Rare words count more, tools of the open studio come first. A new tool that people call something else gets
+  `keywords` in its definition or a word in that file.
+- **Calls that nearly work** (`ai/tool-args.js`): "400" for a number, a list sent as text (also when only its last bracket is
+  missing), another word for a value or a field, and fields a tool does not have are put right, and the assistant is told. Tools
+  that delete, send, publish or run something are strict: there an unknown field is an error. A tool adds its own habits with
+  `accept(input)`. What was changed happens before the approval, so the person sees the call that runs. The same call that failed
+  twice is not run a third time. `tests/vibe/replay.test.js` holds the shapes of calls that failed in real use.
 - **Long results**: a tool result longer than the limit is cut in the middle as before, but the full text is now
   kept for the chat (the latest eight) and the cut result ends with its id. `read_result` returns the next part by
   offset or jumps to a search text, so the assistant does not have to run the tool again.

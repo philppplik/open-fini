@@ -92,7 +92,7 @@ function applyCrop(app, { r, w, hh, M, rotated }, { deletePixels = false, flipH 
       doc.insert(bgLayer, page.root, 0);
     }
     if (fill) {
-      const layer = createNode("pixel", { name: corners === "content" ? "Crop corners (content-aware)" : "Crop corners (extended edges)", w, h: hh });
+      const layer = createNode("pixel", { name: corners === "content" ? t("Crop corners (content-aware)") : t("Crop corners (extended edges)"), w, h: hh });
       doc.pixels.set(layer.id, fill);
       doc.insert(layer, page.root, 0);
     }
@@ -281,7 +281,7 @@ export class CropToolImpl extends Tool {
   apply() {
     if (!this.rect) return;
     const r = this.rect;
-    if (this.#isFull() && !this.flipH && !this.flipV) return this.app.toast("Drag a crop area first.", "warning");
+    if (this.#isFull() && !this.flipH && !this.flipV) return this.app.toast(t("Drag a crop area first."), "warning");
     const o = this.opts;
     const app = this.app;
     const res = cropPage(app, r, { deletePixels: o.deletePixels, angle: this.#angle(), corners: o.corners, flipH: this.flipH, flipV: this.flipV });

@@ -5,6 +5,7 @@
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { homography, applyH } from "../../engine/pixel/transform3d.js";
 import { transformSource, meshForParams, transformLayer3d } from "./transform3d-ops.js";
+import { toolTarget } from "./pixel-target.js";
 import { N_ } from "../../i18n/index.js";
 
 const PARAM_KEYS = ["rotateX", "rotateY", "rotateZ", "distance", "skewX", "skewY", "grid"];
@@ -25,6 +26,7 @@ export class Transform3DImpl {
     return Math.max(1, Math.min(4, Number(this.opts.grid) || 1));
   }
   activate() {
+    if (!toolTarget(this.app, null)) return;
     const s = transformSource(this.app);
     if (typeof s === "string") {
       this.app.toast(s, "warning");

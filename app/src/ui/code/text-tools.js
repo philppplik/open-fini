@@ -1,6 +1,7 @@
 // Text tools of the code editor: the Transform submenu of the right-click menu, the command palette entries and the
 // dialogs (encode chooser, Unicode info). All transforms run through `runTransform`, which applies every change as ONE
 // CodeMirror transaction, so a single Undo takes it back. The transforms themselves are pure (engine/web/texttools.js).
+import { t, t as tr, N_ } from "../../i18n/index.js";
 import * as CM from "../../../vendor/codemirror/codemirror.js";
 import { h } from "../../core/util.js";
 import { TRANSFORMS, TRANSFORM_BY_ID, wordRangeAt, colorAt } from "../../engine/web/texttools.js";
@@ -10,8 +11,8 @@ import { openDialog, promptDialog } from "../dialogs.js";
 
 /** Commands exposed in the palette: `code.<id>` for every transform that works inside an editor. */
 export const EDITOR_TRANSFORMS = TRANSFORMS.filter((t) => !t.fileOnly);
-const GROUP_LABEL = { encode: "Encode", decode: "Decode", convert: "Convert", case: "Case", lines: "Lines", wrap: "Wrap", json: "JSON", color: "Color" };
-export const transformCommandLabel = (t) => `${GROUP_LABEL[t.group]}: ${t.label}`;
+const GROUP_LABEL = { encode: N_("Encode"), decode: N_("Decode"), convert: N_("Convert"), case: N_("Case"), lines: N_("Lines"), wrap: N_("Surround"), json: "JSON", color: N_("Color") };
+export const transformCommandLabel = (t) => `${tr(GROUP_LABEL[t.group])}: ${tr(t.label)}`;
 
 /** Ranges the transform operates on: selections as they are; for empty cursors the word, line, file or color. */
 export function targetRanges(state, scope) {
@@ -54,7 +55,7 @@ export async function runTransform(editors, id, o = {}) {
   const view = editors.view;
   const app = editors.app;
   const tf = o.transform || TRANSFORM_BY_ID.get(id);
-  if (!view || !tf) return { changed: false, error: "No editor is open." };
+  if (!view || !tf) return { changed: false, error: t("No editor is open.") };
   let arg = o.arg;
   if (tf.needsArg && arg == null) {
     arg = await promptDialog({ title: tf.label.replace("…", ""), label: tf.needsArg, value: "div", ok: "Wrap" });
@@ -63,7 +64,7 @@ export async function runTransform(editors, id, o = {}) {
   const state = view.state;
   const ranges = targetRanges(state, tf.scope);
   if (!ranges.length) {
-    const msg = tf.scope === "color" ? "Place the cursor inside a color (hex, rgb() or hsl()) or select one." : "Nothing to transform.";
+    const msg = tf.scope === "color" ? t("Place the cursor inside a color (hex, rgb() or hsl()) or select one.") : t("Nothing to transform.");
     app.toast?.(msg, "warning", 2500);
     return { changed: false, error: msg };
   }
@@ -72,11 +73,11 @@ export async function runTransform(editors, id, o = {}) {
   try {
     res = transformRanges(ranges, (s) => tf.apply(s, opts), (a, b) => state.sliceDoc(a, b));
   } catch (err) {
-    app.toast?.(err.message || "The transform failed.", "warning", 3500);
+    app.toast?.(err.message || t("The transform failed."), "warning", 3500);
     return { changed: false, error: err.message };
   }
   if (!res.changes.length) {
-    app.toast?.("Nothing to change.", "primary", 1600);
+    app.toast?.(t("Nothing to change."), "primary", 1600);
     return { changed: false };
   }
   const sel = res.selection.map((s, i) => {
@@ -99,7 +100,7 @@ export function transformMenuItems(editors) {
   const view = editors.view;
   const run = (id) => () => runTransform(editors, id);
   const item = (id, label) => ({ id: `tf.${id}`, label: label || TRANSFORM_BY_ID.get(id).label, run: run(id) });
-  const group = (g, ids) => ({ label: GROUP_LABEL[g], items: ids.map((id) => (id === "-" ? "-" : item(id))) });
+  const group = (g, ids) => ({ label: tr(GROUP_LABEL[g]), items: ids.map((id) => (id === "-" ? "-" : item(id))) });
   const hasColor = (() => {
     if (!view) return false;
     const s = view.state;
@@ -113,9 +114,9 @@ export function transformMenuItems(editors) {
   })();
   return [
     {
-      label: "Encode special characters", icon: "code-square", items: [
+      label: t("Encode special characters"), icon: "code-square", items: [
         ...["encodeEntitiesNamed", "encodeEntitiesDecimal", "encodeEntitiesHex", "encodeJsEscapes", "encodeJsBraces", "encodeCssEscapes", "encodePercent", "encodeCodePoints"].map((id) => item(id)),
-        "-", item("escapeHtml", "Escape markup only (& < > \" ')"), { label: "Choose format and mode…", icon: "sliders", run: () => encodeChooser(editors) },
+        "-", item("escapeHtml", t("Escape markup only (& < > \" ')")), { label: t("Choose format and mode…"), icon: "sliders", run: () => encodeChooser(editors) },
       ],
     },
     group("decode", ["decodeEntities", "decodeJsEscapes", "decodeCssEscapes", "decodePercent", "decodeCodePoints", "-", "decodeAuto"]),
@@ -126,7 +127,7 @@ export function transformMenuItems(editors) {
     group("json", ["jsonPrettify", "jsonMinify"]),
     hasColor ? group("color", ["colorToHex", "colorToRgb", "colorToHsl"]) : null,
     "-",
-    { label: "Show Unicode info…", icon: "info-circle", run: () => showUnicodeInfo(editors) },
+    { label: t("Show Unicode info…"), icon: "info-circle", run: () => showUnicodeInfo(editors) },
   ].filter(Boolean);
 }
 
@@ -149,30 +150,30 @@ export function encodeChooser(editors) {
     preview.textContent = out + (source.length > 600 ? "…" : "");
   };
   const radios = (name, values, labels) => {
-    const fs = h("fieldset", h("legend", name === "format" ? "Format" : "Characters to encode"));
+    const fs = h("fieldset", h("legend", name === "format" ? t("Format") : t("Characters to encode")));
     for (const v of values) {
       const input = h("input", { type: "radio", name: `of-enc-${name}`, value: v, checked: state[name] === v });
       input.addEventListener("change", () => {
         state[name] = v;
         sync();
       });
-      fs.append(h("label", input, h("span", labels[v])));
+      fs.append(h("label", input, h("span", tr(labels[v]))));
     }
     return fs;
   };
-  const body = h("div.of-enc", radios("format", FORMATS, FORMAT_LABELS), radios("mode", MODES, MODE_LABELS), h("div", h("div.of-hint", range.cursor ? "Preview (the current line):" : "Preview (the selection):"), preview));
+  const body = h("div.of-enc", radios("format", FORMATS, FORMAT_LABELS), radios("mode", MODES, MODE_LABELS), h("div", h("div.of-hint", range.cursor ? t("Preview (the current line):") : t("Preview (the selection):")), preview));
   sync();
   openDialog({
-    title: "Encode special characters",
+    title: t("Encode special characters"),
     body,
     width: 520,
     buttons: [
       { label: "Cancel", onClick: (c) => c() },
       {
-        label: "Encode", variant: "primary", onClick: async (c) => {
+        label: t("Encode"), variant: "primary", onClick: async (c) => {
           c();
           const { format, mode } = state;
-          await runTransform(editors, "encodeChooser", { transform: { id: "encodeChooser", label: "Encode", group: "encode", scope: "line", apply: (t) => encode(t, { format, mode }) } });
+          await runTransform(editors, "encodeChooser", { transform: { id: "encodeChooser", label: t("Encode"), group: "encode", scope: "line", apply: (t) => encode(t, { format, mode }) } });
         },
       },
     ],
@@ -190,7 +191,7 @@ export function showUnicodeInfo(editors) {
   if (off >= line.text.length) off = Math.max(0, line.text.length - 1); // at the end of a line: the character before
   const info = line.text.length ? charInfo(line.text, off) : null;
   if (!info) {
-    editors.app.toast?.("There is no character at the cursor (empty line).", "primary", 2200);
+    editors.app.toast?.(t("There is no character at the cursor (empty line)."), "primary", 2200);
     return;
   }
   const rows = [
@@ -203,6 +204,6 @@ export function showUnicodeInfo(editors) {
     ["CSS", `\\${info.decimal.toString(16).toUpperCase()} `],
   ];
   const shown = info.codePoint === "U+0020" ? "␠" : info.codePoint === "U+0009" ? "⇥" : info.char;
-  const dl = h("dl.of-uinfo", h("dd.of-uinfo__char", { "aria-label": `Character ${info.codePoint}` }, shown), ...rows.flatMap(([k, v]) => [h("dt", k), h("dd", v)]));
-  openDialog({ title: "Unicode info", body: dl, width: 460, buttons: [{ label: "Copy code point", onClick: () => navigator.clipboard?.writeText(info.codePoint) }, { label: "Close", variant: "primary", onClick: (c) => c() }] });
+  const dl = h("dl.of-uinfo", h("dd.of-uinfo__char", { "aria-label": t("Character {codePoint}", { codePoint: info.codePoint }) }, shown), ...rows.flatMap(([k, v]) => [h("dt", k), h("dd", v)]));
+  openDialog({ title: t("Unicode info"), body: dl, width: 460, buttons: [{ label: t("Copy code point"), onClick: () => navigator.clipboard?.writeText(info.codePoint) }, { label: "Close", variant: "primary", onClick: (c) => c() }] });
 }

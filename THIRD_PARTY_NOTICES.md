@@ -33,6 +33,7 @@ libraries are shipped next to them in `app/vendor/**`.
 | ↳ [splaytree](https://github.com/w8r/splay-tree) | 3.2.3 (bundled) | MIT | `app/vendor/polygon-clipping` | © Alexander Milevski |
 | ↳ [robust-predicates](https://github.com/mourner/robust-predicates) | 3.0.3 (bundled) | Unlicense | `app/vendor/polygon-clipping` | Vladimir Agafonkin and contributors |
 | [Inter](https://rsms.me/inter/) (variable, Latin subset, via Fontsource) | 5.3.0 | SIL OFL 1.1 | `app/vendor/fonts` | © The Inter Project Authors — license text in `app/vendor/fonts/Inter-OFL.txt` |
+| [Domitian](https://ctan.org/pkg/domitian) (Roman and Italic, Latin subset; headlines of the project website, and outlined lettering in its example files; not part of the app) | 1.0.1 | SIL OFL 1.1 (chosen from AGPL 3 with font exception, LPPL 1.3c and OFL 1.1) | `site/fonts`, `scripts/lib/lettering.json` | © 2014, 2015 (URW)++ Design & Development; © 2019–2020 Daniel Benjamin Miller — license text in `site/fonts/Domitian-OFL.txt` |
 | TeX hyphenation patterns for American English (`hyph-en-us`) | 2005-05-30 | Permissive TeX Hyphen license (MIT-style) | `app/src/engine/layout/hyphenation-en-us.js` | Frank Liang et al., [tex-hyphen](https://github.com/hyphenation/tex-hyphen) — notice in `app/src/engine/layout/HYPHENATION_LICENSE.txt` |
 
 ### Pinned WebAssembly packages and checksums

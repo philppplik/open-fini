@@ -39,7 +39,8 @@ The release workflow runs the same check against the tag and stops if they diffe
 Title and text of a release come from its section in `CHANGELOG.md`, `## [1.4.0] — Theme in a few words`:
 `scripts/release-notes.mjs` turns it into "OpenFini 1.4.0 — Theme in a few words" with the highlights of `app/src/ui/whats-new.js`, the install table of
 `.github/release-body.md` and, folded, every change in detail and the pull requests that GitHub lists by label (`.github/release.yml`). A tag
-without a section stops the workflow.
+without a section stops the workflow, and so does a file that still waits in [`changes/`](../changes/README.md): run
+`npm run changes:collect` first, then give the section its version and theme.
 
 - Give every pull request a label: `enhancement`, `bug`, `packaging`, `ci`, `dependencies` or
   `documentation`. Use `skip-changelog` to leave one out.
@@ -87,6 +88,22 @@ After publishing
 If something is wrong: delete the draft release and the tag
 (`git push origin :refs/tags/v<version>`), fix, and tag again. Never reuse a tag that was
 published.
+
+## Test the desktop app
+
+Before publishing a draft, run **Actions, Desktop app** with its tag (`gh workflow run desktop-app.yml -f tag=v<version>`).
+Two throwaway runners, Windows x64 and ARM64, install the draft's installer and use the installed app: start, a new
+document in every studio with edit, undo, save and reopening, World, a folder on disk, the terminal, panel windows, a beat in Sound Studio, a scripted Vibe run, German, the
+offer of a private AI (nothing is downloaded), `ofini` and `openfini` in a new terminal, quitting and uninstalling.
+
+- For a change to the desktop shell, test the branch instead: `gh workflow run desktop-app.yml -f branch=<branch>`. It
+  builds the installer without updater and signing first, which takes about ten minutes longer: x64, or `-f arch=arm64`.
+- The run page shows a table; the pictures and the console output are attached to the run. Look at the pictures: a wrong
+  layout does not fail a step.
+- A step that fails runs once more. "Passed on the second try" is worth a look, "failed" fails the job.
+- The runners have no graphics chip, so World draws in software: its frame rate there says nothing about real computers.
+- Never run `scripts/desktop-app-test.mjs` on your own computer. It installs and removes the app and changes PATH and file
+  associations; it stops unless it runs in CI.
 
 ## Setting up the repository (once)
 

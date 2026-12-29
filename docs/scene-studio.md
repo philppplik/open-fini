@@ -13,8 +13,8 @@ The layout follows what video editors share, so existing habits work:
 
 | Area | What it does |
 | --- | --- |
-| **Media / Effects** (left) | *Media*: the project's files. *Import media…* or drop files. Drag an item to the timeline, or double-click to add it at the playhead. Below: *Text*, *Shape*, *Solid*, *Adjustment*, *Null object* add a generated clip at the playhead. *Effects*: the [effects browser](#effects-browser). |
-| **Viewer** (center) | The frame at the playhead. Click a layer to select it; drag to move, drag a corner to scale, drag the top handle to rotate (Shift = straight / 15° steps). Transport, time code and level meters below. |
+| **Media / Templates / Effects** (left) | *Media*: the project's files. *Import media…* or drop files. Drag an item to the timeline, or double-click to add it at the playhead; the playhead moves to its end, so the next double-click continues the film. Below: *Text*, *Shape*, *Path*, *Chart*, *Solid color*, *Adjustment*, *Null object* add a generated clip at the playhead. *Templates*: [ready animations](#templates). *Effects*: the [effects browser](#effects-browser). |
+| **Viewer** (center) | The frame at the playhead. Click a layer to select it; drag to move, drag a corner to scale, drag the top handle to rotate (Shift = straight / 15° steps). Double-click a text to edit it, a path to edit its points. Transport, time code and level meters below. |
 | **Properties** (right) | The selected clip in folding sections: clip (name, label color, enabled), time (speed, reverse, freeze frame, time remapping), text or shape or solid, transform (position, scale, rotation, opacity, anchor point, blend mode, parent, motion blur), behaviors, crop, mask, transitions, audio (volume, gain in dB, pan, fades, mute), the effect stack, keyframe easing. Every animatable property has [keyframe controls](#keyframe-controls). With nothing selected: the sequence format, frame rate, background and the markers; with several clips: label color, link, pre-compose, sequence layers. |
 | **Timeline** (bottom) | Tracks with clips. Video tracks on top (the upper track is in front), audio tracks below. Track headers: hide / mute, solo, lock, rename (double-click), drag the bottom edge for the height. Keyframe rows open under a clip (the triangle on the clip, or **U**). The bar above the tool strip resizes the timeline (double-click resets it). |
 
@@ -34,7 +34,7 @@ The layout follows what video editors share, so existing habits work:
 | Q, W | Ripple trim the start / the end to the playhead |
 | Delete, Shift+Delete | Delete / ripple delete (close the gap) |
 | Ctrl+D, Ctrl+A | Duplicate / select all clips |
-| M, T, S | Add a marker / add text / toggle snapping |
+| M, T, P, S | Add a marker / add text / draw a path / toggle snapping |
 | +, -, \ | Zoom the timeline in / out / fit the sequence |
 | Shift+F3 | Graph editor on / off (its own keys: [Graph editor](#graph-editor)) |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste: the selected keyframes when there are any, else the clips (with their linked partners); paste at the playhead (keyframes into the selected clip) |
@@ -111,12 +111,12 @@ together (*Unlink scale* shows them separately).
 - Keyframes show as yellow diamonds on the clip. With the playhead on a keyframe, **Easing** sets how the value
   leaves it: linear, easy ease (in / out), ease, ease in, ease out, ease in and out, overshoot, bounce, elastic or
   hold. Curves and tangents are shaped in the **graph editor** (below).
-- **Text animation** (*Animate in / out*): fade, slide, pop, typewriter, letter by letter, word by word, blur.
+- **Text animation:** by letter, word or line ([Motion design](#motion-design)). Texts of older files keep their *Animate in / out*.
 - **Motion path:** a selected clip with animated position shows its path in the viewer (a dot per frame, squares at
   keyframes); drag a square to move that position keyframe. *Guides ▸ Motion Path* hides it.
 - **Anchor point** (*Anchor X / Y*, layer pixels from the content center): the point the layer turns and scales
   around; the viewer shows it as a cross.
-- **Transitions** at a clip's edges: fade, cross dissolve, dip to black / white, slide, wipe, zoom, blur. A cross
+- **Transitions** at a clip's edges: fade, cross dissolve, dip to black / white, slide, wipe, zoom, blur, and those of [Motion design](#motion-design). A cross
   dissolve keeps the previous clip of the same track visible underneath (it uses source frames past its end).
 - **Pre-compose** (Clip menu) moves the selected clips into a composition that then behaves like one clip
   ([Compositions](#compositions)).
@@ -161,6 +161,61 @@ time. A segment with a tangent on either side is a 2D cubic Bezier; when the two
 | Beat markers | Clip menu ▸ *Add Markers at Beats* | Analyses the sound (tempo and beats, worker pool) and puts a green marker on every beat; cuts and keyframes snap to them. |
 | Speed ramps, reverse, freeze frame | Clip menu ▸ *Speed and Time*, Properties ▸ Time | Video and composition clips: *Reverse* plays backwards (the linked sound of the same file turns with it; a sound clip can be reversed on its own), *Freeze Frame* holds the frame at the playhead for the rest of the clip, *Time remapping* keyframes the source time (with Bezier easing in the graph editor for ramps). |
 | Masks, crop, text and shape animation | Properties | The mask's edges and feather, the crop, text size / color / spacing and shape size / fill are keyframeable like the transform. |
+
+## Motion design
+
+Everything here is ordinary data on a clip: it is keyframed, copied, undone and exported like the rest.
+
+| Tool | Where | What it does |
+| --- | --- | --- |
+| Text motion | Text ▸ *Text motion* | Letters, words or lines come in, keep moving or go out, one after the other: rise from the line, drop, pop, come into focus, slam, typewriter, wave … Set what moves, in which order, the time of each piece and the delay from piece to piece. |
+| Fitting text | Text ▸ *Fit into width*, *Wrap width* | Longer text becomes smaller instead of leaving the picture. *Anchored at* keeps an edge in place when the text changes. |
+| Accent, gradient, capitals | Text | Words between \*stars\* take the accent color. *Second color* makes a gradient. |
+| Counter | Text ▸ *Counter* | `{n}` in the text shows a number that counts; decimals and thousands separators can be set. |
+| Path | *Path* button, **P**, Shape ▸ *Edit points* | Click for corners, drag for curves, click the first point to close, Enter ends. Afterwards: drag points and handles, click the line to add a point, Alt-click removes one, double-click switches between corner and curve. |
+| Line drawing | Shape ▸ *Line drawing* | The outline draws itself (start, end, offset in percent); dashes; *Draw in* sets the keyframes. |
+| Arc, chart | Shape ▸ *Kind* | Arcs and rings with animated angles. Charts (columns, bars, line, area, ring) from rows such as `Mon: 12`, with *Build up*. |
+| Gradients and pictures | Shape | A second color (straight or round); a picture or a video of the project fills the shape. |
+| Copies | *Copies* | Repeats a layer in a row, a grid or a circle, with step, turn, scale, opacity, delay and scatter. |
+| Matte | *Matte* | Shows a layer only where another layer is (its shape or its brightness), for example a video inside a word. |
+| Path mask | Mask ▸ *Path* | A mask of any form, edited with the same points. |
+| Motion path | *Path and layout ▸ Draw motion path* | The layer follows a drawn curve; *Progress* is keyframed, *Turn along the path* rotates it. |
+| Fits around | *Path and layout* (rectangles) | The rectangle takes the size of another layer plus a margin: a label that grows with its text. |
+| Transitions | *Effects* tab, *Transitions* | New: push, iris, clock, doors, blinds, diagonal, whip, color panels, flash. Between two clips the first one stays visible underneath. |
+| Easing curves | *Easing* | Eight curves of motion design as small drawings; every curve can be edited in the graph editor. |
+
+## Templates
+
+The *Templates* tab of the left panel and the start screen show ready animations; the pointer on a card plays it. A
+click adds the template at the playhead (or drag it to a track); on the start screen it opens as a new scene in the
+format you chose. Each template is drawn for wide, vertical, square and portrait frames, in English and German.
+
+A template is a [composition](#compositions) made of normal clips. Selected in the timeline, it shows its **named
+controls** at the top of Properties: words, numbers, colors, values of a chart, a picture or a video. Open the
+composition to change anything else. A template that is used several times keeps its own values at each place. When the
+clip is made longer or shorter, the beginning and the end keep their speed and only the middle stretches.
+
+*Clip ▸ Save Composition as Template…* writes your own composition to a file (`.scenetemplate.json`), *Add Template
+from File…* reads it. A template file holds text, shapes and settings, no media files.
+
+**Single assets**, the second tab of the panel, are the parts to add to any film: figures and things (a waving person, a
+cyclist, a whale, a phone with a place for your video, a record with your cover, waves, sun, moon, clouds, a flower),
+marks (a drawn arrow, a ring, a marker line, a speech bubble, a sticker, a burst, confetti, a check mark, a mouse click,
+a map pin) and building blocks (counter, percent ring, chart, sound bars, tile pattern). They are transparent, have the
+same kind of controls and can be moved, scaled and animated like any clip. A search looks through both tabs.
+
+In 9:16 the lower thirds, captions and other overlays are larger and stay clear of the lowest quarter, where the apps put
+their own words and buttons.
+
+To make a template of your own: *Clip ▸ Pre-compose* the layers, then ask the assistant to add controls, or use
+`scene_make_control` from an agent. In the terminal, [`ofini scene`](cli.md#scene-templates) lists, creates and fills
+templates.
+
+For authors: templates are functions in `scene/templates/` written with the small kit in `kit.js`; the list is in
+`index.js`, and a pack is loaded when one of its templates is used. Only text in the built-in font and shapes drawn for
+OpenFini are used.
+
+3D scenes are made and animated in the [World Studio](world-studio.md) and arrive here as clips ([3D scenes](#3d-scenes)).
 
 ## Effects browser
 
@@ -323,12 +378,13 @@ Stored as the document's project of kind `"scene"` ([file-format.md](file-format
 (format 4), `path`, `size`, `hash` and `rel` on the media item and no archive entry.
 
 ```
-{ version: 5, title, width, height, fps, background,
+{ version: 6, title, width, height, fps, background,
   tracks:  [{ id, kind: "video" | "audio", name, muted, hidden, locked }],   // top first
   clips:   { <id>: Clip },
   markers: [{ id, t, name, color }],
   range:   { in, out } | null,
-  comps:   { <id>: { id, name, width, height, tracks, clips, markers } },    // clips may use other comps
+  comps:   { <id>: { id, name, width, height, tracks, clips, markers,         // clips may use other comps
+                     controls?, stretch?: { a, b }, tpl? } },                 // format 6: named controls, see below
   media:   { <id>: { id, kind, mime, name, duration, w, h, hasAudio, bytes | path, size, hash } },
   links:   { <mediaId>: { kind, name, version, doc?, path?, poster? } },      // format 5: linked 3D scenes (core/links.js)
   analysis: { <mediaId>: { transcript, shots, silence, beats, loudness, notes } } }   // source seconds; see Assistant
@@ -347,6 +403,10 @@ Clip { id, track, type: video | audio | image | world | text | shape | solid | a
        label?, link?, off?,        // label color "#rrggbb", link group id, disabled (neither seen nor heard)
        rev?,                       // format 4, sound clips: the source range plays backwards
        parent?, beh?, mblur? }     // parent clip id, behaviors [{ id, type: wiggle | loop | spin, prop, … }], motion blur
+       // format 6, all optional (scene/extras.js):
+       pin?, stick?, hug?,         // which point of the content sits at x, y; stuck to / as large as another layer
+       rep?, matte?, mp?,          // repeater, matte { clip, mode }, motion path { d, p, orient }
+       vals?, st?                  // composition clips: own values of the controls, natural length for stretching
 Track { …, solo? }                 // format 3: while a track of a kind is soloed, the other tracks of that kind are silent / hidden
 Animatable inside objects (format 3): crop.l/t/r/b, mask.x/y/w/h/feather, text.size/tracking/lineHeight/strokeW/color,
                                       shape.w/h/radius/strokeW/fill (paths "crop.l", "text.size", …)
@@ -362,6 +422,13 @@ Keyframe { t, v,                   // seconds from the clip start, value
 Invariants (checked by `normalizeScene` and kept by every operation): clips of one track never overlap; `start`
 and `dur` are multiples of `1 / fps`; a media clip never reads past its source; no composition reaches itself
 through its clips; compositions carry no media or composition definitions of their own (both live in the model).
+
+**Format 6** adds, all optional: in text `accent`, `color2`, `ang`, `caps`, `fitW`, `fitH`, the counter (`n`, `dec`, `grp`,
+`pre`, `post`) and text animators `ani`; in shapes the kinds `path`, `arc` and `chart`, `trimS`, `trimE`, `trimO`, `dash`,
+`fill2`, `grad` and `pic`; masks of the shape `path`; transitions with a `color`; and
+`controls: [{ id, label, type: text | color | number | bool | choice | data | media, targets: [[clip id, path, change?]] }]`
+on compositions. An absent field stays absent: a file of an older version loads unchanged and draws the same pixels
+(tested), and an older OpenFini drops what it does not know.
 
 **Format history and migration.** Version 1 was the first release. Version 2 adds, all optional: keyframe
 tangents `i`, `o`, `b`; the `bounce` and `elastic` easings; nested compositions; `remap` and `collapse` on
@@ -478,20 +545,21 @@ older OpenFini drops 3D scene clips when it opens such a file. In live collabora
 
 ## Assistant
 
-The Vibe assistant edits scenes natively: 55 tools in four groups, each write call one undo step named
+The Vibe assistant edits scenes natively: 65 tools in four groups, each write call one undo step named
 "Vibe: …", every result readable data (ids, times, one line per clip). In the Scene Studio the compact tool list shows
 these groups; the studio guide `studio-guide-scene` explains the model to the assistant and to `plan_work` sub-agents
 (studio `scene`).
 
 | Group | Tools | What they do |
 | --- | --- | --- |
-| Scene | `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export` | Inspect (compact summary, full detail of chosen clips), edit tracks and clips, keyframes with easing (and `scene_set_easing` for existing keys, like the graph editor), pre-compose clips into a nested composition, effects, masks and blend modes, sound (dB, pan, fades, EQ, loudness normalization), markers, captions (create, import SRT/VTT, edit, style, export), look at frames (one frame or a numbered contact sheet), export (asks first) |
+| Scene | `scene_describe`, `scene_catalog`, `scene_new`, `scene_set_format`, `scene_track`, `scene_import_media`, `scene_place_media`, `scene_add_layer`, `scene_move_clips`, `scene_trim_clip`, `scene_split`, `scene_delete_clips`, `scene_set_speed`, `scene_update_clips`, `scene_transition`, `scene_keyframes`, `scene_set_easing`, `scene_precompose`, `scene_effect`, `scene_audio`, `scene_markers`, `scene_cut_ranges`, `scene_captions`, `scene_captions_export`, `scene_render_frame`, `scene_show`, `scene_export`, `scene_templates`, `scene_add_template`, `scene_controls`, `scene_make_control` | Inspect (compact summary, full detail of chosen clips), edit tracks and clips, keyframes with easing (and `scene_set_easing` for existing keys, like the graph editor), pre-compose clips into a nested composition, effects, masks and blend modes, sound (dB, pan, fades, EQ, loudness normalization), markers, captions (create, import SRT/VTT, edit, style, export), look at frames (one frame or a numbered contact sheet), export (asks first) |
 | Scene understanding | `scene_transcribe`, `scene_set_transcript`, `scene_transcript`, `scene_detect_shots`, `scene_analyze_audio`, `scene_sample_frames`, `scene_index_note`, `scene_search` | Transcript with word times, shots, silences, loudness, tempo and beats, sampled frames for the vision model, the searchable index |
-| Scene motion | `scene_parent`, `scene_behavior`, `scene_stagger`, `scene_keyframe_edit`, `scene_clip_time`, `scene_link`, `scene_effect_order`, `scene_animate_with_sound`, `scene_beat_markers` | Parenting and null objects, behaviors (wiggle, loop, spin), sequence layers, keyframe selections (move, scale, reverse, delete, ease, value), reverse / freeze / remap, links, effect order and reset, sound-driven keyframes, beat markers |
+| Scene motion | `scene_parent`, `scene_behavior`, `scene_stagger`, `scene_keyframe_edit`, `scene_clip_time`, `scene_link`, `scene_effect_order`, `scene_animate_with_sound`, `scene_beat_markers`, `scene_text_motion`, `scene_draw_path`, `scene_add_chart`, `scene_repeat`, `scene_matte`, `scene_motion_path` | Parenting and null objects, behaviors (wiggle, loop, spin), sequence layers, keyframe selections (move, scale, reverse, delete, ease, value), reverse / freeze / remap, links, effect order and reset, sound-driven keyframes, beat markers; text per letter, word or line and counting numbers, drawn and morphing paths, charts, repeaters, track mattes, motion paths |
 | Scene automation | `scene_cut_transcript`, `scene_remove_silences`, `scene_remove_fillers`, `scene_auto_captions`, `scene_highlight_reel`, `scene_reframe`, `scene_animate_clip`, `scene_title`, `scene_lower_third`, `scene_slideshow`, `scene_beat_cuts` | Edits driven by the analysis and motion presets; everything they create is ordinary clips and keyframes the user can edit |
 
 Skills: `rough-cut-from-transcript`, `video-captions`, `social-cutdowns`, `title-animation`, `lower-third`,
-`photo-slideshow`, `beat-synced-edit`, `video-summary`. Right-click on the viewer or the timeline ▸ **AI**: describe
+`photo-slideshow`, `beat-synced-edit`, `video-summary`, `scene-from-templates`, `data-story-video`, `drawn-animation`. 3D scenes are made and
+animated in the World Studio and arrive here as clips; the skills say so. Right-click on the viewer or the timeline ▸ **AI**: describe
 this moment, animate the selection, add captions, remove silences and filler words, make a vertical version,
 summarize the video (and a custom instruction).
 
@@ -537,6 +605,9 @@ the logic on the first call.
 | `scene/actions.js`, `scene/menus.js`, `scene/browser.js`, `scene/props.js` | Actions of the menus, keys and commands; context menus; effects browser; property labels |
 | `scene/keyops.js`, `scene/edit-ops.js`, `scene/rig.js`, `scene/ai-motion.js` | Keyframe selections; clip operations; parenting, behaviors, stagger, sound-driven keyframes; the motion tools of the assistant (pure) |
 | `scene/graph.js` | Graph editor (loaded on first use) |
+| `scene/extras.js`, `scene/type.js`, `scene/paths.js`, `scene/chart.js`, `scene/draw.js`, `scene/text-motion.js` | Format 6: normalizers; text layout and animators; path geometry; charts; drawing and layout of layers; text presets on clips (pure) |
+| `scene/path-tool.js`, `scene/inspector-motion.js` | Points and handles in the viewer; the motion design sections of Properties |
+| `scene/controls.js`, `scene/templates/`, `scene/template-panel.js` | Named controls; the templates, their kit and files; the library |
 | Adapter seam | `timeline.js` (`ui.objects`), `graph.js` (`ui.graphText`) and `keyops.js` (`propsOf`) also edit World animation through `world/anim-adapter.js`, which shows a World scene as a sequence and turns changes back into World operations |
 | `scene/model.js`, `scene/keyframes.js`, `scene/evaluate.js` | Pure model, animation and frame evaluation |
 | `scene/render.js`, `scene/gl.js`, `scene/effects.js` | Compositor, WebGL pass, effect registry |
@@ -564,7 +635,10 @@ the logic on the first call.
   exact.
 - Parenting converts keyframes with the parent's transform at the playhead (as After Effects does); a parent that
   is itself animated keeps the child's motion relative to it. Motion paths are edited by dragging keyframe points;
-  spatial Bezier handles are not available (the path between keyframes follows the X and Y curves).
+  the path between them follows the X and Y curves. A drawn motion path has curves with handles.
+- A chart draws up to 60 rows. The copies of a layer share its effects; up to 400 copies. A text animator works on
+  letters as the browser sees them (joined scripts such as Arabic should move by word). Right-to-left text and vertical
+  text were not checked with the animators.
 - Motion blur uses eight sub-frames of the transform (not of the video's own motion) and costs about eight times
   the drawing of that layer.
 - Animate with sound and beat markers decode the whole sound in this window; very long files take a moment.

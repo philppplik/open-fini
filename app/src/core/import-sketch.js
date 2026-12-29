@@ -1,4 +1,5 @@
 // Opens Sketch (.sketch) files: every artboard becomes a page of a Vector-studio document.
+import { t } from "../i18n/index.js";
 import { Doc } from "./doc.js";
 import { createNode, solid, defaultStroke } from "./nodes.js";
 import { translate, mul, rotateAbout } from "./math.js";
@@ -54,10 +55,10 @@ async function itemNode(doc, it, sk, stats) {
       stats.shapes++;
       break;
     case "text": {
-      const t = it.text;
-      const storyId = doc.createStory(storyFromPlain(t.string || " "));
-      doc.stories[storyId].defaults = { char: { fontFamily: t.fontFamily, fontSize: t.fontSize, fontWeight: /bold|black|heavy/i.test(t.fontPostScript) ? 700 : 400, fontStyle: /italic|oblique/i.test(t.fontPostScript) ? "italic" : "normal" }, para: { align: t.align, lineHeight: 1.25 } };
-      node = createNode("text", { ...common, name: t.string.slice(0, 24) || "Text", storyId, w: t.fixedWidth ? w : null, h: t.fixedWidth ? h : null, mode: t.fixedWidth ? "frame" : "artistic", flowIndex: 0, fill: solid(t.color) });
+      const text = it.text;
+      const storyId = doc.createStory(storyFromPlain(text.string || " "));
+      doc.stories[storyId].defaults = { char: { fontFamily: text.fontFamily, fontSize: text.fontSize, fontWeight: /bold|black|heavy/i.test(text.fontPostScript) ? 700 : 400, fontStyle: /italic|oblique/i.test(text.fontPostScript) ? "italic" : "normal" }, para: { align: text.align, lineHeight: 1.25 } };
+      node = createNode("text", { ...common, name: text.string.slice(0, 24) || t("Text"), storyId, w: text.fixedWidth ? w : null, h: text.fixedWidth ? h : null, mode: text.fixedWidth ? "frame" : "artistic", flowIndex: 0, fill: solid(text.color) });
       stats.text++;
       break;
     }
@@ -117,7 +118,7 @@ export async function openSketch(app, file) {
   if (stats.text) report.kept(`${stats.text} text layer${stats.text === 1 ? "" : "s"} as editable text (first style of each layer only).`);
   if (stats.images) report.kept(`${stats.images} bitmap${stats.images === 1 ? "" : "s"}.`);
   if (stats.missingImages) report.dropped(`${stats.missingImages} bitmap${stats.missingImages === 1 ? "" : "s"} could not be read.`);
-  report.note("The Sketch reader follows the documented JSON structure and was verified with synthetic files, not with files from every Sketch version.");
+  report.note(t("The Sketch reader follows the documented JSON structure and was verified with synthetic files, not with files from every Sketch version."));
   attachReport(doc, report);
   return { doc, report };
 }

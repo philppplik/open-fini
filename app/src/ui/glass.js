@@ -21,6 +21,7 @@
 //     backdrop layer, at least 60%), so any wallpaper the user picks is bounded by that worst case.
 //   * With effects off (low power, high contrast, reduced transparency, no backdrop-filter) the fill is opaque and keeps
 //     the style's tint: same look, nothing to blur.
+import { N_ } from "../i18n/index.js";
 import { mix, contrast, luminance, ensureContrast } from "./themes.js";
 import { seaPalette } from "./sea-glass.js";
 
@@ -32,7 +33,7 @@ export const MIN_SCRIM = 0.6;
  * `sheen` and `grain` are look flags consumed by glass.css through the data-surface attribute.
  */
 export const STYLE_DEFS = Object.freeze({
-  solid: { id: "solid", name: "Solid", description: "Opaque panels. The default, fastest look.", blur: 0, transparency: 0, saturate: 1, tint: null, tintAmount: 0, backdrop: "aurora" },
+  solid: { id: "solid", name: "Solid", description: N_("Opaque panels. The default, fastest look."), blur: 0, transparency: 0, saturate: 1, tint: null, tintAmount: 0, backdrop: "aurora" },
   glass: { id: "glass", name: "Glass", description: "Frosted glass: blurred, translucent panels with a thin light edge.", blur: 18, transparency: 30, saturate: 1.5, tint: null, tintAmount: 0, backdrop: "aurora" },
   sea: { id: "sea", name: "Sea glass", description: "Matte, softly grained glass tinted by your accent color (or any hue), like weathered sea glass.", blur: 14, transparency: 22, saturate: 1.05, tint: { dark: "#1b5a54", light: "#86cfbd" }, tintAmount: 26, backdrop: "seaglass" },
 });

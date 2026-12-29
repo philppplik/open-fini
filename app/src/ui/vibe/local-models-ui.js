@@ -2,7 +2,7 @@
 // what fits this computer, one button that fetches the engine and the model, checks them and leaves a working chat.
 // The native part is src-tauri/src/inference.rs; the rules about what fits are in ai/local.js.
 import { h } from "../../core/util.js";
-import { t, N_ } from "../../i18n/index.js";
+import { t, N_, tm } from "../../i18n/index.js";
 import { activity } from "../../core/activity.js";
 import { platform } from "../../platform/index.js";
 import { invokeNet, onNetProgress } from "../../platform/native-net.js";
@@ -125,7 +125,7 @@ export function createLocalModels(vs) {
     try {
       app.network.assert("models");
     } catch (e) {
-      return say(e.message, "bad");
+      return say(tm(e.message), "bad");
     }
     if (job) return;
     const mine = (job = { id: `local-${Date.now().toString(36)}`, model: m.id, what: "engine", done: 0, total: 0, paint: null });
@@ -146,7 +146,7 @@ export function createLocalModels(vs) {
     } catch (e) {
       job = null;
       await refresh();
-      say(e.message, e.code === "CANCELLED" ? "" : "bad");
+      say(tm(e.message), e.code === "CANCELLED" ? "" : "bad");
     } finally {
       busy.end();
       off?.();
@@ -176,7 +176,7 @@ export function createLocalModels(vs) {
       try {
         await fn();
       } catch (e) {
-        say(e.message, "bad");
+        say(tm(e.message), "bad");
       }
     };
     let actions;
@@ -214,7 +214,7 @@ export function createLocalModels(vs) {
         await call(cmd, args);
         await refresh();
       } catch (err) {
-        say(err.message, "bad");
+        say(tm(err.message), "bad");
       }
     };
     const cpu = h("input", { type: "checkbox", checked: state.processor, disabled: !!job || !!testing });
@@ -222,7 +222,7 @@ export function createLocalModels(vs) {
       await run("local_ai_processor", { on: cpu.checked })();
       // switched on by the person: compare at once when there is a model to compare with
       const m = state.compare && (state.models.find((x) => x.installed && x.id === vibeStore.settings.model) || state.models.find((x) => x.installed));
-      if (m) await trial(m, true).catch((e) => say(e.message, "bad"));
+      if (m) await trial(m, true).catch((e) => say(tm(e.message), "bad"));
     });
     const gpus = d.gpus.map((g) => (g.memory ? `${g.name} (${gb(g.memory)} GB)` : g.name)).join(", ");
     return h(
@@ -270,6 +270,6 @@ export function createLocalModels(vs) {
 
   el.append(...head(), h("div.of-vstatus", h("sl-spinner"), t(" Checking this computer…")));
   vibeStore.on("change", (g) => (g === "settings" || g === "providers") && state && draw()); // which model is in use
-  refresh().catch((e) => el.replaceChildren(...head(), h("p", e.message)));
+  refresh().catch((e) => el.replaceChildren(...head(), h("p", tm(e.message))));
   return el;
 }

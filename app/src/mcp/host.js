@@ -54,12 +54,13 @@ import { redact } from "../core/log.js";
 import { REAL_APP } from "../core/real-app.js";
 import { setAgentCheck } from "../core/security.js";
 import { plain } from "../engine/mcp/protocol.js";
+import { nativeCall } from "../platform/native-door.js";
 import { askPerson } from "./prompt.js";
 import { t, N_ } from "../i18n/index.js";
 
 const EVENT = "openfini://mcp";
 const tauri = () => (typeof window !== "undefined" ? window.__TAURI__ : null);
-const invoke = (cmd, args) => tauri().core.invoke(cmd, args);
+const invoke = (cmd, args) => nativeCall(cmd, args);
 
 export const mcpAvailable = () => typeof tauri()?.core?.invoke === "function" && typeof tauri()?.event?.listen === "function";
 
@@ -497,6 +498,16 @@ export async function mcpStatus() {
     st.status = null;
   }
   return st.status;
+}
+
+/** For the check of the settings: a running server says where; otherwise one starts for a moment, without connections. */
+export async function testMcp() {
+  await vibeStore.load();
+  const now = await invoke("mcp_server_status");
+  if (now) return { running: true, url: now.url };
+  await invoke("mcp_server_start", { clients: [], shared: null, port: settings().port || null });
+  await invoke("mcp_server_stop");
+  return { running: false };
 }
 
 export async function startMcp(app, { restart = false } = {}) {

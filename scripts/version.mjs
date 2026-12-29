@@ -9,6 +9,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { waitingChanges } from "./changes.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const files = {
@@ -66,6 +67,11 @@ async function check(tag) {
     const same = version === expected;
     if (!same) ok = false;
     console.log(`${same ? "ok   " : "FAIL "} ${file}: ${version}${same ? "" : ` (expected ${expected})`}`);
+  }
+  const waiting = tag ? await waitingChanges() : [];
+  if (waiting.length) {
+    console.error(`\nversion: ${waiting.length} change files are not in CHANGELOG.md yet. Run "npm run changes:collect".`);
+    process.exit(1);
   }
   if (!ok) {
     console.error(`\nversion: mismatch. Run "node scripts/version.mjs set ${expected}" or fix the tag.`);

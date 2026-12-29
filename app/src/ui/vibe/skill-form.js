@@ -1,5 +1,6 @@
 // Form for a skill's named parameters, shown when the user starts a skill with /name (or "Use" in the Skills panel).
 // Resolves to { name: value } or null when cancelled.
+import { t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 import { openDialog } from "../dialogs.js";
 
@@ -14,7 +15,7 @@ export function skillArgsDialog(skill) {
     };
     const inputs = skill.params.map((p, i) => {
       const id = `of-skarg-${i}`;
-      const el = h("input.of-vfield__in", { id, type: "text", value: p.default ?? "", placeholder: p.required ? "Required" : "Optional", "aria-required": p.required ? "true" : "false" });
+      const el = h("input.of-vfield__in", { id, type: "text", value: p.default ?? "", placeholder: p.required ? t("Required") : t("Optional"), "aria-required": p.required ? "true" : "false" });
       el.addEventListener("keydown", (e) => e.stopPropagation());
       return { p, el, row: h("div.of-vfield", h("label", { for: id }, h("strong", p.name), p.description ? h("small", ` — ${p.description}`) : null), el) };
     });
@@ -29,19 +30,19 @@ export function skillArgsDialog(skill) {
         else if (p.required) missing.push(p.name);
       }
       if (missing.length) {
-        err.textContent = `Please fill in: ${missing.join(", ")}.`;
+        err.textContent = t("Please fill in: {missing}.", { missing: missing.join(", ") });
         return;
       }
       finish(out);
       close();
     };
     openDialog({
-      title: `Skill: ${skill.name}`,
+      title: t("Skill: {name}", { name: skill.name }),
       body,
       width: 480,
       buttons: [
         { label: "Cancel", onClick: (close) => (finish(null), close()) },
-        { label: "Use skill", variant: "primary", onClick: submit },
+        { label: t("Use skill"), variant: "primary", onClick: submit },
       ],
       onClose: () => finish(null),
     });

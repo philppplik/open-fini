@@ -3,6 +3,7 @@
 // (AES-GCM, key derived with PBKDF2 from the passphrase: ai/vault.js through core/atrest.js). The key lives only in
 // memory while unlocked. This protects data stored on this device (another user of the computer, a copied profile);
 // it does not protect against malware or a compromised operating system, and a forgotten passphrase cannot be recovered.
+import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { AtRest, createLock, verifyLock } from "../core/atrest.js";
 import { kvGetRaw, kvSetRaw, kvDelete, kvEntries, setStorageCodec, isProtectedKey, isSealed, getRecents } from "../core/storage.js";
@@ -54,14 +55,14 @@ export function passphraseDialog({ title, lead, ok = "OK", confirm = false } = {
       resolve(v);
       close?.();
     };
-    const a = h("sl-input", { type: "password", label: confirm ? "New passphrase" : "Passphrase", "password-toggle": true, size: "small", autocomplete: "off" });
-    const b = confirm ? h("sl-input", { type: "password", label: "Repeat the passphrase", "password-toggle": true, size: "small", autocomplete: "off" }) : null;
+    const a = h("sl-input", { type: "password", label: confirm ? t("New passphrase") : t("Passphrase"), "password-toggle": true, size: "small", autocomplete: "off" });
+    const b = confirm ? h("sl-input", { type: "password", label: t("Repeat the passphrase"), "password-toggle": true, size: "small", autocomplete: "off" }) : null;
     const err = h("p.of-lock__err", { role: "alert" });
     const submit = (close) => {
       err.textContent = "";
-      if (!a.value) return (err.textContent = "Enter a passphrase.");
-      if (confirm && a.value.length < MIN_LENGTH) return (err.textContent = `Use at least ${MIN_LENGTH} characters. A few random words make a strong passphrase.`);
-      if (confirm && a.value !== b.value) return (err.textContent = "The two passphrases do not match.");
+      if (!a.value) return (err.textContent = t("Enter a passphrase."));
+      if (confirm && a.value.length < MIN_LENGTH) return (err.textContent = t("Use at least {MIN_LENGTH} characters. A few random words make a strong passphrase.", { MIN_LENGTH }));
+      if (confirm && a.value !== b.value) return (err.textContent = t("The two passphrases do not match."));
       finish(a.value, close);
     };
     const { dlg, close } = openDialog({
@@ -97,11 +98,11 @@ function showLockScreen(app, record) {
   return new Promise((resolve) => {
     locked = true;
     document.documentElement.classList.add("of-locked");
-    const input = h("input.of-lock__in", { type: "password", autocomplete: "off", spellcheck: false, "aria-label": "Passphrase", "aria-describedby": "of-lock-msg" });
+    const input = h("input.of-lock__in", { type: "password", autocomplete: "off", spellcheck: false, "aria-label": t("Passphrase"), "aria-describedby": "of-lock-msg" });
     const msg = h("p.of-lock__err", { id: "of-lock-msg", role: "alert" });
-    const unlock = h("button.of-btn.of-btn--primary", { type: "button" }, "Unlock");
-    const forgot = h("button.of-lock__link", { type: "button" }, "Forgot your passphrase?");
-    const main = h("div", h("span.of-logo", { "aria-hidden": "true" }), h("h2#of-lock-title", "OpenFini is locked"), h("p", "Enter your passphrase to continue. Your documents stay open and unchanged."), h("div.of-lock__row", input, unlock), msg, forgot);
+    const unlock = h("button.of-btn.of-btn--primary", { type: "button" }, t("Unlock"));
+    const forgot = h("button.of-lock__link", { type: "button" }, t("Forgot your passphrase?"));
+    const main = h("div", h("span.of-logo", { "aria-hidden": "true" }), h("h2#of-lock-title", t("OpenFini is locked")), h("p", t("Enter your passphrase to continue. Your documents stay open and unchanged.")), h("div.of-lock__row", input, unlock), msg, forgot);
     const card = h("div.of-lock__card", main);
     overlay = h("div.of-lock", { role: "dialog", "aria-modal": "true", "aria-labelledby": "of-lock-title" }, card);
     document.body.append(overlay);
@@ -121,7 +122,7 @@ function showLockScreen(app, record) {
       if (busy || !input.value) return;
       busy = true;
       unlock.disabled = true;
-      msg.textContent = "Checking…";
+      msg.textContent = t("Checking…");
       try {
         if (failures >= 3) await new Promise((r) => setTimeout(r, Math.min(5000, 1000 * (failures - 2))));
         atrest.key = await verifyLock(record, input.value);
@@ -131,7 +132,7 @@ function showLockScreen(app, record) {
         log.info("security", "App unlocked");
       } catch (err) {
         failures++;
-        msg.textContent = err.code === "bad_passphrase" ? "That passphrase is not correct." : `The lock could not be checked: ${err.message}`;
+        msg.textContent = err.code === "bad_passphrase" ? t("That passphrase is not correct.") : t("The lock could not be checked: {message}", { message: err.message });
         input.select();
         log.warn("security", "Unlock failed", err.code || err.message);
       } finally {
@@ -142,15 +143,15 @@ function showLockScreen(app, record) {
     unlock.addEventListener("click", attempt);
     input.addEventListener("keydown", (e) => e.key === "Enter" && attempt());
     forgot.addEventListener("click", () => {
-      const del = h("button.of-btn.of-btn--danger", { type: "button" }, "Delete protected data and remove the lock");
-      const back = h("button.of-btn", { type: "button" }, "Back");
+      const del = h("button.of-btn.of-btn--danger", { type: "button" }, t("Delete protected data and remove the lock"));
+      const back = h("button.of-btn", { type: "button" }, t("Back"));
       del.addEventListener("click", async () => {
         await removeLockAndProtectedData(app);
         finish();
-        app.toast("The lock was removed and the protected data deleted. Documents saved as files are untouched.", "warning", 6000);
+        app.toast(t("The lock was removed and the protected data deleted. Documents saved as files are untouched."), "warning", 6000);
       });
       back.addEventListener("click", () => card.replaceChildren(main) || input.focus());
-      card.replaceChildren(h("div", h("h2", "Forgot your passphrase?"), h("p", "The passphrase cannot be recovered or reset: that is what keeps the data private. You can delete the encrypted autosaved session, recent files, stored AI keys and chats and remove the lock. Documents you saved as files are not affected, and open documents stay open."), h("div.of-lock__row", del, back)));
+      card.replaceChildren(h("div", h("h2", t("Forgot your passphrase?")), h("p", t("The passphrase cannot be recovered or reset: that is what keeps the data private. You can delete the encrypted autosaved session, recent files, stored AI keys and chats and remove the lock. Documents you saved as files are not affected, and open documents stay open.")), h("div.of-lock__row", del, back)));
       back.focus();
     });
     input.focus();
@@ -189,7 +190,7 @@ export async function lockNow(app) {
   if (locked) return;
   const record = await kvGetRaw(RECORD);
   if (!record) {
-    app.toast("The app lock is not set up yet. Turn it on under Settings ▸ Security and privacy.", "warning", 4500, { label: "Open", run: () => app.emit("dialog", { id: "preferences", section: "security" }) });
+    app.toast(t("The app lock is not set up yet. Turn it on under Settings ▸ Security and privacy."), "warning", 4500, { label: "Open", run: () => app.emit("dialog", { id: "preferences", section: "security" }) });
     return;
   }
   try {
@@ -205,9 +206,9 @@ export async function lockNow(app) {
 /** Turns the lock on: asks for a passphrase, then encrypts the stored session, recents, AI keys and chats. */
 export async function enableLock(app) {
   if (await hasLock()) return changePassphrase(app);
-  const pass = await passphraseDialog({ title: "Turn on app lock", lead: "Choose a passphrase. OpenFini will ask for it on start, after the idle time you choose, and when you lock. If you forget it, the protected data (autosaved session, recent files, stored AI keys and chats) cannot be recovered. Documents saved as files are not encrypted.", ok: "Turn on", confirm: true });
+  const pass = await passphraseDialog({ title: t("Turn on app lock"), lead: t("Choose a passphrase. OpenFini will ask for it on start, after the idle time you choose, and when you lock. If you forget it, the protected data (autosaved session, recent files, stored AI keys and chats) cannot be recovered. Documents saved as files are not encrypted."), ok: "Turn on", confirm: true });
   if (!pass) return false;
-  app.status("Encrypting stored data…");
+  app.status(t("Encrypting stored data…"));
   try {
     const { record, key } = await createLock(pass);
     await kvSetRaw(RECORD, record); // record first: a half-finished migration stays readable
@@ -223,11 +224,11 @@ export async function enableLock(app) {
     app.setPref("appLock", true);
     startWatchers(app);
     log.info("security", `App lock turned on; ${n} stored item${n === 1 ? "" : "s"} encrypted`);
-    app.toast("App lock is on. Stored session, recent files and AI keys are now encrypted.", "success", 4000);
+    app.toast(t("App lock is on. Stored session, recent files and AI keys are now encrypted."), "success", 4000);
     return true;
   } catch (err) {
     log.error("security", "Turning on the app lock failed", err);
-    app.toast(`The app lock could not be turned on: ${err.message}`, "danger", 6000);
+    app.toast(t("The app lock could not be turned on: {message}", { message: err.message }), "danger", 6000);
     return false;
   } finally {
     app.status("");
@@ -236,7 +237,7 @@ export async function enableLock(app) {
 
 async function askCurrent(title) {
   const record = await kvGetRaw(RECORD);
-  const pass = await passphraseDialog({ title, lead: "Enter your current passphrase.", ok: "Continue" });
+  const pass = await passphraseDialog({ title, lead: t("Enter your current passphrase."), ok: t("Continue") });
   if (!pass) return null;
   try {
     return { key: await verifyLock(record, pass), record };
@@ -249,12 +250,12 @@ async function askCurrent(title) {
 export async function changePassphrase(app) {
   const cur = await askCurrent("Change passphrase");
   if (!cur) return false;
-  if (cur.error) return app.toast("That passphrase is not correct.", "danger", 3000), false;
-  const pass = await passphraseDialog({ title: "New passphrase", ok: "Change", confirm: true });
+  if (cur.error) return app.toast(t("That passphrase is not correct."), "danger", 3000), false;
+  const pass = await passphraseDialog({ title: t("New passphrase"), ok: t("Change"), confirm: true });
   if (!pass) return false;
   const old = new AtRest();
   old.key = cur.key;
-  app.status("Re-encrypting stored data…");
+  app.status(t("Re-encrypting stored data…"));
   try {
     const plain = [];
     for (const [k, v] of await protectedEntries()) if (isSealed(v)) plain.push([k, await old.open(v)]);
@@ -262,11 +263,11 @@ export async function changePassphrase(app) {
     atrest.key = key;
     for (const [k, v] of plain) await kvSetRaw(k, await atrest.seal(v));
     await kvSetRaw(RECORD, record);
-    app.toast("Passphrase changed.", "success", 2500);
+    app.toast(t("Passphrase changed."), "success", 2500);
     return true;
   } catch (err) {
     log.error("security", "Changing the passphrase failed", err);
-    app.toast(`The passphrase could not be changed: ${err.message}`, "danger", 6000);
+    app.toast(t("The passphrase could not be changed: {message}", { message: err.message }), "danger", 6000);
     return false;
   } finally {
     app.status("");
@@ -275,9 +276,9 @@ export async function changePassphrase(app) {
 
 /** Turns the lock off after checking the passphrase and writes the protected data back unencrypted. */
 export async function disableLock(app) {
-  const cur = await askCurrent("Turn off app lock");
+  const cur = await askCurrent(t("Turn off app lock"));
   if (!cur) return false;
-  if (cur.error) return app.toast("That passphrase is not correct.", "danger", 3000), false;
+  if (cur.error) return app.toast(t("That passphrase is not correct."), "danger", 3000), false;
   const old = new AtRest();
   old.key = cur.key;
   try {
@@ -289,11 +290,11 @@ export async function disableLock(app) {
     setStorageCodec(null);
     atrest.forget();
     app.setPref("appLock", false);
-    app.toast("App lock is off. Stored data is no longer encrypted.", "success", 3500);
+    app.toast(t("App lock is off. Stored data is no longer encrypted."), "success", 3500);
     return true;
   } catch (err) {
     log.error("security", "Turning off the app lock failed", err);
-    app.toast(`The app lock could not be turned off: ${err.message}`, "danger", 6000);
+    app.toast(t("The app lock could not be turned off: {message}", { message: err.message }), "danger", 6000);
     return false;
   }
 }

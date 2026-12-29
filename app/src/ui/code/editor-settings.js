@@ -83,9 +83,9 @@ export function syntaxThemeSettings(app) {
     const sel = h("sl-select", { size: "small", hoist: true, value: optVal(syntaxTheme(app.prefs.codeSyntaxTheme) ? app.prefs.codeSyntaxTheme : "app"), "aria-label": t("Syntax color theme") });
     sel.append(h("sl-option", { value: "app" }, t("Follow the interface theme")));
     sel.append(h("small", { class: "of-synset__group" }, t("Dark")));
-    for (const th of SYNTAX_THEMES.filter((x) => x.dark)) sel.append(h("sl-option", { value: optVal(th.id) }, th.name));
+    for (const th of SYNTAX_THEMES.filter((x) => x.dark)) sel.append(h("sl-option", { value: optVal(th.id) }, /^High/.test(th.name) ? t(th.name) : th.name));
     sel.append(h("small", { class: "of-synset__group" }, t("Light")));
-    for (const th of SYNTAX_THEMES.filter((x) => !x.dark)) sel.append(h("sl-option", { value: optVal(th.id) }, th.name));
+    for (const th of SYNTAX_THEMES.filter((x) => !x.dark)) sel.append(h("sl-option", { value: optVal(th.id) }, /^High/.test(th.name) ? t(th.name) : th.name));
     sel.addEventListener("sl-change", () => {
       app.setPref("codeSyntaxTheme", optDecode(sel.value) || "app");
       render();

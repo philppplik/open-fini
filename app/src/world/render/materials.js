@@ -16,6 +16,7 @@
 //     → { acquire(entry) → material, release(material), problems() → { [materialId]: problem[] }, size, compiled,
 //         forget(test) (entries for which `test(entry)` holds are built again at the next acquire), dispose() }
 //   MAX_TEXTURES  image and lookup textures one material may read (the rest of the 16 units belongs to lights)
+import { t } from "../../i18n/index.js";
 import { constant, eachConstant, hasKeys, imagesOf, lower, outputNode, structureKey, timeOf } from "../../engine/world/material/graph.js";
 import { nodeType } from "../../engine/world/material/nodes/index.js";
 import { createTsl, rampTexture, setUniform } from "./tsl.js";
@@ -117,7 +118,7 @@ function build(THREE, entry, texture) {
   const outId = outputNode(entry)?.id;
   let r = { values: {}, linked: new Set(), problems: [] };
   const images = imagesOf(entry);
-  if (images.length > MAX_TEXTURES) r.problems = [{ node: outId, code: "too-many-textures", message: `The material reads ${images.length} images; at most ${MAX_TEXTURES} work at once. Bake it, or combine images.` }];
+  if (images.length > MAX_TEXTURES) r.problems = [{ node: outId, code: "too-many-textures", message: t("The material reads {n} images; at most {max} work at once. Bake it, or combine images.", { n: images.length, max: MAX_TEXTURES }) }];
   else {
     try {
       r = lower(tsl, entry, {
@@ -129,7 +130,7 @@ function build(THREE, entry, texture) {
         },
       });
     } catch (e) {
-      r.problems = [{ node: outId, code: "compile", message: `The material could not be compiled: ${e.message}` }];
+      r.problems = [{ node: outId, code: "compile", message: t("The material could not be compiled: {message}", { message: e.message }) }];
     }
   }
   const val = (k) => (r.linked.has(k) ? r.values[k] : null);
@@ -142,7 +143,7 @@ function build(THREE, entry, texture) {
   if (type === "output.matcap") {
     const map = state.v.matcap ? texture(state.v.matcap) : null;
     if (map) m.matcap = map;
-    else r.problems.push({ node: outId, socket: "matcap", code: "no-image", message: "Choose an image for the lighting (matcap)." });
+    else r.problems.push({ node: outId, socket: "matcap", code: "no-image", message: t("Choose an image for the lighting (matcap).") });
   } else if (type !== "output.unlit") {
     if (r.linked.has("emissive") || r.linked.has("emissiveStrength")) {
       own.emissive = val("emissive") ? null : T.uniform(new THREE.Vector3());

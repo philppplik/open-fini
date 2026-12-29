@@ -1,4 +1,5 @@
 // Move / Select tool: click, marquee, drag-move, scale and rotate handles, nudge, group entry.
+import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { pick, pickInRect } from "../../engine/hit.js";
 import { localBounds, worldMatrix } from "../../core/nodes.js";
@@ -294,7 +295,7 @@ export class MoveTool extends Tool {
       applyPageDelta(it.n, D, it.snap, { bake: false });
       doc.touch(it.n);
     }
-    app.status(`Rotate ${((da * 180) / Math.PI).toFixed(1)}°`);
+    app.status(t("Rotate {value}°", { value: ((da * 180) / Math.PI).toFixed(1) }));
     app.emit("transforming");
     app.requestRender();
   }

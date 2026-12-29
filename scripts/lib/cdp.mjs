@@ -87,6 +87,12 @@ export async function launchBrowser(extraArgs = []) {
   };
 }
 
+/**
+ * chrome-headless-shell, a build for tests only, has no speech service: SpeechRecognition.available() ends the page
+ * ("target crashed"). Chrome, Edge and WebView2 answer it. Only this one call gets the answer WebView2 gives.
+ */
+const SHELL_SPEECH = `for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) if (globalThis[k]?.available) globalThis[k].available = async () => "unavailable";`;
+
 export async function newPage(cdp) {
   // an isolated browser context per page: fresh storage, so no autosaved session is restored between shots
   const { browserContextId } = await cdp.send("Target.createBrowserContext");
@@ -95,6 +101,7 @@ export async function newPage(cdp) {
   const s = (method, params) => cdp.send(method, params, sessionId);
   await s("Page.enable");
   await s("Runtime.enable");
+  if (/^HeadlessChrome/.test((await cdp.send("Browser.getVersion")).product)) await s("Page.addScriptToEvaluateOnNewDocument", { source: SHELL_SPEECH });
   return { s, targetId, on: (fn) => cdp.listen(sessionId, fn), listen: (id, fn) => cdp.listen(id, fn), send: (method, params, id) => cdp.send(method, params, id), close: () => cdp.send("Target.disposeBrowserContext", { browserContextId }) };
 }
 

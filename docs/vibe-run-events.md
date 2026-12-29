@@ -54,6 +54,11 @@ The old events (`event`, `done`, `error`, `status`, `fix`, `plan`) stay as they 
 call that OpenFini corrected. After `{ type: "retry" }` the model writes its answer again: drop the unfinished text
 since the last `step`.
 
+Two more types in `event` are for display only: `{ type: "tool_call_start", id, name }` when the model begins to write a call
+(its arguments are still on the way; only for known tools, at most once per id, and only from services that say so early),
+and `{ type: "tool_call_dropped", id }` when that call did not arrive (cut off, not readable, stopped, another service took
+over). Nothing runs, is approved, logged or counted because of them: the call itself begins with `tool_start`.
+
 `hub.describeTool = ({ name, input }, session) => string` may be set by the interface to give calls better labels
 (for example `doing()` of `ui/vibe/now-text.js`). Without it the label is the tool name in words.
 

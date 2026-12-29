@@ -4,7 +4,7 @@
 // itself (office/slides/view.js ▸ onKey), because the word processor owns the same keys in the Office studio.
 import { registerContextProvider } from "../ui/context-menu/index.js";
 import * as M from "../office/slides/model.js";
-import { N_ } from "../i18n/index.js";
+import { N_, t } from "../i18n/index.js";
 
 const S = ["office"];
 let done = false;
@@ -118,7 +118,7 @@ export function registerSlidesCommands(app) {
     def(`slides.${id}`, label, () => v().commit(label, M.arrange(v().deck, v().slide.id, [...v().sel], id)), { icon, enabled: hasSel, shortcut: key });
   }
   def("slides.align", "Align Objects", (a, o) => v().commit("Align", M.align(v().deck, v().slide.id, [...v().sel], o?.how || "center")), { icon: "align-center", enabled: hasSel });
-  for (const [how, label] of [["left", "Align Left Edges"], ["center", "Align Centers"], ["right", "Align Right Edges"], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
+  for (const [how, label] of [["left", t("Align Left Edges")], ["center", "Align Centers"], ["right", t("Align Right Edges")], ["top", "Align Tops"], ["middle", "Align Middles"], ["bottom", "Align Bottoms"]]) {
     def(`slides.align.${how}`, label, () => app.run("slides.align", { how }), { enabled: hasSel });
   }
   def("slides.rotate", "Rotate 90°", () => v().commit("Rotate", M.updateElements(v().deck, v().slide.id, [...v().sel], (e) => ({ rot: ((e.rot || 0) + 90) % 360 }))), { icon: "arrow-clockwise", enabled: hasSel });

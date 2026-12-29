@@ -14,7 +14,7 @@ import { pageBounds } from "../../core/transform.js";
 import { exportRaster } from "../../core/io.js";
 import * as T from "../../engine/layout/text-model.js";
 import { validateSchema } from "../../ai/agent.js";
-import { explain, prepareCall } from "../../ai/tool-args.js";
+import { explain, prepareCall, repairCall } from "../../ai/tool-args.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
 import { resultValue, nearest, queryFacts } from "../query.js";
 import { pageFacts } from "./power.js";
@@ -62,6 +62,12 @@ function historyPos(history, entry) {
   return i < 0 ? -1 : i + 1;
 }
 
+/** call_tool around call_tool: the innermost call is the one that is meant, approved and run. */
+function unwrapped(a) {
+  for (let i = 0; i < 4 && a?.name === "call_tool" && typeof a.args?.name === "string"; i++) a = a.args;
+  return { name: a?.name, args: a?.args || {} };
+}
+
 export function scriptTools(app, ctx) {
   const lookup = (name) => {
     const t = ctx.lookup?.(name);
@@ -86,9 +92,11 @@ export function scriptTools(app, ctx) {
   /** The gate every openfini.call of a script goes through. */
   const scriptCall = (c, { dryRun, groups }) => async (name, args) => {
     if (c?.signal?.aborted) throw new Error("Aborted.");
+    if (name === "call_tool") ({ name, args } = unwrapped(args)); // the tool itself goes through the same gate
     if (SCRIPT_BLOCKED.has(name)) throw new Error(`${name} cannot run inside run_script.`);
     if (ctx.allowed && !ctx.allowed(name)) throw new Error(`“${name}” is not allowed while the active skill restricts tools.`);
     const t = lookup(name);
+    args = repairCall(t, args || {}).input;
     const problems = validateSchema(args || {}, t.inputSchema, "args");
     if (problems.length) throw new Error(explain(name, args || {}, t.inputSchema, problems, "args"));
     if (!t.readOnly) {
@@ -161,7 +169,7 @@ export function scriptTools(app, ctx) {
       const all = (ctx.toolNames?.() || []).map((n) => ctx.lookup(n)).filter(Boolean);
       if (a.names?.length) return { tools: a.names.map((n) => tsSignature(lookup(n), { full: true })).join("\n\n") };
       if (!a.query && !a.group) return { groups: Object.fromEntries(Object.entries(TOOL_GROUPS).map(([g, names]) => [g, names.join(", ")])), note: "Call find_tools with a query, a group or names for signatures." };
-      const hits = searchTools(all, a.query, { group: a.group, groups: TOOL_GROUPS, limit: a.limit || 12 });
+      const hits = searchTools(all, a.query, { group: a.group, groups: TOOL_GROUPS, limit: a.limit || 12, prefer: ctx.openTools?.() });
       if (!hits.length) return { tools: "", note: "Nothing matched. Call find_tools without arguments to see the groups. If OpenFini really cannot do it, call_tool suggest_capability shows what could be added." };
       return { count: hits.length, tools: hits.map((h) => `/* ${h.group}${h.tool.readOnly ? ", read-only" : ""} */ ${tsSignature(h.tool)}`).join("\n") };
     }, { readOnly: true }),
@@ -178,6 +186,7 @@ export function scriptTools(app, ctx) {
       return t.run(a.args || {}, { ...(c || {}), name: a.name });
     }, {
       prepare: (a) => {
+        a = unwrapped(a);
         const r = prepareCall(ctx, a.name, a.args);
         return { input: { name: r.name, args: r.args }, notes: r.notes };
       },

@@ -8,6 +8,7 @@
 //   timeline  a line with one dot and label per item, labels alternating above and below
 //   cycle     items on a circle, arrows from each to the next
 //   matrix    a 2 × 2 grid of frames (first four items), children as sticky notes inside
+import { t } from "../../i18n/index.js";
 import { makeElement, STICKY_COLORS } from "./model.js";
 
 export const DIAGRAM_KINDS = ["mindmap", "tree", "timeline", "cycle", "matrix"];
@@ -48,7 +49,7 @@ export function buildDiagram(kind, { title = "", items = [], page, at = [0, 0], 
   if (kind === "tree") {
     const W = 170, H = 70, GX = 30, GY = 90;
     const leaves = (n) => (n.children.length ? n.children.reduce((s, c) => s + leaves(c), 0) : 1);
-    const top = { text: title || "Root", children: list };
+    const top = { text: title || t("Root"), children: list };
     const place = (n, depth, x0) => {
       const span = leaves(n) * (W + GX);
       const e = shape("rect", x0 + span / 2 - W / 2, depth * (H + GY), W, H, n.text, { fill: COLORS[depth % COLORS.length], round: true });

@@ -1,7 +1,7 @@
 // "Blank <studio>" commands: one click makes a truly empty document of a studio (no starter content), from File >
 // New Blank and the command palette. The start pages offer the same choice as their first card.
 import { listStudios, onStudioRegistered, studioIconSpec } from "../studios/registry.js";
-import { N_ } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 
 /** Texts of the commands (N_ marks them for extraction; the palette and menus translate them when shown). */
 const LABELS = {
@@ -59,7 +59,7 @@ export function blankEntries(studios) {
   const out = [];
   for (const s of studios) {
     if (s.id === "office") out.push(...OFFICE_BLANK.map(([kind, label, icon]) => ({ id: `file.newBlank.office.${kind}`, label, icon, kind })));
-    else if (blankAction(s)) out.push({ id: `file.newBlank.${s.id}`, label: LABELS[s.id] || `Blank ${s.label}`, studio: s.id });
+    else if (blankAction(s)) out.push({ id: `file.newBlank.${s.id}`, label: LABELS[s.id] || t("Blank {name}", { name: t(s.label) }), studio: s.id });
   }
   return out;
 }
@@ -75,7 +75,7 @@ export function registerNewBlankCommands(app) {
       const run = e.kind
         ? () => import("../ui/office/open.js").then((m) => m.createOfficeDocument(app, e.kind, { template: "blank" }))
         : (a) => blankAction(s)(a);
-      app.commands.set(e.id, { id: e.id, label: e.label, icon: e.icon || studioIconSpec(s), run: (a) => Promise.resolve(run(a)).catch(fail), enabled: () => true });
+      app.commands.set(e.id, { id: e.id, get label() { return t(e.label); }, icon: e.icon || studioIconSpec(s), run: (a) => Promise.resolve(run(a)).catch(fail), enabled: () => true });
     }
     ids = entries.map((e) => e.id);
   };

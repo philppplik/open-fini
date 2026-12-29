@@ -55,6 +55,16 @@ test("runScript: tool calls through the bridge, proxy sugar, args, logs, errors"
   assert.deepEqual([...leak.result], ["undefined", "undefined"]);
 });
 
+test("call_tool inside a script or inside itself runs the tool that is meant, under that tool's own rules", async () => {
+  const { app, by, run } = setup();
+  const r = await run("run_script", { code: "return await openfini.call_tool({ name: 'add_shape', args: { type: 'rect', x: '5', y: 5, w: 10, h: 10 } });" });
+  assert.equal(app.page.root.children.length, 1, JSON.stringify(r));
+  const no = await run("run_script", { code: "try { await openfini.call_tool({ name: 'run_plan', args: { steps: [] } }); } catch (e) { return e.message; }" });
+  assert.match(JSON.stringify(no), /run_plan cannot run inside run_script/);
+  const p = by.get("call_tool").prepare({ name: "call_tool", args: { name: "delete_layers", args: { ids: ["a"] } } });
+  assert.deepEqual(p.input, { name: "delete_layers", args: { ids: ["a"] } }, "the approval sees the inner call");
+});
+
 test("typed signatures and tool search", () => {
   assert.equal(tsType({ type: "object", properties: { a: { type: "string", enum: ["x", "y"] }, n: { type: "array", items: { type: "number" } } }, required: ["a"] }), '{ a: "x" | "y"; n?: number[] }');
   assert.equal(tsType({ anyOf: [{ type: "string" }, { type: "object" }] }), "string | object");
@@ -196,4 +206,33 @@ test("diffFacts and diffPixels", () => {
   assert.equal(p.regions.length, 2);
   assert.deepEqual(p.regions[0], { x: 0, y: 0, w: 16, h: 16, pixels: 64 });
   assert.equal(diffPixels(a, a, w, h).percent, 0);
+});
+
+test("tool search: everyday words in both languages, compounds, whole sentences, the open studio first", async () => {
+  const { by } = setup();
+  const { IDEAS } = await import("../../app/src/capabilities/tool-words.js");
+  const find = (q, o = {}) => searchTools([...by.values()], q, { groups: TOOL_GROUPS, limit: 5, ...o }).map((h) => h.tool.name);
+  for (const [q, name] of [
+    ["Hintergrund weg", "remove_background"], ["get rid of the backdrop", "remove_background"], ["freistellen", "remove_background"],
+    ["Füg eine Folie hinzu", "slides_add_slide"], ["ein neues Arbeitsblatt anlegen", "sheet_add_sheet"], ["Inhaltsverzeichnis", "office_insert_toc"],
+    ["Untertitel erzeugen", "scene_auto_captions"], ["Haftnotiz", "board_add_sticky"], ["Schwarzweißbild", "apply_adjustment"],
+    ["das Bild zuschneiden", "crop_image"], ["Ebenen ausrichten", "align_layers"], ["rückgängig", "undo"],
+  ]) assert.ok(find(q).includes(name), `${q}: ${find(q)}`);
+  assert.deepEqual(find("add_shape")[0], "add_shape");
+  assert.deepEqual(find("xyzzy"), []);
+  assert.ok(find("der die das").length <= 5);
+  const { STUDIO_TOOLSETS } = await import("../../app/src/vibe/script-lib.js");
+  assert.match(find("add a chart", { prefer: new Set(STUDIO_TOOLSETS.slides) })[0], /^slides_/);
+  // every idea leads to a tool: its first words are words of the tools
+  for (const line of IDEAS.trim().split("\n")) assert.ok(find(line.split("|")[0]).length, line);
+});
+
+test("format_file formats a whole file", async () => {
+  const { webTools } = await import("../../app/src/vibe/tools/web.js");
+  const doc = { web: { text: () => "a{color:red}" } };
+  const done = [];
+  const codeUI = { built: true, doc, web: doc.web, editors: { formatOptions: () => ({}), applyChanges: (path, list) => done.push(path, ...list) } };
+  const format = webTools({ doc, studio: "code", codeUI, setStudio() {} }).find((x) => x.name === "format_file");
+  assert.deepEqual(await format.run({ path: "a.css" }), { ok: true, changed: true });
+  assert.match(done[1].insert, /\n/);
 });

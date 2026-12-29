@@ -3,6 +3,33 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.4",
+    title: "Fewer failed steps, animated templates, tools that hit the right layer",
+    items: [
+      { icon: "stars", title: "The assistant fails far less often", text: "Calls that nearly fit are put right, and each request carries a short list of tools instead of all of them. That is faster and cheaper, and helps small and free models most." },
+      { icon: "image", title: "Pictures no longer end a chat", text: "When a model cannot see, the assistant says so once and works on. Chats that were stuck go on again." },
+      { icon: "window-stack", title: "Computer use from every window", text: "A second window asks the main window now. A refusal says who refused and what helps, and a test in the settings shows what is missing." },
+      { icon: "film", title: "Animated templates for films", text: "34 templates and 27 single assets for wide, vertical and square videos, with moving text, drawn paths and charts. Change words, colors and pictures, the rest moves by itself." },
+      { icon: "cursor", title: "Watch the pointer of the assistant", text: "It goes to the tool it uses and then to the object, and keeps up with quick work. Several helpers have a pointer each." },
+      { icon: "brush", title: "Pixel tools work on your photo at once", text: "Eraser, clone, healing and many more take the picture under the pointer and no longer paint on an empty layer." },
+      { icon: "easel", title: "Whiteboard and slides feel right", text: "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit." },
+    ],
+  },
+  {
+    version: "1.4.0-beta.3",
+    title: "Longer jobs for the assistant, first beats, agents in every studio",
+    items: [
+      { icon: "stars", title: "The assistant works through long jobs", text: "Vibe keeps a list of what must be true at the end, checks its work, asks when a wrong guess would cost much, and can be continued later. You always see what it does, and you can write while it works." },
+      { icon: "music-note-beamed", title: "First beats in the Sound Studio (Labs)", text: "Play pads, fill the step grid, choose from ten kits and sixty patterns, turn a beat into a song and export it as WAV. This is an early preview: turn it on in Settings ▸ Labs." },
+      { icon: "translate", title: "German everywhere", text: "Thousands of texts that had stayed English are translated, and new pages, sheets and layers are named in your language." },
+      { icon: "diagram-3", title: "Agents work in every studio", text: "Connect Claude Code, Cursor or Codex. You decide how freely each one works, see every change, and can undo, pause or block it." },
+      { icon: "mic", title: "Talk to OpenFini", text: "Press Talk and say “make the headline bigger” or “undo that”. The microphone is off until you press it." },
+      { icon: "puzzle", title: "Eleven new extensions", text: "QR codes, calendars, business cards, boxes, app icons, social media sizes, mockups and more, with a clearer extension manager." },
+      { icon: "table", title: "Tables and charts in Document", text: "Adjust rows, columns and borders directly at the table, insert charts, and keep reading while comments scroll with the page." },
+      { icon: "film", title: "3D scenes in films (Labs)", text: "Send a scene from World to Scene as a clip that stays linked, or render it as a video or picture while you keep working." },
+    ],
+  },
+  {
     version: "1.4.0-beta.2",
     title: "Build apps, private AI on your device, World Studio with materials and animation",
     items: [

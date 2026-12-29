@@ -16,7 +16,7 @@
 import { h } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { openDialog, promptDialog, confirmDialog } from "../ui/dialogs.js";
-import { N_ } from "../i18n/index.js";
+import { N_, t } from "../i18n/index.js";
 
 export const CONTEXT_LIMIT = 12000;
 let bar = null;
@@ -63,10 +63,10 @@ function undoBar(app, s, label, onOpen) {
   const close = () => bar?.remove();
   bar = h(
     "div.of-aibar",
-    h("span", `AI: ${label}`),
-    s.runs.length ? h("button.of-btn", { type: "button", onclick: () => { close(); import("../ui/vibe/undo-ui.js").then((m) => m.undoRuns(app, s)); } }, "Undo") : null,
-    onOpen ? h("button.of-btn", { type: "button", onclick: () => (onOpen(), close()) }, "Open chat") : null,
-    h("button.of-btn", { type: "button", "aria-label": "Dismiss", onclick: close }, "×"),
+    h("span", t("AI: {label}", { label })),
+    s.runs.length ? h("button.of-btn", { type: "button", onclick: () => { close(); import("../ui/vibe/undo-ui.js").then((m) => m.undoRuns(app, s)); } }, t("Undo")) : null,
+    onOpen ? h("button.of-btn", { type: "button", onclick: () => (onOpen(), close()) }, t("Open chat")) : null,
+    h("button.of-btn", { type: "button", "aria-label": t("Dismiss"), onclick: close }, "×"),
   );
   document.body.append(bar);
   setTimeout(close, 12000);
@@ -78,12 +78,12 @@ function ready(app) {
     return false;
   }
   if (!vibeStore.settings.activeProvider && vibeStore.settings.model !== "demo" && !vibeStore.settings.activeRoute) {
-    app.toast("Connect a model first: Settings ▸ Artificial intelligence ▸ Models.", "warning", 4000);
+    app.toast(t("Connect a model first: Settings ▸ Artificial intelligence ▸ Models."), "warning", 4000);
     app.setStudio("vibe");
     return false;
   }
   if (app.network?.offline && vibeStore.settings.model !== "demo" && vibeStore.settings.activeProvider) {
-    app.toast("You are offline (Settings ▸ Privacy ▸ Offline mode): AI requests cannot be sent.", "warning", 4000);
+    app.toast(t("You are offline (Settings ▸ Privacy ▸ Offline mode): AI requests cannot be sent."), "warning", 4000);
     return false;
   }
   return true;
@@ -115,7 +115,7 @@ export async function jumpToTarget(app, tg) {
   if (!tg) return false;
   const doc = (app.docs || []).find((d) => d.id === tg.docId);
   if (!doc) {
-    app.toast?.(`“${tg.docName || "The document"}” is not open anymore.`, "warning", 3000);
+    app.toast?.(tg.docName ? t("“{name}” is not open anymore.", { name: tg.docName }) : t("The document is not open anymore."), "warning", 3000);
     return false;
   }
   if (app.doc !== doc) app.activateDoc(doc);
@@ -165,14 +165,14 @@ async function inline(app, { label, text, mode, files }) {
   const { getVibeHub } = await import("./hub.js");
   const s = getVibeHub(app).create({ hidden: true });
   s.label = label;
-  s.on("approval", async (req) => req.resolve(await confirmDialog({ title: "Allow this action?", message: req.reason || `Vibe wants to use “${req.name}”.`, ok: "Allow" })));
-  s.on("ask", async (q) => q.resolve((await promptDialog({ title: "Vibe asks", label: q.question, ok: "Answer" })) || ""));
+  s.on("approval", async (req) => req.resolve(await confirmDialog({ title: "Allow this action?", message: req.reason || t("Vibe wants to use “{name}”.", { name: req.name }), ok: "Allow" })));
+  s.on("ask", async (q) => q.resolve((await promptDialog({ title: t("Vibe asks"), label: q.question, ok: t("Answer") })) || ""));
   let out = "";
   const off = s.on("event", (ev) => ev.type === "text" && (out += ev.delta));
   try {
     await s.send(text, files);
   } catch (err) {
-    app.toast(err.message || "The AI request failed.", "danger", 5000);
+    app.toast(err.message || t("The AI request failed."), "danger", 5000);
     return;
   } finally {
     off();
@@ -180,16 +180,17 @@ async function inline(app, { label, text, mode, files }) {
   }
   if (mode === "answer") {
     const { renderMarkdown } = await import("../ui/vibe/markdown.js");
-    openDialog({ title: label, body: h("div.of-aianswer", renderMarkdown(out || "No answer.")), width: 620, buttons: [{ label: "Close", variant: "primary", onClick: (c) => c() }] });
+    openDialog({ title: label, body: h("div.of-aianswer", renderMarkdown(out || t("No answer."))), width: 620, buttons: [{ label: "Close", variant: "primary", onClick: (c) => c() }] });
   } else if (s.runs.length) undoBar(app, s, label);
-  else app.toast(out.slice(0, 160) || "Vibe made no changes.", "primary", 3500);
+  else app.toast(out.slice(0, 160) || t("Vibe made no changes."), "primary", 3500);
 }
 
 /**
  * Runs an assistant request in a Vibe chat (or inline, see the setting).
  * @param {object} o { label, prompt, mode: "apply"|"answer", extra, target, attach: { screenshot?, document? } }
  */
-export async function runQuickAction(app, { label, prompt, mode = "apply", extra = "", target = null, attach = {} }) {
+export async function runQuickAction(app, { label: action, prompt, mode = "apply", extra = "", target = null, attach = {} }) {
+  const label = t(action); // the title of the chat, in the language of the app
   await vibeStore.load();
   if (!ready(app)) return null;
   target ||= canvasTarget(app);
@@ -220,19 +221,19 @@ export async function runQuickAction(app, { label, prompt, mode = "apply", extra
   // approvals and questions of a background chat: ask right away while the user is not looking at Vibe Studio
   const offA = s.on("approval", async (req) => {
     if (app.studio === "vibe") return;
-    req.resolve(await confirmDialog({ title: "Allow this action?", message: req.reason || `Vibe wants to use “${req.name}”.`, ok: "Allow" }));
+    req.resolve(await confirmDialog({ title: "Allow this action?", message: req.reason || t("Vibe wants to use “{name}”.", { name: req.name }), ok: "Allow" }));
   });
   const offQ = s.on("ask", async (q) => {
     if (app.studio === "vibe") return;
-    q.resolve((await promptDialog({ title: "Vibe asks", label: q.question, ok: "Answer" })) || "");
+    q.resolve((await promptDialog({ title: t("Vibe asks"), label: q.question, ok: t("Answer") })) || "");
   });
-  if (app.studio !== "vibe") app.toast(`AI: ${chatTitle(label, target)} — running in a Vibe chat.`, "primary", 2500);
+  if (app.studio !== "vibe") app.toast(t("AI: {label} — running in a Vibe chat.", { label: chatTitle(label, target) }), "primary", 2500);
   let out = "";
   const offT = s.on("event", (ev) => ev.type === "text" && (out += ev.delta));
   try {
     await s.send(text, files);
   } catch (err) {
-    app.toast(err.message || "The AI request failed.", "danger", 5000);
+    app.toast(err.message || t("The AI request failed."), "danger", 5000);
     return s;
   } finally {
     offA();
@@ -242,14 +243,14 @@ export async function runQuickAction(app, { label, prompt, mode = "apply", extra
   if (app.studio === "vibe") return s;
   if (mode === "answer") {
     const { renderMarkdown } = await import("../ui/vibe/markdown.js");
-    openDialog({ title: label, body: h("div.of-aianswer", renderMarkdown(out || "No answer.")), width: 620, buttons: [{ label: "Continue in chat", onClick: (c) => (c(), open()) }, { label: "Close", variant: "primary", onClick: (c) => c() }] });
-  } else undoBar(app, s, s.runs.length ? label : `${label}: ${out.slice(0, 80) || "no changes"}`, open);
+    openDialog({ title: label, body: h("div.of-aianswer", renderMarkdown(out || t("No answer."))), width: 620, buttons: [{ label: t("Continue in chat"), onClick: (c) => (c(), open()) }, { label: "Close", variant: "primary", onClick: (c) => c() }] });
+  } else undoBar(app, s, s.runs.length ? label : `${label}: ${out.slice(0, 80) || t("no changes")}`, open);
   return s;
 }
 
 /** "Custom instruction…": the dialog (ui/vibe/custom-instruction.js) and then a chat like every other action. */
 const custom = (app, getTarget, getExtra = () => "") => ({
-  label: "Custom instruction…",
+  label: t("Custom instruction…"),
   icon: "pencil-square",
   run: async () => {
     const target = getTarget();
@@ -311,11 +312,11 @@ export function codeAiItems(app, getContext) {
   return [
     custom(app, () => codeTarget(app, getContext()), () => codeExtra(getContext())),
     "-",
-    { label: "Explain this code", run: run("Explain code", "Explain the selected code in plain language, then note any bugs or risks.", "answer") },
-    { label: "Fix problems", run: run("Fix problems", "Find and fix problems in the selected code (use check_problems for context). Edit the file with edit_file.") },
-    { label: "Refactor…", run: ask("Refactor", "Refactor the selection", "What should improve?", (v) => `Refactor the selected code: ${v}. Edit the file with edit_file and keep behavior unless asked.`) },
-    { label: "Add comments", run: run("Add comments", "Add concise, useful comments to the selected code with edit_file; do not change behavior.") },
-    { label: "Generate code here…", run: ask("Generate code", "Generate code", "Describe what to add", (v) => `Write code for: ${v}. Insert it at the end of the selected lines in the file with edit_file.`) },
+    { label: t("Explain this code"), run: run("Explain code", "Explain the selected code in plain language, then note any bugs or risks.", "answer") },
+    { label: t("Fix problems"), run: run("Fix problems", "Find and fix problems in the selected code (use check_problems for context). Edit the file with edit_file.") },
+    { label: t("Refactor…"), run: ask("Refactor", "Refactor the selection", "What should improve?", (v) => `Refactor the selected code: ${v}. Edit the file with edit_file and keep behavior unless asked.`) },
+    { label: t("Add comments"), run: run("Add comments", "Add concise, useful comments to the selected code with edit_file; do not change behavior.") },
+    { label: t("Generate code here…"), run: ask("Generate code", "Generate code", "Describe what to add", (v) => `Write code for: ${v}. Insert it at the end of the selected lines in the file with edit_file.`) },
   ];
 }
 
@@ -341,11 +342,11 @@ export function officeAiItems(app, getContext) {
   return [
     custom(app, target, extra),
     "-",
-    { label: "Improve writing", run: run("Improve writing", "Improve the writing: clearer, more concise and better flow. Keep the meaning, the language and the formatting.") },
-    { label: "Fix spelling and grammar", run: run("Fix grammar", "Fix spelling, grammar and punctuation without changing the voice or the meaning.") },
-    { label: "Summarize", run: run("Summarize", "Summarize the text in a few bullet points. Do not change the document.", "answer") },
-    { label: "Translate…", run: ask("Translate", "Translate", "Target language", (v) => `Translate the text into ${v}. Keep headings, lists and formatting.`) },
-    { label: "Change tone…", run: ask("Change tone", "Change the tone", "New tone (for example formal, friendly, persuasive)", (v) => `Rewrite the text in a ${v} tone. Keep facts, names and numbers.`) },
+    { label: t("Improve writing"), run: run("Improve writing", "Improve the writing: clearer, more concise and better flow. Keep the meaning, the language and the formatting.") },
+    { label: t("Fix spelling and grammar"), run: run("Fix grammar", "Fix spelling, grammar and punctuation without changing the voice or the meaning.") },
+    { label: t("Summarize"), run: run("Summarize", "Summarize the text in a few bullet points. Do not change the document.", "answer") },
+    { label: t("Translate…"), run: ask("Translate", "Translate", "Target language", (v) => `Translate the text into ${v}. Keep headings, lists and formatting.`) },
+    { label: t("Change tone…"), run: ask("Change tone", "Change the tone", "New tone (for example formal, friendly, persuasive)", (v) => `Rewrite the text in a ${v} tone. Keep facts, names and numbers.`) },
   ];
 }
 
@@ -367,13 +368,13 @@ export function officeAppTarget(app, kind, data = {}) {
   if (kind === "office-slides" && v?.deck) {
     const ids = [...(v.sel || [])].slice(0, 50);
     const n = (v.deck.slides.findIndex((s) => s.id === v.cur) ?? 0) + 1;
-    return { target: base(app, { kind: "office-slides", slide: v.cur, ids, label: ids.length ? `slide ${n}, ${ids.length} object${ids.length === 1 ? "" : "s"}` : `slide ${n}` }), extra: `Current slide: ${n}${ids.length ? `; selected object ids: ${ids.join(", ")}` : ""}. Call slides_describe first.` };
+    return { target: base(app, { kind: "office-slides", slide: v.cur, ids, label: ids.length ? t("slide {value}, {n, plural, one {# object} other {# objects}}", { value: n, n: ids.length }) : t("slide {value}", { value: n }) }), extra: `Current slide: ${n}${ids.length ? `; selected object ids: ${ids.join(", ")}` : ""}. Call slides_describe first.` };
   }
   if (kind === "office-board") {
     const b = data.board || app.officeUI;
     const ids = (b?.selection || []).slice(0, 50);
     if (!ids.length && data.element) ids.push(data.element);
-    return { target: base(app, { kind: "office-board", ids, label: ids.length ? `${ids.length} element${ids.length === 1 ? "" : "s"}` : "board" }), extra: ids.length ? `Selected whiteboard element ids: ${ids.join(", ")}. Call board_describe first.` : "Nothing is selected: the target is the current board page. Call board_describe first." };
+    return { target: base(app, { kind: "office-board", ids, label: ids.length ? t("{n, plural, one {# element} other {# elements}}", { n: ids.length }) : "board" }), extra: ids.length ? `Selected whiteboard element ids: ${ids.join(", ")}. Call board_describe first.` : "Nothing is selected: the target is the current board page. Call board_describe first." };
   }
   return { target: base(app, { kind: "office-document", label: app.doc?.name || "Document" }), extra: "" };
 }
@@ -386,7 +387,7 @@ export function officeAppAiItems(app, kind, data) {
     const c = ctx();
     runQuickAction(app, { label, prompt, mode, target: c.target, extra: c.extra });
   };
-  const items = [custom(app, () => ctx().target, () => ctx().extra), "-", { label: "Explain", run: run("Explain", "Explain the selection: what it contains and what stands out.", "answer") }];
+  const items = [custom(app, () => ctx().target, () => ctx().extra), "-", { label: t("Explain"), run: run("Explain", "Explain the selection: what it contains and what stands out.", "answer") }];
   if (kind === "office-sheet") items.push({ label: "Clean up data", run: run("Clean up", "Clean up the selected cells: trim spaces, unify formats and fix obvious typos; keep formulas.") }, { label: "Add a chart", run: run("Chart", "Add a fitting chart for the selected data with sheet_add_chart.") });
   if (kind === "office-slides") items.push({ label: "Improve this slide", run: run("Improve slide", "Improve the current slide: clearer wording, better hierarchy and balanced layout.") });
   if (kind === "office-board") items.push({ label: "Tidy up", run: run("Tidy up", "Arrange the selection (or the page) neatly with board_arrange and align related elements.") });
@@ -399,7 +400,7 @@ export function sceneAiItems(app) {
   const ui = app.sceneUI;
   const ids = ui?.selection?.() || [];
   const at = ui ? Math.round(ui.state.t * 100) / 100 : 0;
-  const target = base(app, { kind: "scene", ids: ids.slice(0, 50), t: at, label: ids.length ? `${ids.length} clip${ids.length === 1 ? "" : "s"}` : `${at} s` });
+  const target = base(app, { kind: "scene", ids: ids.slice(0, 50), t: at, label: ids.length ? t("{n, plural, one {# clip} other {# clips}}", { n: ids.length }) : `${at} s` });
   const extra = `Scene Studio. Playhead at ${at} s${ids.length ? `; selected clip ids: ${ids.slice(0, 50).join(", ")}` : "; no clip is selected"}. Call scene_describe first.`;
   const run = (label, prompt, mode) => () => runQuickAction(app, { label, prompt, mode, target, extra });
   return [
@@ -431,10 +432,10 @@ export function elementAiItems(app, ws) {
   return [
     custom(app, target, () => extra),
     "-",
-    { label: "Improve copy", run: run("Improve copy", "Improve the text inside this element: clearer, more engaging, same meaning and length.") },
-    { label: "Make responsive", run: run("Make responsive", "Make this element look good on tablet and mobile: add set_element_style rules for the tablet, mobile-landscape and mobile-portrait breakpoints and verify with inspect_element.") },
-    { label: "Restyle…", run: ask("Restyle", "Restyle this element", "Describe the new look", (v) => `Restyle this element: ${v}. Use classes and set_element_style.`) },
-    { label: "Add hover and focus states", run: run("Hover states", "Add tasteful hover and focus-visible states with transitions to this element and its interactive children.") },
+    { label: t("Improve copy"), run: run("Improve copy", "Improve the text inside this element: clearer, more engaging, same meaning and length.") },
+    { label: t("Make responsive"), run: run("Make responsive", "Make this element look good on tablet and mobile: add set_element_style rules for the tablet, mobile-landscape and mobile-portrait breakpoints and verify with inspect_element.") },
+    { label: t("Restyle…"), run: ask("Restyle", "Restyle this element", "Describe the new look", (v) => `Restyle this element: ${v}. Use classes and set_element_style.`) },
+    { label: t("Add hover and focus states"), run: run("Hover states", "Add tasteful hover and focus-visible states with transitions to this element and its interactive children.") },
   ];
 }
 
@@ -448,7 +449,7 @@ export async function askAboutOpenFini(app) {
   const { getVibeHub } = await import("./hub.js");
   const hub = getVibeHub(app);
   const s = hub.create();
-  s.chat.title = "Ask about OpenFini";
+  s.chat.title = t("Ask about OpenFini");
   s.chat.source = "help";
   s.chat.primer = OPENFINI_PRIMER;
   app.setStudio("vibe");

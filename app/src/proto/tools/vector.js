@@ -15,6 +15,7 @@
 //   pathFnOp(model, ids, fn, args) → Promise<op | null>   a path function (engine/vector/pathops.js: offset, simplify,
 //                                                  smooth, reverse, pixel) on every layer, which become vectors
 //   shapeFields(kind, extra?) → fields             the fields of a new shape vector (engine/vector/shapes.js)
+import { t } from "../../i18n/index.js";
 import { field, BOOL_OPS, BOOL_OPERANDS } from "../../engine/proto/schema.js";
 import { indexOf, roots as rootIds } from "../../engine/proto/tree.js";
 import { localOutline, outlineOf } from "../../engine/proto/derive.js";
@@ -61,7 +62,7 @@ export function toVectorOp(model, id) {
     next.fills = [];
     next.h = { ...field(n, "h"), mode: "fixed", value: 0 };
   }
-  if (next.name === { rect: "Rectangle", ellipse: "Ellipse", line: "Line" }[n.type] || /^(Rectangle|Ellipse|Line)( \d+)?$/.test(next.name || "")) next.name = "Vector";
+  if (["Rectangle", "Ellipse", "Line"].flatMap((x) => [x, t(x)]).includes(String(next.name || "").replace(/ \d+$/, ""))) next.name = t("Vector");
   return { op: "batch", ops: [{ op: "node.delete", ids: [id] }, { op: "node.insert", nodes: [next] }] };
 }
 
@@ -182,7 +183,7 @@ export function outlineStrokeOp(model, ids) {
     if (!out.subpaths.length) continue;
     const net = netFromPath(out);
     const b = netBBox(net) || { x: 0, y: 0, w: 0, h: 0 };
-    const fields = { name: `${n.name || "Layer"} stroke`, x: r2(b.x), y: r2(b.y), w: { mode: "fixed", value: r2(b.w) }, h: { mode: "fixed", value: r2(b.h) }, net: translateNet(net, -b.x, -b.y), fills: [{ type: "solid", color: s.color }], strokes: [], ...creditsOf([n]) };
+    const fields = { name: t("{name} stroke", { name: n.name || t("Layer") }), x: r2(b.x), y: r2(b.y), w: { mode: "fixed", value: r2(b.w) }, h: { mode: "fixed", value: r2(b.h) }, net: translateNet(net, -b.x, -b.y), fills: [{ type: "solid", color: s.color }], strokes: [], ...creditsOf([n]) };
     ops.push({ op: "node.create", type: "vector", parent: n.parent, page: n.page, after: id, fields });
     const fills = field(n, "fills");
     if (!fills.length || n.type === "line") ops.push({ op: "node.delete", ids: [id] });

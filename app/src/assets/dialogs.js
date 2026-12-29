@@ -1,7 +1,7 @@
 // Dialogs of the Assets panel: switching an online source on (what is sent, and where), the list of sources, and the
 // credits of a document with their export as text or HTML.
 import { h, downloadName } from "../core/util.js";
-import { t, formatNumber } from "../i18n/index.js";
+import { t, formatNumber, tm } from "../i18n/index.js";
 import { openDialog } from "../ui/dialogs.js";
 import { openLink } from "../ui/links.js";
 import { platform } from "../platform/index.js";
@@ -26,7 +26,7 @@ function addressField(source, value) {
       try {
         return source.normalizeUrl(input.value.trim() || source.defaultUrl);
       } catch (err) {
-        error.textContent = err.message;
+        error.textContent = tm(err.message);
         input.setAttribute("aria-invalid", "true");
         input.focus();
         return null;

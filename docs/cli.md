@@ -67,6 +67,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
+| `ofini scene <command>` | Videos of the Scene Studio from templates: `templates`, `new`, `add`, `fill` ([below](#scene-templates)) |
 | `ofini sound <command>` | Songs of the Sound Studio: `describe`, `validate`, `plan` ([below](#sound)) |
 | `ofini layout <command>` | Pages and master pages of a layout ([below](#layouts)) |
 | `ofini proto <command>` | Proto designs: `info`, `tree`, `inspect`, `validate`, `lint`, `render`, `assets`, `tokens`, `flows`, `diff`, `page`, `apply` ([below](#proto-designs)) |
@@ -326,6 +327,26 @@ ofini extension run pattern-maker/css kind=waves   # text goes to standard outpu
 `name=@file` takes the value from a text file, `--args '{"size":40}'` takes JSON, `--json` returns the result with its checks. Exit code 1
 means that a check failed (for example a QR code lighter than its background); warnings are printed and keep exit code 0. Tools marked
 `(app)` work on an open document and end with exit code 4.
+
+## Scene templates
+
+`ofini scene <command>` makes videos from the [templates and single assets](scene-studio.md#templates) of the Scene
+Studio. Values are written as `name=value`; `\n` in a value is a line break, chart rows are separated by `;`.
+
+| Command | What it does |
+| --- | --- |
+| `ofini scene templates [<id>]` | Every template and asset (`--query`, `--assets`, `--lang en\|de`), or the controls of one |
+| `ofini scene new <template> <file> [name=value …]` | A new project (`--format 1080p\|4k\|720p\|vertical\|square\|portrait`, `--title`, `--force`) |
+| `ofini scene add <file> <template> [name=value …]` | Adds one at `--at` (default: the end) with `--dur`, `--x`, `--y`, `--scale` |
+| `ofini scene fill <file> [name=value …]` | Shows or sets the controls; `--clip` chooses one of several templates |
+
+`add` and `fill` change the file; `--out <file>` writes another one. Rendering a video needs the app.
+
+```sh
+ofini scene new event party.ofini --format vertical day=12 month=July 'title=Night\nmarket'
+ofini scene add party.ofini a-sticker --at 3 --x 860 --y 300 'text=Free\nentry'
+ofini scene fill party.ofini
+```
 
 ## Sound
 

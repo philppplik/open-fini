@@ -1,4 +1,5 @@
 // Search pane: find (and replace) text across every text file of the project.
+import { t } from "../../i18n/index.js";
 import { h, empty, debounce } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { confirmDialog } from "../dialogs.js";
@@ -9,8 +10,8 @@ const MAX_RESULTS = 2000;
 export function createSearchPanel(ws) {
   const { web } = ws;
   const state = { query: "", replace: "", caseSensitive: false, regex: false, word: false, showReplace: false };
-  const find = h("input.of-side__search", { type: "text", placeholder: "Search", spellcheck: false, "aria-label": "Search in files" });
-  const repl = h("input.of-side__search.hidden", { type: "text", placeholder: "Replace", spellcheck: false, "aria-label": "Replace with" });
+  const find = h("input.of-side__search", { type: "text", placeholder: t("Search"), spellcheck: false, "aria-label": t("Search in files") });
+  const repl = h("input.of-side__search.hidden", { type: "text", placeholder: t("Replace"), spellcheck: false, "aria-label": t("Replace with") });
   const opt = (key, label, text) => {
     const b = h("button.of-searchopt", { type: "button", "data-tip": label, "aria-label": label, "aria-pressed": "false" }, text);
     b.addEventListener("click", () => {
@@ -26,10 +27,10 @@ export function createSearchPanel(ws) {
     replBtns.classList.toggle("hidden", !state.showReplace);
     b.querySelector("sl-icon")?.setAttribute("name", state.showReplace ? "chevron-down" : "chevron-right");
   } });
-  const replBtns = h("div.of-row.hidden", h("button.of-btn", { type: "button", onclick: () => replaceAll() }, "Replace all"));
+  const replBtns = h("div.of-row.hidden", h("button.of-btn", { type: "button", onclick: () => replaceAll() }, t("Replace all")));
   const summary = h("div.of-side__foot");
   const results = h("div.of-results");
-  const head = h("div.of-side__head", h("span.of-side__title", "Search"));
+  const head = h("div.of-side__head", h("span.of-side__title", t("Search")));
   const el = h(
     "div.of-side__pane.of-searchpane",
     head,
@@ -86,16 +87,16 @@ export function createSearchPanel(ws) {
   function render() {
     empty(results);
     if (!state.query) {
-      summary.textContent = "Type to search all files.";
+      summary.textContent = t("Type to search all files.");
       return;
     }
     if (!hits.length) {
-      summary.textContent = rx() ? "No results." : "Invalid regular expression.";
+      summary.textContent = rx() ? t("No results.") : t("Invalid regular expression.");
       return;
     }
     const byFile = new Map();
     for (const hit of hits) (byFile.get(hit.path) || byFile.set(hit.path, []).get(hit.path)).push(hit);
-    summary.textContent = `${hits.length}${hits.length >= MAX_RESULTS ? "+" : ""} result${hits.length === 1 ? "" : "s"} in ${byFile.size} file${byFile.size === 1 ? "" : "s"}`;
+    summary.textContent = hits.length >= MAX_RESULTS ? t("{n}+ results in {files, plural, one {# file} other {# files}}", { n: hits.length, files: byFile.size }) : t("{n, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}", { n: hits.length, files: byFile.size });
     for (const [path, list] of byFile) {
       const group = h("div.of-resultgroup");
       group.append(h("div.of-resultfile", fileIcon(path), h("span", path), h("span.of-badge", String(list.length))));
@@ -131,7 +132,7 @@ export function createSearchPanel(ws) {
     const re = rx();
     if (!re || !hits.length) return;
     const files = new Set(hits.map((x) => x.path));
-    const ok = await confirmDialog({ title: "Replace in files", message: `Replace ${hits.length} match${hits.length === 1 ? "" : "es"} in ${files.size} file${files.size === 1 ? "" : "s"} with “${state.replace}”?`, ok: "Replace all" });
+    const ok = await confirmDialog({ title: "Replace in files", message: t("Replace {n, plural, one {# match} other {# matches}} in {n2, plural, one {# file} other {# files}} with “{value}”?", { n: hits.length, n2: files.size, value: state.replace }), ok: "Replace all" });
     if (!ok) return;
     await web.load?.([...files]);
     const replacement = state.regex ? state.replace : state.replace.replace(/\$/g, "$$$$");
@@ -144,7 +145,7 @@ export function createSearchPanel(ws) {
         if (next !== old) ws.editors.applyChanges(path, [trimmedChange(old, next)], { userEvent: "input.replace" });
       }
     });
-    ws.app.toast("Replaced.", "success", 1500);
+    ws.app.toast(t("Replaced."), "success", 1500);
     run.flush();
   }
 

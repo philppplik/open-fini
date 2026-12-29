@@ -6,12 +6,95 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.4] — Fewer failed steps, animated templates and tools that hit the right layer
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
+**1.4.0-beta.3 does not announce this version.** *Check for Updates* in a beta offers the next stable version only, so please
+download this one from the release page.
+
+**Please try:**
+
+- Give the assistant a picture, then go on with a model that cannot see. The chat must go on.
+- Ask for something bigger with a free or small model: do fewer steps fail than before?
+- Computer use and the connection for agents, from the main window and from a second one. *Settings ▸ Artificial intelligence ▸
+  Computer use* has a test that says what is missing.
+- Open a photo in the Pixel Studio and use a brush, an eraser or a retouching tool at once.
+- Build a short film from the animated templates in the Scene Studio.
+
 ### Added
-- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*): songs, beats, speech and effects on tracks, with drum voices, a synthesizer, effects and an engine of its own that plays on your device. New songs end in a limiter, so a loud mix does not distort. `ofini sound` describes and checks songs. It is unfinished; known faults and gaps:
-  - Sound files cannot be imported or exported yet. The engine itself needs 31 to 39 seconds for a large song (three minutes, 24 tracks), longer than planned.
-  - The mixer and parts of the timeline are missing, and the assistant has no tools for sound yet.
-  - If a click on a pad is the very first click after a restart, the sound can come up to a quarter of a second late.
-  - Tested in Chromium only; not with Firefox, Safari or real audio hardware.
+- **A refused action says what helps**: when OpenFini, Windows, macOS or a rule of the computer refuses something the assistant wants to do, you see in plain words what was refused and by whom, with a button to the right place ([guide](docs/vibe-computer-use.md#when-something-is-refused)). The assistant gets the same reason and stops repeating the call.
+- **Test computer use and MCP** (*Settings ▸ Artificial intelligence ▸ Computer use* or *MCP server*) tries each step and names what is missing.
+- **The pointer of the assistant** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)) travels live through the interface: to the tool or panel that belongs to an action, then to the object. It leaves while the assistant still writes the step, keeps up with quick work, and new objects come in together with it. When several helpers work at the same time, each has a pointer with its own color and name.
+- **Scene Studio: animated templates and single assets** ([guide](docs/scene-studio.md#templates)): 34 templates on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German, from cut paper, a line that draws a whole trip and a departure board to short animations with a cat, a train and a whale; and 27 single assets (figures, drawn arrows and rings, speech bubbles, stickers, counters, charts) to add to any film. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+- **Scene Studio: the assistant designs** ([guide](docs/scene-studio.md#assistant)): ten new tools use the templates and fill them in, make templates of your compositions, animate text per letter or word, draw paths, build charts, repeat layers and use mattes and motion paths; three new skills cover videos from templates, data stories and drawn animations.
+- **`ofini scene`** ([docs](docs/cli.md#scene-templates)) makes videos from templates in the terminal and fills in their words and values.
+- **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
+
+### Changed
+- **The assistant works with a short list of tools** that fits what is open, and looks up the rest. Requests become about ten times
+  smaller, and free and small models choose the right tool more often. *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*
+  switches back to the full list.
+- **The tool search understands everyday words in English and German**, for Vibe and for `ofini`.
+- **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
+
+### Fixed
+- **Computer use in a second window** (*New Window*, *Move Document to New Window*) failed with "not allowed by ACL". The second window now asks the main window, which keeps permission, pause and stop. A second window no longer tries to start the MCP server, and its settings page leads to the main window.
+- **Far fewer failed steps of the assistant**: numbers, lists and fields that nearly fit are put right instead of refused, for example
+  in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
+  failed twice in the same way is not repeated.
+- A table or text with an `index` but no `position` goes there and not to the end of the document.
+- `ofini mcp --file` can check a website for problems without the app, and says what it could not check. It also says that a change is saved.
+- The assistant can move lines and texts without a height, and says which layers it left out, for example locked ones.
+- **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
+  picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
+- When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.
+- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+- **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
+  its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows
+  the board when you scroll, and gets smaller when a note is full; `Escape` takes back a drag; what you draw or insert
+  in a frame moves with it; aligning keeps groups and frames together; style controls stay in the bar beside an open
+  panel; the focus frame shows only for the Tab key.
+- The first save writes the name you chose into the file: it no longer opens as "Untitled document".
+- Messages stay below the title bar and no longer cover the buttons of the window.
+- Redo in the Code editor works with Ctrl+Shift+Z and with Ctrl+Y on Windows and Linux.
+- Long labels on the cards of the local AI models stay inside their buttons.
+- The demo model draws what its own plan says when it hands tasks to sub-agents.
+- **Apps built with Vibe**: when something failed in the background of an app, the assistant was told "t is not defined" instead of the real reason, and could look for a fault that was not there.
+- **Pixel tools work on a photo right after opening it**: Eraser, Clone, Healing, Blur, Dodge, Liquify and twelve more silently worked on a new, empty layer when no layer was selected. An opened photo is now selected; otherwise a tool takes the picture under the pointer, or the one below a selected adjustment, and shows it as selected. If there is none, a message says what to do. No empty layer stays behind, and a stroke that starts a new layer is one undo step.
+- Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
+- The assistant can format a whole file of a website again; the tool stopped with an error.
+- Live rooms on your own network: in rare cases the relay did not start, because the certificate it had made for itself was not valid.
+- Scene Studio: pasting a very long line into the values of a chart no longer freezes the window.
+- Scene Studio: the colors of a transition have German names.
+
+### Known faults
+
+- **Live rooms (Beta)**: if the connection drops while several people work, changes made in the meantime can be lost, in every studio.
+  In Code, new, renamed and deleted files do not reach the others. Save a copy before you work together; repairs come with the next
+  beta.
+- **The short tool list is on for everyone once.** Whoever had switched *Compact tool list* off finds it on again after the update,
+  because the old setting does not say whether it was a choice. It can be switched off again under *Settings ▸ Artificial intelligence
+  ▸ Models ▸ Engine*, and then stays off.
+- **Trial runs of the assistant**: when a tool does not know the field "dry run", the field can get lost and the change is made for
+  real. Undo takes it back.
+- **Tool search**: whole German sentences do not always lead to the right tool; two or three words work better. The new tools for
+  Scene templates are not in the short list, the assistant has to look them up.
+- **Computer use and the connection for agents** need the main window. If you closed it and a second window stays open, that window
+  looks the same but may not use them. This is also the likely cause when "not allowed by ACL" seemed to come from the main window.
+  Close all windows and start OpenFini again; the repair comes next.
+- **The pointer of the assistant** stands still when energy saving is on; *Automatic* switches it on for computers with few cores.
+- **Scene templates**: controls of your own can be made by the assistant only, not in a dialog yet.
+- **Still open from 1.4.0-beta.3**: see the known faults there, above all Sound Studio, films with 3D scenes, and exports of `ofini world`.
+- **Not tested**: these changes with real models of paid services, Firefox and Safari, right-to-left text with moving letters,
+  camera files, screen readers.
+
+## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
+### Added
+- **Sound Studio, a preview under Labs** (*Settings ▸ Labs ▸ Sound Studio*, [guide](docs/studios.md)): *New ▸ Beat* opens a beat that plays. Sixteen pads for mouse, touch, keyboard and MIDI, a step grid with chance, rolls and swing, ten drum kits and sixty patterns, all made by an engine of its own on your device without recorded samples. Hits can be recorded into the grid, a beat becomes a whole song with one click, and *Export* writes a WAV file. `ofini sound` describes and checks songs. Many parts are still missing, see *Known faults*.
 - **You always know what the assistant is doing** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)): a state line that is never empty, with time, plan and an honest word when the AI service is quiet or busy; questions stand out and never hide below the fold; a longer job ends with what is done, what is open and *Continue*.
 - **Live transcript and pointer**: in every studio the last lines of what the assistant says and does stand above the pill, you can answer its questions there, and a second pointer shows the object or button it is acting on.
 - The pill of the assistant and the pill of the selection stand side by side instead of one above the other, and no longer cover the tools of the Proto Studio.
@@ -68,6 +151,10 @@ All notable changes to OpenFini are documented here. The format follows
 - For authors: `openfini.kit` builds a panel with the same controls as all others from a short description; `openfini.i18n`, `openfini.panel` and `preview` in the manifest are new ([guide](docs/extensions.md#panels-with-the-kit)).
 
 ### Fixed
+- Desktop app: *Dock Back* closes the window of a panel; it brought the panel back but left an empty window open. A reload no longer leaves old panel windows behind. Proven on Windows x64, not yet on Windows on ARM.
+- **German everywhere.** About 4,000 texts stayed English in the German interface: shortcuts, toolbox, layout, profiles, security, extensions and export dialogs, tool and effect names, context menus, history steps, import notes and errors. They are translated now. One word per thing: a flow in Proto is an *Ablauf*, a panel a *Bedienfeld*, and the app addresses you as *du* throughout. Dates, numbers and the search bar of the code editor follow the language too.
+- **New documents, pages, sheets and layers are named in your language** ("Seite 1", "Tabelle1", "Rechteck"). Existing files keep their names.
+- Longer German labels wrap instead of ending in "…" in the settings and on narrow windows.
 - `ofini world` exports with node materials took many minutes in the installed program; `--texture-size` makes smaller images much faster ([docs](docs/cli.md#world-scenes)).
 - Very long or crafted texts from an assistant or an agent can no longer stall the app while Markdown is recognized.
 - The question before a web search with DuckDuckGo named Wikipedia as the site; it now names every site that is contacted.
@@ -119,6 +206,16 @@ All notable changes to OpenFini are documented here. The format follows
 - Light and dark mode: hints, close buttons of the document tabs, track names in Scene, placeholders in Slides, values, counters and labels in the Code Studio and the output window of Vibe are readable in both modes. Long German labels in the Code and Scene inspectors wrap instead of being cut off. Vibe panels have one background from top to bottom, and the icon of a black layer shows in dark mode.
 - Mail merge: file names of single letters have no double spaces where a character is not allowed.
 - German: the Code panel to add elements is called *Hinzufügen* and a solid layer in Scene *Farbfläche*; they had the words for arithmetic and opaque.
+
+### Known faults
+
+- **Sound Studio (preview)**: no recording, no import of sound files, no mixer and no MP3 or FLAC; clips cannot be moved or cut in the timeline yet; the assistant has no tools for sound. Large songs take 31 to 39 seconds to export (three minutes, 24 tracks). If a pad is the very first click after a restart, its sound can come up to a quarter of a second late. The length of a repeating row and the solo of a row are not saved, and kit names keep the language in which the beat was made.
+- **World Studio to Scene Studio**: finished films have no glow or ambient occlusion and no transparency, and older versions of OpenFini drop the 3D clips when they open such a film. On graphics cards whose driver fault is not known yet, the first frames can have holes; a note asks you to look at them.
+- **`ofini world` exports** with node materials still take many minutes at the full texture size; `--texture-size 256` is much faster.
+- **Undo of single steps of the assistant** is gone after a restart, and it does not notice when other code still needs what a step had added.
+- **Talk to OpenFini**: Chrome, Edge and the Windows app usually send speech to an online service of the browser's maker; the bar says so. Things can be named by voice in Vector, Pixel and Layout only. Sound from another program can trigger a harmless command while *Keep listening* is on.
+- **Proto Studio**: SVG files have no inner shadows and no background blur, and the opacity of a picture fill works only when it is the only fill of a layer.
+- **Not tested**: Firefox and Safari, macOS and Linux in daily use, a real microphone, MIDI devices, screen readers, printing on paper, and runs of the assistant over hours with a paid AI service.
 
 ## [1.4.0-beta.2] — Apps, private AI, World materials and animation
 

@@ -861,7 +861,7 @@ export function createTimeline(ui) {
   });
 
   // media and effects dragged from the bin
-  const DRAG_TYPES = ["application/x-ofini-scene-media", "application/x-ofini-scene-comp", "application/x-ofini-scene-effect", "application/x-ofini-scene-preset"];
+  const DRAG_TYPES = ["application/x-ofini-scene-media", "application/x-ofini-scene-comp", "application/x-ofini-scene-template", "application/x-ofini-scene-effect", "application/x-ofini-scene-preset"];
   canvas.addEventListener("dragover", (e) => {
     const types = [...e.dataTransfer.types];
     if (DRAG_TYPES.some((x) => types.includes(x))) {
@@ -886,6 +886,13 @@ export function createTimeline(ui) {
       const m = ui.seqModel();
       guide = null;
       ui.placeComp(comp, { start: snapped(m, x2t(x), null), track: hh.row && hh.row.kind === "track" && hh.row.tk.kind === "video" && !hh.row.tk.locked ? hh.row.tk.id : null });
+      return;
+    }
+    const tpl = e.dataTransfer.getData("application/x-ofini-scene-template");
+    if (tpl) {
+      e.preventDefault();
+      guide = null;
+      ui.addTemplate?.(tpl, { start: snapped(ui.seqModel(), x2t(x), null), track: hh.row && hh.row.kind === "track" && hh.row.tk.kind === "video" && !hh.row.tk.locked ? hh.row.tk.id : null });
       return;
     }
     const id = e.dataTransfer.getData("application/x-ofini-scene-media");
@@ -920,6 +927,17 @@ export function createTimeline(ui) {
   return {
     el,
     draw,
+    /** The visible part of a clip in window coordinates, or null. */
+    clipRect(id) {
+      const m = ui.seqModel();
+      const c = m.clips[id];
+      const r = c && rows(m).find((x) => x.tk.id === c.track);
+      const o = canvas.getBoundingClientRect();
+      if (!r || !o.width) return null;
+      const left = Math.max(0, t2x(c.start));
+      const right = Math.min(o.width, t2x(c.start + c.dur));
+      return right - left > 2 && r.y >= RULER && r.y + r.h <= o.height ? { left: o.left + left, top: o.top + r.y, width: right - left, height: r.h } : null;
+    },
     /** Zooms so the whole sequence fits. */
     fit() {
       const d = Math.max(5, M.duration(ui.seqModel()));

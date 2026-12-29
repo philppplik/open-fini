@@ -17,6 +17,7 @@
 //   index:  buildIndex, searchIndex, tokenize
 // Invariants: every function is deterministic and returns plain data; times are seconds, sorted ascending.
 
+import { t } from "../i18n/index.js";
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -282,7 +283,7 @@ export function buildIndex(model) {
     if (!model.media?.[media]) continue;
     for (const s of a.transcript?.segments || []) entries.push({ kind: "speech", media, t0: s.t0, t1: s.t1, text: s.text });
     for (const n of a.notes || []) entries.push({ kind: "visual", media, t0: n.t0, t1: n.t1, text: n.text });
-    (a.shots || []).forEach((s, i) => entries.push({ kind: "shot", media, t0: s.t0, t1: s.t1, text: `shot ${i + 1}` }));
+    (a.shots || []).forEach((s, i) => entries.push({ kind: "shot", media, t0: s.t0, t1: s.t1, text: t("shot {value}", { value: i + 1 }) }));
   }
   for (const k of model.markers || []) if (k.name) entries.push({ kind: "marker", media: null, t0: k.t, t1: k.t, text: k.name });
   for (const c of Object.values(model.clips || {})) if (c.caption && c.text?.text) entries.push({ kind: "caption", media: null, t0: c.start, t1: c.start + c.dur, text: c.text.text });

@@ -5,7 +5,7 @@
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { iconButton } from "../controls.js";
 import { fileIcon, lineCol } from "./util.js";
-import { t } from "../../i18n/index.js";
+import { t, localeTag } from "../../i18n/index.js";
 
 const LEVEL_ICONS = { error: "x-circle-fill", warn: "exclamation-triangle-fill", warning: "exclamation-triangle-fill", info: "info-circle-fill", log: "chevron-right", debug: "chevron-right" };
 export const BOTTOM_PANELS = { problems: "code-problems", console: "code-console", terminal: "code-terminal" };
@@ -37,12 +37,12 @@ export function createBottomPanel(ws) {
     if (kind === "terminal") return showTerminal();
     empty(body);
     if (kind === "console") {
-      if (!ws.consoleLines.length) body.append(h("div.of-empty", "Output of console.log() and runtime errors from the preview appear here."));
+      if (!ws.consoleLines.length) body.append(h("div.of-empty", t("Output of console.log() and runtime errors from the preview appear here.")));
       for (const l of ws.consoleLines.slice(-300)) body.append(consoleLine(l));
       body.scrollTop = body.scrollHeight;
     } else {
       const problems = ws._problems || [];
-      if (!problems.length) body.append(h("div.of-empty", "No problems found in HTML, CSS, JavaScript or JSON files."));
+      if (!problems.length) body.append(h("div.of-empty", t("No problems found in HTML, CSS, JavaScript or JSON files.")));
       for (const p of problems) {
         const text = ws.web.text(p.path) || "";
         const { line, col } = lineCol(text, p.start);
@@ -59,7 +59,7 @@ export function createBottomPanel(ws) {
     term.show();
   }
   function consoleLine(l) {
-    return h("div.of-console__line", { class: l.level }, h("sl-icon", { name: LEVEL_ICONS[l.level] || "chevron-right" }), h("pre", l.text), h("time", new Date(l.time).toLocaleTimeString("en-US", { hour12: false })));
+    return h("div.of-console__line", { class: l.level }, h("sl-icon", { name: LEVEL_ICONS[l.level] || "chevron-right" }), h("pre", l.text), h("time", new Date(l.time).toLocaleTimeString(localeTag(), { hour12: false })));
   }
 
   /** Brings a tab to the front, opening its panel when it is closed. */

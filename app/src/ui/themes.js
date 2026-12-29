@@ -6,6 +6,7 @@
 // `unregisterTheme(id)`. See docs/themes.md for the variable reference.
 //
 // This module has no DOM dependency at import time (the contrast checks in tests/ui run it under Node).
+import { N_, t } from "../i18n/index.js";
 import { parseColor } from "../core/color.js";
 
 // ------------------------------------------------------------------ color math (pure)
@@ -99,30 +100,30 @@ const rgbaOf = (color, alpha) => {
 
 /** Every variable a theme variant may set, with its purpose (also used by docs/themes.md). */
 export const THEME_VARS = {
-  "--of-bg-app": "Window background behind everything",
-  "--of-bg-bar": "Header, toolbars, side bars and the status bar",
-  "--of-bg-panel": "Dock panels and dialogs",
-  "--of-bg-raised": "Raised surfaces: menus, cards, buttons, popovers",
-  "--of-bg-input": "Text fields and wells",
-  "--of-bg-canvas": "Pasteboard around the pages and the code preview surround",
-  "--of-border": "Field borders and strong separators",
-  "--of-border-soft": "Hairlines between areas",
+  "--of-bg-app": N_("Window background behind everything"),
+  "--of-bg-bar": N_("Header, toolbars, side bars and the status bar"),
+  "--of-bg-panel": N_("Dock panels and dialogs"),
+  "--of-bg-raised": N_("Raised surfaces: menus, cards, buttons, popovers"),
+  "--of-bg-input": N_("Text fields and wells"),
+  "--of-bg-canvas": N_("Pasteboard around the pages and the code preview surround"),
+  "--of-border": N_("Field borders and strong separators"),
+  "--of-border-soft": N_("Hairlines between areas"),
   "--of-text": "Primary text",
-  "--of-text-dim": "Secondary text and icons",
-  "--of-text-faint": "Hints, placeholders and disabled text (not for essential information)",
-  "--of-accent": "Selection, focus rings, active controls, primary buttons",
-  "--of-accent-strong": "Hover state of the accent (derived when omitted)",
-  "--of-accent-soft": "Translucent accent for selected rows (derived when omitted)",
-  "--of-on-accent": "Text and icons drawn on the accent (derived when omitted)",
-  "--of-danger": "Errors and destructive actions (raised to AA contrast automatically)",
-  "--of-ok": "Success (raised to AA contrast automatically)",
-  "--of-hover": "Overlay for hovered rows and buttons",
-  "--of-active": "Overlay for pressed rows and buttons",
-  "--of-shadow": "Elevation shadow of menus and dialogs",
-  "--of-selection": "Background of selected text (derived when omitted)",
-  "--of-editor-bg": "Code editor background (derived when omitted)",
+  "--of-text-dim": N_("Secondary text and icons"),
+  "--of-text-faint": N_("Hints, placeholders and disabled text (not for essential information)"),
+  "--of-accent": N_("Selection, focus rings, active controls, primary buttons"),
+  "--of-accent-strong": N_("Hover state of the accent (derived when omitted)"),
+  "--of-accent-soft": N_("Translucent accent for selected rows (derived when omitted)"),
+  "--of-on-accent": N_("Text and icons drawn on the accent (derived when omitted)"),
+  "--of-danger": N_("Errors and destructive actions (raised to AA contrast automatically)"),
+  "--of-ok": N_("Success (raised to AA contrast automatically)"),
+  "--of-hover": N_("Overlay for hovered rows and buttons"),
+  "--of-active": N_("Overlay for pressed rows and buttons"),
+  "--of-shadow": N_("Elevation shadow of menus and dialogs"),
+  "--of-selection": N_("Background of selected text (derived when omitted)"),
+  "--of-editor-bg": N_("Code editor background (derived when omitted)"),
   "--of-editor-gutter": "Line numbers",
-  "--of-editor-line": "Active line highlight",
+  "--of-editor-line": N_("Active line highlight"),
   "--of-editor-select": "Editor selection",
   "--of-syn-keyword": "Syntax: keywords",
   "--of-syn-string": "Syntax: strings",
@@ -275,8 +276,8 @@ const BUILTIN_THEMES = [
   {
     id: "default",
     name: "OpenFini",
-    group: "Classic",
-    description: "The original violet-accented neutrals.",
+    group: N_("Classic"),
+    description: N_("The original violet-accented neutrals."),
     dark: { vars: DEFAULT_DARK },
     light: { vars: DEFAULT_LIGHT },
     neutrals: false,
@@ -284,80 +285,80 @@ const BUILTIN_THEMES = [
   {
     id: "slate",
     name: "Slate",
-    group: "Classic",
-    description: "Cool blue-gray with a calm blue accent.",
+    group: N_("Classic"),
+    description: N_("Cool blue-gray with a calm blue accent."),
     dark: variant("dark", { h: 218, s: 15 }, "#7ca6ff"),
     light: variant("light", { h: 218, s: 18 }, "#2754c5"),
   },
   {
     id: "mono",
     name: "Mono",
-    group: "Classic",
-    description: "Pure grays. Nothing competes with your artwork.",
+    group: N_("Classic"),
+    description: N_("Pure grays. Nothing competes with your artwork."),
     dark: variant("dark", { h: 0, s: 0 }, "#e6e6e8"),
     light: variant("light", { h: 0, s: 0 }, "#202024"),
   },
   {
     id: "midnight",
     name: "Midnight",
-    group: "Classic",
-    description: "Deep blue-black for late sessions.",
+    group: N_("Classic"),
+    description: N_("Deep blue-black for late sessions."),
     dark: variant("dark", { h: 233, s: 34, depth: -3.5 }, "#8c9cff"),
     light: variant("light", { h: 230, s: 30 }, "#3447d1"),
   },
   {
     id: "paper",
     name: "Paper",
-    group: "Classic",
-    description: "Warm off-white like uncoated stock, with a terracotta accent.",
+    group: N_("Classic"),
+    description: N_("Warm off-white like uncoated stock, with a terracotta accent."),
     dark: variant("dark", { h: 34, s: 9 }, "#e2a674"),
     light: variant("light", { h: 40, s: 38 }, "#a8441f"),
   },
   {
     id: "ocean",
     name: "Ocean",
-    group: "Colorful",
-    description: "Deep teal-blue surfaces with a bright cyan accent.",
+    group: N_("Colorful"),
+    description: N_("Deep teal-blue surfaces with a bright cyan accent."),
     dark: variant("dark", { h: 203, s: 32 }, "#3cc2f0"),
     light: variant("light", { h: 200, s: 36 }, "#075f8c"),
   },
   {
     id: "forest",
     name: "Forest",
-    group: "Colorful",
-    description: "Mossy greens that are easy on the eyes.",
+    group: N_("Colorful"),
+    description: N_("Mossy greens that are easy on the eyes."),
     dark: variant("dark", { h: 152, s: 17 }, "#58cd86"),
     light: variant("light", { h: 140, s: 20 }, "#1b6f3e"),
   },
   {
     id: "sunset",
     name: "Sunset",
-    group: "Colorful",
-    description: "Warm dusk surfaces with an orange accent.",
+    group: N_("Colorful"),
+    description: N_("Warm dusk surfaces with an orange accent."),
     dark: variant("dark", { h: 18, s: 20 }, "#ff8a50"),
     light: variant("light", { h: 24, s: 36 }, "#b83c08"),
   },
   {
     id: "rose",
     name: "Rose",
-    group: "Colorful",
-    description: "Soft berry tones with a pink accent.",
+    group: N_("Colorful"),
+    description: N_("Soft berry tones with a pink accent."),
     dark: variant("dark", { h: 335, s: 18 }, "#f27cb8"),
     light: variant("light", { h: 340, s: 28 }, "#b4175c"),
   },
   {
     id: "coffee",
     name: "Coffee",
-    group: "Warm and retro",
-    description: "Espresso browns and caramel highlights.",
+    group: N_("Warm and retro"),
+    description: N_("Espresso browns and caramel highlights."),
     dark: variant("dark", { h: 28, s: 22 }, "#dba26a"),
     light: variant("light", { h: 32, s: 30 }, "#8a5420"),
   },
   {
     id: "solar",
     name: "Solar",
-    group: "Warm and retro",
-    description: "A Solarized-inspired teal night and cream day.",
+    group: N_("Warm and retro"),
+    description: N_("A Solarized-inspired teal night and cream day."),
     dark: variant("dark", { h: 194, s: 70, depth: -1.5 }, "#3aa5e0", {
       "--of-text": "#e6e0cc",
       "--of-text-dim": "#a4b4b4",
@@ -372,8 +373,8 @@ const BUILTIN_THEMES = [
   {
     id: "contrast",
     name: "High contrast",
-    group: "Accessible",
-    description: "Maximum legibility: black and white surfaces, strong borders, a yellow accent.",
+    group: N_("Accessible"),
+    description: N_("Maximum legibility: black and white surfaces, strong borders, a yellow accent."),
     contrast: "high",
     dark: {
       vars: {
@@ -429,7 +430,7 @@ const BAD_VALUE_RE = /url\s*\(|@import|expression\s*\(|javascript:/i;
 /** Reasons a theme definition is invalid (empty array = valid). Pure, so extension hosts can pre-check manifests. */
 export function validateTheme(def) {
   const errors = [];
-  if (!def || typeof def !== "object") return ["The theme must be an object."];
+  if (!def || typeof def !== "object") return [t("The theme must be an object.")];
   if (typeof def.id !== "string" || !ID_RE.test(def.id)) errors.push("id must be lowercase letters, digits and dashes (max 40 characters).");
   if (typeof def.name !== "string" || !def.name.trim() || def.name.length > 40) errors.push("name is required (max 40 characters).");
   for (const mode of ["light", "dark"]) {

@@ -70,7 +70,7 @@ test("the HTML prototype plays a mesh fill as an embedded image", async () => {
   const m = model([mesh()]);
   m.pages.p1.flows = [{ id: "f1", name: "Flow", start: "par" }];
   const html = (await exportPrototype(m)).files[0].text;
-  const data = JSON.parse([...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)].find((x) => x[1].includes("application/json"))[2]);
+  const data = JSON.parse([...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script[^>]*>/gi)].find((x) => x[1].includes("application/json"))[2]);
   const f = data.model.nodes.n.fills[0];
   assert.equal(f.type, "image");
   assert.equal(f.fit, "fill");

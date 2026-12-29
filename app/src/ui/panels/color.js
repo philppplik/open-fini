@@ -1,4 +1,5 @@
 // Color panel: picker + document swatches. Targets fill/stroke (vector, layout) or foreground/background (pixel).
+import { t } from "../../i18n/index.js";
 import { h, empty, frameScheduler, clone } from "../../core/util.js";
 import { toHex6, colorAlpha, cssColor, rgbToHex } from "../../core/color.js";
 import { solid, defaultStroke, hasFillStroke } from "../../core/nodes.js";
@@ -10,7 +11,7 @@ export function createColorPanel(app) {
   const swatchBox = h("div.of-swatches");
   const seg = h("div.of-row");
   const cmykBox = h("div.hidden"); // CMYK sliders, loaded on demand in CMYK documents (ui/color-settings.js)
-  const el = h("div.of-panel.of-colorpanel", seg, picker, cmykBox, h("div.of-swatches__bar", h("span.of-slider__label", "Swatches"), iconButton({ icon: "plus-lg", label: "Add current color to swatches", onClick: addSwatch })), swatchBox);
+  const el = h("div.of-panel.of-colorpanel", seg, picker, cmykBox, h("div.of-swatches__bar", h("span.of-slider__label", t("Swatches")), iconButton({ icon: "plus-lg", label: "Add current color to swatches", onClick: addSwatch })), swatchBox);
   let segCtl = null;
   let silent = false;
 
@@ -19,7 +20,7 @@ export function createColorPanel(app) {
   function buildSeg() {
     empty(seg);
     const opts = pixelMode()
-      ? [{ value: "primary", label: "Foreground", text: "FG" }, { value: "secondary", label: "Background", text: "BG" }]
+      ? [{ value: "primary", label: t("Foreground"), text: t("FG") }, { value: "secondary", label: "Background", text: t("BG") }]
       : [{ value: "fill", label: "Fill", text: "Fill" }, { value: "stroke", label: "Stroke", text: "Stroke" }];
     if (pixelMode() && !["primary", "secondary"].includes(target)) target = "primary";
     if (!pixelMode() && !["fill", "stroke"].includes(target)) target = "fill";
@@ -110,7 +111,7 @@ export function createColorPanel(app) {
     const doc = app.doc;
     if (!doc) return;
     for (const s of doc.swatches) {
-      const b = h("button.of-swatch", { type: "button", style: { background: cssColor(s.color) }, title: `${s.name}\nClick: ${pixelMode() ? "foreground" : "fill"} · Shift-click: ${pixelMode() ? "background" : "stroke"} · Right-click: delete`, "aria-label": s.name });
+      const b = h("button.of-swatch", { type: "button", style: { background: cssColor(s.color) }, title: `${t(s.name)}\n${pixelMode() ? t("Click: foreground · Shift-click: background · Right-click: delete") : t("Click: fill · Shift-click: stroke · Right-click: delete")}`, "aria-label": s.name });
       b.addEventListener("click", (e) => {
         const prev = target;
         target = pixelMode() ? (e.shiftKey ? "secondary" : "primary") : e.shiftKey ? "stroke" : "fill";

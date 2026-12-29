@@ -16,12 +16,14 @@
 //   - Shared services are created once; a chat never owns the knowledge index or MCP clients.
 import { t } from "../i18n/index.js";
 import { Emitter } from "../core/util.js";
+import { kvGet, kvSet } from "../core/storage.js";
 import { vibeStore } from "./store.js";
 import { VibeSession } from "./session.js";
 import { WriteLock } from "./locks.js";
 import { FileJournal } from "./file-journal.js";
 import { Checkpoints } from "./checkpoints.js";
 
+const LIMITS_KEY = "vibe.modelLimits"; // what models cannot take (ai/model-limits.js): model names and dates only
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
 const VIEW_EVENTS = ["chat", "message", "event", "approval", "ask", "plan", "notice", "done", "error", "status", "runs", "propose", "plan-answer", "fix", "run", "ledger", "queue", "parked", "suggestion"];
 const MAX_IDLE_SESSIONS = 24;
@@ -76,6 +78,7 @@ export class SessionView extends Emitter {
   get id() { return this.session.id; }
   get chat() { return this.session.chat; }
   get running() { return this.session.running; }
+  get limitNotes() { return this.session.limitNotes; }
   get plan() { return this.session.plan; }
   get fixing() { return this.session.fixing; }
   get runs() { return this.session.runs; }
@@ -219,7 +222,7 @@ export class VibeHub extends Emitter {
   /** Global kill switch: stops every chat and every sub-agent. */
   stopAll() {
     // a computer use session ends with it (desktop app; src-tauri/src/computer.rs)
-    globalThis.window?.__TAURI__?.core?.invoke?.("computer_stop")?.catch?.(() => {});
+    if (globalThis.window?.__TAURI__) import("../platform/native-door.js").then((m) => m.nativeCall("computer_stop")).catch(() => {});
     let n = 0;
     for (const s of this.sessions.values()) {
       if (s.running) {
@@ -235,8 +238,16 @@ export class VibeHub extends Emitter {
     return import("../ai/index.js");
   }
 
-  /** Provider instance for a stored provider id ("demo" = the offline mock). */
+  /** Provider instance for a stored provider id ("demo" = the offline mock). It leaves out what a model cannot take. */
   async providerFor(id) {
+    const provider = await this.#provider(id);
+    if (!id || id === "demo") return provider;
+    const { ModelLimits, withLimits } = await this.ai();
+    this.limits ||= kvGet(LIMITS_KEY).catch(() => null).then((saved) => new ModelLimits(saved || {}, { onChange: (all) => void kvSet(LIMITS_KEY, all).catch(() => {}) }));
+    return withLimits(provider, await this.limits, id);
+  }
+
+  async #provider(id) {
     const ai = await this.ai();
     if (!id || id === "demo") return ai.createMockProvider({ delayMs: this.demoDelay ?? 0 });
     const rec = vibeStore.provider(id);
@@ -317,7 +328,7 @@ export class VibeHub extends Emitter {
         entry.error = err.message;
         entry.tools = null;
         entry.connecting = null;
-        session?.emit("notice", { kind: "mcp", text: `MCP server “${srv.name}” is unavailable: ${err.message}` });
+        session?.emit("notice", { kind: "mcp", text: t("MCP server “{name}” is unavailable: {message}", { name: srv.name, message: err.message }) });
       }
     }
     return out;
