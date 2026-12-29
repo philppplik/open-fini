@@ -230,17 +230,14 @@
   "{file}, line {line}": "{file}, line {line}",
   "{file}, lines {from}–{to}": "{file}, lines {from}–{to}",
   "{file}: {reason}": "{file}: {reason}",
-<<<<<<< origin/main
   "{fileName} was not imported:": "{fileName} was not imported:",
   "{flattenedPages} flattened to a background image at {opt} dpi; text is an editable overlay.": "{flattenedPages} flattened to a background image at {opt} dpi; text is an editable overlay.",
   "{flips} lost the mirroring.": "{flips} lost the mirroring.",
+  "{from} to {to}": "{from} to {to}",
+  "{from} to {to}, {length}": "{from} to {to}, {length}",
   "{groups, plural, one {# group} other {# groups}}.": "{groups, plural, one {# group} other {# groups}}.",
   "{handlers, plural, one {# event handler attribute was} other {# event handler attributes were}} removed.": "{handlers, plural, one {# event handler attribute was} other {# event handler attributes were}} removed.",
   "{hidden} (for example the OCR layer of a scan) was added as hidden text. Show it in the Layers panel if you need it.": "{hidden} (for example the OCR layer of a scan) was added as hidden text. Show it in the Layers panel if you need it.",
-=======
-  "{from} to {to}": "{from} to {to}",
-  "{from} to {to}, {length}": "{from} to {to}, {length}",
->>>>>>> HEAD
   "{host} · encrypted · {n, plural, one {# member} other {# members}}": "{host} · encrypted · {n, plural, one {# member} other {# members}}",
   "{host} is this computer. Other devices cannot use this address: pick a network address for the invite after creating the room.": "{host} is this computer. Other devices cannot use this address: pick a network address for the invite after creating the room.",
   "{host} uses a certificate this computer does not trust (often a self-signed one on your own server). Compare this fingerprint (SHA-256) with the one your hosting provider or administrator shows, then trust it for this server:\n\n{fingerprint}": "{host} uses a certificate this computer does not trust (often a self-signed one on your own server). Compare this fingerprint (SHA-256) with the one your hosting provider or administrator shows, then trust it for this server:\n\n{fingerprint}",
@@ -661,15 +658,12 @@
   "{used} MB of {quota} MB storage used.": "{used} MB of {quota} MB storage used.",
   "{used} of about {limit} tokens ({pct} %)": "{used} of about {limit} tokens ({pct} %)",
   "{v} vertices, {f} faces, {e} edges": "{v} vertices, {f} faces, {e} edges",
-<<<<<<< origin/main
   "{value, plural, one {# entry} other {# entries}}": "{value, plural, one {# entry} other {# entries}}",
   "{value, plural, one {# tool} other {# tools}}": "{value, plural, one {# tool} other {# tools}}",
   "{value} chats are already running (limit {max}, Settings ▸ Artificial intelligence ▸ Models ▸ Engine). Wait for one to finish or stop one.": "{value} chats are already running (limit {max}, Settings ▸ Artificial intelligence ▸ Models ▸ Engine). Wait for one to finish or stop one.",
+  "{value} decibels": "{value} decibels",
   "{value} unchanged lines — show": "{value} unchanged lines — show",
   "{vectors} from the file's stored geometry.": "{vectors} from the file's stored geometry.",
-=======
-  "{value} decibels": "{value} decibels",
->>>>>>> HEAD
   "{version} (build {build})": "{version} (build {build})",
   "{version} (loading versions…)": "{version} (loading versions…)",
   "{w} × {h} px at {ppi} ppi": "{w} × {h} px at {ppi} ppi",
@@ -1122,12 +1116,9 @@
   "Add rectangle": "Add rectangle",
   "Add row": "Add row",
   "Add rule": "Add rule",
-<<<<<<< origin/main
-  "Add shadow": "Add shadow",
-=======
   "Add Section": "Add Section",
   "Add Send": "Add Send",
->>>>>>> HEAD
+  "Add shadow": "Add shadow",
   "Add shape": "Add shape",
   "Add Shape": "Add Shape",
   "Add Shape Here": "Add Shape Here",
@@ -1303,11 +1294,8 @@
   "All Borders": "All Borders",
   "ALL CAPS": "ALL CAPS",
   "All chats": "All chats",
-<<<<<<< origin/main
   "All content is already inside the page.": "All content is already inside the page.",
-=======
   "All controls": "All controls",
->>>>>>> HEAD
   "All except the first": "All except the first",
   "All except the first and last": "All except the first and last",
   "All extensions": "All extensions",
@@ -1334,12 +1322,8 @@
   "all studios": "all studios",
   "All studios": "All studios",
   "All styles": "All styles",
-<<<<<<< origin/main
   "All sub-agents of one request share it; they are stopped when it is spent.": "All sub-agents of one request share it; they are stopped when it is spent.",
   "All supported files": "All supported files",
-  "All tracks side by side, with volume, meters and effects. It comes with the timeline. Until then, select a track and use Details.": "All tracks side by side, with volume, meters and effects. It comes with the timeline. Until then, select a track and use Details.",
-=======
->>>>>>> HEAD
   "Allow": "Allow",
   "Allow “{what}”?": "Allow “{what}”?",
   "Allow {name}?": "Allow {name}?",
@@ -1681,11 +1665,8 @@
   "Audio": "Audio",
   "Audio and video were left out (their poster pictures are kept).": "Audio and video were left out (their poster pictures are kept).",
   "Audio clips": "Audio clips",
-<<<<<<< origin/main
   "Audio clips use fadeIn and fadeOut instead of transitions.": "Audio clips use fadeIn and fadeOut instead of transitions.",
-=======
   "Audio Track": "Audio Track",
->>>>>>> HEAD
   "Audit log": "Audit log",
   "Audit my site": "Audit my site",
   "Aurora": "Aurora",
@@ -1796,13 +1777,10 @@
   "Bank {name}": "Bank {name}",
   "Banner": "Banner",
   "Bar": "Bar",
-<<<<<<< origin/main
-  "Bar overlap %": "Bar overlap %",
-=======
   "bar {bar}": "bar {bar}",
   "bar {bar} beat {beat} to bar {toBar} beat {toBeat}": "bar {bar} beat {beat} to bar {toBar} beat {toBeat}",
   "bar {from} to {to}": "bar {from} to {to}",
->>>>>>> HEAD
+  "Bar overlap %": "Bar overlap %",
   "Bark": "Bark",
   "Bars": "Bars",
   "Base color": "Base color",
@@ -2017,12 +1995,9 @@
   "Bridge Edge Loops": "Bridge Edge Loops",
   "Bridge: the chains run in opposite directions; flip one side's faces first": "Bridge: the chains run in opposite directions; flip one side's faces first",
   "Bright and electric. For electro, synth-pop and games.": "Bright and electric. For electro, synth-pop and games.",
-<<<<<<< origin/main
   "Brighten the midtones.": "Brighten the midtones.",
   "Brighten the shadows, add warmth and a subtle vignette with adjustment layers.": "Brighten the shadows, add warmth and a subtle vignette with adjustment layers.",
-=======
   "Brighter or darker": "Brighter or darker",
->>>>>>> HEAD
   "Brightness": "Brightness",
   "Brightness / Contrast": "Brightness / Contrast",
   "Brightness and contrast": "Brightness and contrast",
@@ -2166,14 +2141,11 @@
   "Casts shadows": "Casts shadows",
   "Category": "Category",
   "cd takes one folder.": "cd takes one folder.",
-<<<<<<< origin/main
   "cdnjs has no library “{name}”.": "cdnjs has no library “{name}”.",
+  "Ceiling": "Ceiling",
   "Cell {name}": "Cell {name}",
   "Cell Borders": "Cell Borders",
   "Cell content (type = for a formula)": "Cell content (type = for a formula)",
-=======
-  "Ceiling": "Ceiling",
->>>>>>> HEAD
   "Cell editor": "Cell editor",
   "Cell Font Size": "Cell Font Size",
   "Cell height": "Cell height",
@@ -2225,13 +2197,10 @@
   "Change Length": "Change Length",
   "Change Loudness": "Change Loudness",
   "Change Master Page": "Change Master Page",
-<<<<<<< origin/main
-  "Change passphrase…": "Change passphrase…",
-  "Change Point": "Change Point",
-=======
   "Change Meter": "Change Meter",
   "Change Output": "Change Output",
->>>>>>> HEAD
+  "Change passphrase…": "Change passphrase…",
+  "Change Point": "Change Point",
   "Change Position": "Change Position",
   "Change Property": "Change Property",
   "Change Section Color": "Change Section Color",
@@ -2252,13 +2221,10 @@
   "Change the Sound of a Pad": "Change the Sound of a Pad",
   "Change the tone": "Change the tone",
   "Change to variant": "Change to variant",
-<<<<<<< origin/main
   "Change to variant: the layer is not part of an instance.": "Change to variant: the layer is not part of an instance.",
   "Change tone": "Change tone",
   "Change tone…": "Change tone…",
-=======
   "Change Track Color": "Change Track Color",
->>>>>>> HEAD
   "Change variant": "Change variant",
   "Change Volume": "Change Volume",
   "Change your document": "Change your document",
@@ -2508,11 +2474,8 @@
   "Click: foreground · Shift-click: background · Right-click: delete": "Click: foreground · Shift-click: background · Right-click: delete",
   "Clicks, scrolling and navigation keys run without asking; typing, shortcuts and drags ask.": "Clicks, scrolling and navigation keys run without asking; typing, shortcuts and drags ask.",
   "Clip": "Clip",
-<<<<<<< origin/main
   "Clip “{id}” has no effect “{fxId}”.": "Clip “{id}” has no effect “{fxId}”.",
-=======
   "clip {name}": "clip {name}",
->>>>>>> HEAD
   "Clip at the mirror plane": "Clip at the mirror plane",
   "Clip content": "Clip content",
   "Clip Content to Page": "Clip Content to Page",
@@ -2524,9 +2487,10 @@
   "Clip Speed / Duration": "Clip Speed / Duration",
   "Clip start": "Clip start",
   "Clipboard": "Clipboard",
-<<<<<<< origin/main
   "Clipping masks were not kept (the layer is imported unclipped).": "Clipping masks were not kept (the layer is imported unclipped).",
+  "Clips": "Clips",
   "Clips {shadows} shadows, {highlights} highlights. Line = result.": "Clips {shadows} shadows, {highlights} highlights. Line = result.",
+  "Clips on {name}": "Clips on {name}",
   "Clock wipe": "Clock wipe",
   "Clone": "Clone",
   "Clone from GitHub": "Clone from GitHub",
@@ -2536,10 +2500,6 @@
   "Clones the branch's latest 100 commits into a new project. Other Git servers: open a repository ZIP instead.": "Clones the branch's latest 100 commits into a new project. Other Git servers: open a repository ZIP instead.",
   "Cloning…": "Cloning…",
   "close": "close",
-=======
-  "Clips": "Clips",
-  "Clips on {name}": "Clips on {name}",
->>>>>>> HEAD
   "Close": "Close",
   "Close (Esc)": "Close (Esc)",
   "Close {name}": "Close {name}",
@@ -3096,11 +3056,8 @@
   "Cross-Reference": "Cross-Reference",
   "Cross-reference to “{text}” (Ctrl+click to go there, double-click to change)": "Cross-reference to “{text}” (Ctrl+click to go there, double-click to change)",
   "Cross-Reference…": "Cross-Reference…",
-<<<<<<< origin/main
   "Cross-references to places OpenFini does not number were kept as plain text.": "Cross-references to places OpenFini does not number were kept as plain text.",
-=======
   "Crossfade": "Crossfade",
->>>>>>> HEAD
   "CSS custom properties": "CSS custom properties",
   "CSS custom property (empty: from the name)": "CSS custom property (empty: from the name)",
   "CSS escapes": "CSS escapes",
@@ -3276,11 +3233,8 @@
   "Degree, School": "Degree, School",
   "Delay": "Delay",
   "Delay (ms)": "Delay (ms)",
-<<<<<<< origin/main
-  "Delay from piece to piece": "Delay from piece to piece",
-=======
   "Delay before": "Delay before",
->>>>>>> HEAD
+  "Delay from piece to piece": "Delay from piece to piece",
   "Delay or overlap (seconds)": "Delay or overlap (seconds)",
   "Delete": "Delete",
   "Delete “{name}” and everything on it?": "Delete “{name}” and everything on it?",
@@ -3334,11 +3288,8 @@
   "Delete Layer Mask": "Delete Layer Mask",
   "Delete layers": "Delete layers",
   "Delete marker": "Delete marker",
-<<<<<<< origin/main
-  "Delete Master": "Delete Master",
-=======
   "Delete Marker": "Delete Marker",
->>>>>>> HEAD
+  "Delete Master": "Delete Master",
   "Delete master page": "Delete master page",
   "Delete Master Page": "Delete Master Page",
   "Delete Master Page…": "Delete Master Page…",
@@ -3355,11 +3306,8 @@
   "Delete Pattern": "Delete Pattern",
   "Delete permanently": "Delete permanently",
   "Delete permanently?": "Delete permanently?",
-<<<<<<< origin/main
   "Delete point": "Delete point",
-=======
   "Delete Point": "Delete Point",
->>>>>>> HEAD
   "Delete points": "Delete points",
   "Delete preset": "Delete preset",
   "Delete profile": "Delete profile",
@@ -3790,11 +3738,8 @@
   "Drive": "Drive",
   "Drop": "Drop",
   "Drop a PNG, JPEG, WebP or AVIF image.": "Drop a PNG, JPEG, WebP or AVIF image.",
-<<<<<<< origin/main
-  "Drop cap": "Drop cap",
-=======
   "Drop a sound here, record, or start with a beat.": "Drop a sound here, record, or start with a beat.",
->>>>>>> HEAD
+  "Drop cap": "Drop cap",
   "Drop effects and presets onto a clip.": "Drop effects and presets onto a clip.",
   "Drop older tool results": "Drop older tool results",
   "Drop shadow": "Drop shadow",
@@ -4124,11 +4069,8 @@
   "Even pages": "Even pages",
   "Even thickness": "Even thickness",
   "Even-odd": "Even-odd",
-<<<<<<< origin/main
-  "Event": "Event",
-=======
   "Evens out loud and quiet": "Evens out loud and quiet",
->>>>>>> HEAD
+  "Event": "Event",
   "Event flyer": "Event flyer",
   "Every action asks for your approval.": "Every action asks for your approval.",
   "Every action from right-click ▸ AI carries the selection, the document and the instruction into the chat, so you can follow up there.": "Every action from right-click ▸ AI carries the selection, the document and the instruction into the chat, so you can follow up there.",
@@ -4900,11 +4842,8 @@
   "Global block '{key}' is truncated.": "Global block '{key}' is truncated.",
   "Glow": "Glow",
   "Glow strength": "Glow strength",
-<<<<<<< origin/main
-  "go": "go",
-=======
   "Glue": "Glue",
->>>>>>> HEAD
+  "go": "go",
   "Go": "Go",
   "Go back to this step": "Go back to this step",
   "Go to Element…": "Go to Element…",
@@ -5160,13 +5099,10 @@
   "High Contrast Light": "High Contrast Light",
   "High contrast: the histogram is wide and may hide detail in shadows and highlights.": "High contrast: the histogram is wide and may hide detail in shadows and highlights.",
   "High cut": "High cut",
-<<<<<<< origin/main
-  "High Pass": "High Pass",
-=======
   "High mids": "High mids",
   "High mids at": "High mids at",
   "High mids focus": "High mids focus",
->>>>>>> HEAD
+  "High Pass": "High Pass",
   "High tom": "High tom",
   "High-quality print PDF": "High-quality print PDF",
   "Highest value": "Highest value",
@@ -5179,12 +5115,9 @@
   "Highlights": "Highlights",
   "Highlights clipped": "Highlights clipped",
   "Highlights of this version.": "Highlights of this version.",
-<<<<<<< origin/main
-  "Hints, placeholders and disabled text (not for essential information)": "Hints, placeholders and disabled text (not for essential information)",
-=======
   "Highs": "Highs",
   "Highs from": "Highs from",
->>>>>>> HEAD
+  "Hints, placeholders and disabled text (not for essential information)": "Hints, placeholders and disabled text (not for essential information)",
   "Hip-hop": "Hip-hop",
   "Histogram": "Histogram",
   "Histogram before (filled) and after (line) {label}": "Histogram before (filled) and after (line) {label}",
@@ -5197,12 +5130,9 @@
   "History": "History",
   "Hold": "Hold",
   "Hold Shift and right-click for the browser menu": "Hold Shift and right-click for the browser menu",
-<<<<<<< origin/main
   "Hold to compare": "Hold to compare",
-  "Hole": "Hole",
-=======
   "Hold until the Next Point": "Hold until the Next Point",
->>>>>>> HEAD
+  "Hole": "Hole",
   "Hologram": "Hologram",
   "Home": "Home",
   "Home page (entry)": "Home page (entry)",
@@ -5313,7 +5243,6 @@
   "Image…": "Image…",
   "Images": "Images",
   "Images above 1.5 times the target resolution are resampled to it.": "Images above 1.5 times the target resolution are resampled to it.",
-<<<<<<< origin/main
   "Images and SVG": "Images and SVG",
   "Images are embedded as data URIs in the Markdown text.": "Images are embedded as data URIs in the Markdown text.",
   "Images are left out of plain text.": "Images are left out of plain text.",
@@ -5325,9 +5254,6 @@
   "Images without text wrapping on a side were placed inline with the text.": "Images without text wrapping on a side were placed inline with the text.",
   "Import": "Import",
   "Import .md, .skill.md or .skillpack files": "Import .md, .skill.md or .skillpack files",
-=======
-  "Import": "Import",
->>>>>>> HEAD
   "Import “{name}”": "Import “{name}”",
   "Import {name}": "Import {name}",
   "Import a folder…": "Import a folder…",
@@ -5729,19 +5655,13 @@
   "Keep a log of programs": "Keep a log of programs",
   "Keep aspect ratio": "Keep aspect ratio",
   "Keep edges from crossing": "Keep edges from crossing",
-<<<<<<< origin/main
   "Keep existing": "Keep existing",
-  "Keep it on 127.0.0.1 and let Caddy (reverse_proxy 127.0.0.1:8787) or nginx (proxy_pass with Upgrade headers, see docs/collaboration.md) terminate TLS. Members use wss://relay.example.org/.": "Keep it on 127.0.0.1 and let Caddy (reverse_proxy 127.0.0.1:8787) or nginx (proxy_pass with Upgrade headers, see docs/collaboration.md) terminate TLS. Members use wss://relay.example.org/.",
-  "Keep license comments": "Keep license comments",
-  "Keep listening": "Keep listening",
-  "Keep logs for N days": "Keep logs for N days",
-=======
   "Keep highs": "Keep highs",
   "Keep it on 127.0.0.1 and let Caddy (reverse_proxy 127.0.0.1:8787) or nginx (proxy_pass with Upgrade headers, see docs/collaboration.md) terminate TLS. Members use wss://relay.example.org/.": "Keep it on 127.0.0.1 and let Caddy (reverse_proxy 127.0.0.1:8787) or nginx (proxy_pass with Upgrade headers, see docs/collaboration.md) terminate TLS. Members use wss://relay.example.org/.",
   "Keep license comments": "Keep license comments",
   "Keep listening": "Keep listening",
+  "Keep logs for N days": "Keep logs for N days",
   "Keep lows": "Keep lows",
->>>>>>> HEAD
   "Keep mine": "Keep mine",
   "Keep my edits": "Keep my edits",
   "Keep original": "Keep original",
@@ -5753,11 +5673,8 @@
   "Keep volume": "Keep volume",
   "Keep with next paragraph": "Keep with next paragraph",
   "Keeps a recovery copy of every open document in this browser or app profile. It never replaces your file.": "Keeps a recovery copy of every open document in this browser or app profile. It never replaces your file.",
-<<<<<<< origin/main
-  "Keeps moving": "Keeps moving",
-=======
   "Keeps loud parts from distorting": "Keeps loud parts from distorting",
->>>>>>> HEAD
+  "Keeps moving": "Keeps moving",
   "Keeps the place where the assistant works in view. Moving the canvas or editing switches it off.": "Keeps the place where the assistant works in view. Moving the canvas or editing switches it off.",
   "Keeps up to 1 MB on this device, separate from everything else.": "Keeps up to 1 MB on this device, separate from everything else.",
   "Keeps your key and data handling; a lighter model takes over when the main one is busy.": "Keeps your key and data handling; a lighter model takes over when the main one is busy.",
@@ -5957,11 +5874,8 @@
   "Letters rise from the line": "Letters rise from the line",
   "Letters swing in": "Letters swing in",
   "Letters, reports and anything with pages: Word, OpenDocument, RTF": "Letters, reports and anything with pages: Word, OpenDocument, RTF",
-<<<<<<< origin/main
-  "Level {level} · {count} px{extra} · {share}% · {percentile}% at or below": "Level {level} · {count} px{extra} · {share}% · {percentile}% at or below",
-=======
   "Level": "Level",
->>>>>>> HEAD
+  "Level {level} · {count} px{extra} · {share}% · {percentile}% at or below": "Level {level} · {count} px{extra} · {share}% · {percentile}% at or below",
   "Level {n} (outline)": "Level {n} (outline)",
   "Level in renders": "Level in renders",
   "Level in the viewport": "Level in the viewport",
@@ -6203,12 +6117,9 @@
   "Loop keyframes": "Loop keyframes",
   "Loop Keyframes": "Loop Keyframes",
   "Loop playback": "Loop playback",
-<<<<<<< origin/main
-  "Loops over an array (x-for=\"item in items\")": "Loops over an array (x-for=\"item in items\")",
-=======
   "Loop the Selection": "Loop the Selection",
   "Loop This Section": "Loop This Section",
->>>>>>> HEAD
+  "Loops over an array (x-for=\"item in items\")": "Loops over an array (x-for=\"item in items\")",
   "Loops repeat keyframes: animate a transform property of this clip first.": "Loops repeat keyframes: animate a transform property of this clip first.",
   "Loose": "Loose",
   "Loose Floor": "Loose Floor",
@@ -6219,13 +6130,10 @@
   "Low conga": "Low conga",
   "Low contrast: 98% of the tones span only {p99} of 255 levels.": "Low contrast: 98% of the tones span only {p99} of 255 levels.",
   "Low cut": "Low cut",
-<<<<<<< origin/main
-  "Low power": "Low power",
-=======
   "Low mids": "Low mids",
   "Low mids at": "Low mids at",
   "Low mids focus": "Low mids focus",
->>>>>>> HEAD
+  "Low power": "Low power",
   "Low tom": "Low tom",
   "Low-power": "Low-power",
   "Low-power mode": "Low-power mode",
@@ -6234,22 +6142,18 @@
   "Low-power rendering, no animations, small undo history and compact density for older devices and battery life.": "Low-power rendering, no animations, small undo history and compact density for older devices and battery life.",
   "lower case": "lower case",
   "Lower third": "Lower third",
-<<<<<<< origin/main
   "Lower third accent": "Lower third accent",
   "Lower third line": "Lower third line",
   "Lower third name": "Lower third name",
   "Lower third panel": "Lower third panel",
   "Lower third title": "Lower third title",
   "Lower thirds and overlays": "Lower thirds and overlays",
-  "Lowercase": "Lowercase",
-  "Lum": "Lum",
-  "Luma above which pixels glow.": "Luma above which pixels glow.",
-=======
   "Lower Tracks": "Lower Tracks",
   "Lowercase": "Lowercase",
   "Lows": "Lows",
   "Lows up to": "Lows up to",
->>>>>>> HEAD
+  "Lum": "Lum",
+  "Luma above which pixels glow.": "Luma above which pixels glow.",
   "Luminosity": "Luminosity",
   "LZW (lossless, widely supported)": "LZW (lossless, widely supported)",
   "Machine Room": "Machine Room",
@@ -6291,11 +6195,8 @@
   "Make pictures of your pages": "Make pictures of your pages",
   "Make responsive": "Make responsive",
   "Make the headline bigger and move it up.": "Make the headline bigger and move it up.",
-<<<<<<< origin/main
   "Make the text fill the width and wrap": "Make the text fill the width and wrap",
-=======
   "Make up level": "Make up level",
->>>>>>> HEAD
   "Make-up gain (dB)": "Make-up gain (dB)",
   "Makes calendars, planners and ruled paper in the exact size.": "Makes calendars, planners and ruled paper in the exact size.",
   "Makes every tour and the What's new notice appear again.": "Makes every tour and the What's new notice appear again.",
@@ -6354,13 +6255,10 @@
   "Mask X": "Mask X",
   "Mask Y": "Mask Y",
   "Masks and filters are not kept, so the icon can look different.": "Masks and filters are not kept, so the icon can look different.",
-<<<<<<< origin/main
   "Masks can be applied to pixel layers.": "Masks can be applied to pixel layers.",
   "Masks were not imported.": "Masks were not imported.",
-  "Master {letter}": "Master {letter}",
-=======
   "Master": "Master",
->>>>>>> HEAD
+  "Master {letter}": "Master {letter}",
   "Master for this page": "Master for this page",
   "Master graphics are saved as shapes on each slide.": "Master graphics are saved as shapes on each slide.",
   "Master page": "Master page",
@@ -6486,11 +6384,8 @@
   "Metallic": "Metallic",
   "Method": "Method",
   "Metric": "Metric",
-<<<<<<< origin/main
-  "Microphone access was denied.": "Microphone access was denied.",
-=======
   "Metronome": "Metronome",
->>>>>>> HEAD
+  "Microphone access was denied.": "Microphone access was denied.",
   "Microsoft Word. Opens in Word, LibreOffice, Google Docs and Pages.": "Microsoft Word. Opens in Word, LibreOffice, Google Docs and Pages.",
   "Mid": "Mid",
   "Mid (dB)": "Mid (dB)",
@@ -6609,11 +6504,8 @@
   "Monthly visitors": "Monthly visitors",
   "More": "More",
   "More accent colors": "More accent colors",
-<<<<<<< origin/main
   "More are queued.": "More are queued.",
-=======
   "More controls": "More controls",
->>>>>>> HEAD
   "More decimals": "More decimals",
   "More easings": "More easings",
   "More edge tools": "More edge tools",
@@ -6757,15 +6649,11 @@
   "Name for a new site (optional)": "Name for a new site (optional)",
   "Name for the new workspace": "Name for the new workspace",
   "Name in OpenFini": "Name in OpenFini",
-<<<<<<< origin/main
   "Name layers": "Name layers",
-  "Name of the marker": "Name of the marker",
-  "Name Surname": "Name Surname",
-=======
   "Name of the clip": "Name of the clip",
   "Name of the marker": "Name of the marker",
   "Name of the track": "Name of the track",
->>>>>>> HEAD
+  "Name Surname": "Name Surname",
   "Name the files by": "Name the files by",
   "Name used in import statements": "Name used in import statements",
   "Name, contact line and sections": "Name, contact line and sections",
@@ -6783,12 +6671,9 @@
   "Names to pass on as well, one per line. Every program can read them.": "Names to pass on as well, one per line. Every program can read them.",
   "Names, validation, groups, page setup, sparklines and pivot definitions survive XLSX and ODS. Pivot tables refresh, and groups get an outline gutter.": "Names, validation, groups, page setup, sparklines and pivot definitions survive XLSX and ODS. Pivot tables refresh, and groups get an outline gutter.",
   "Narrow": "Narrow",
-<<<<<<< origin/main
+  "Narrow or wide": "Narrow or wide",
   "Navbar": "Navbar",
   "navigate": "navigate",
-=======
-  "Narrow or wide": "Narrow or wide",
->>>>>>> HEAD
   "Navigate to": "Navigate to",
   "Navigation": "Navigation",
   "Navigator": "Navigator",
@@ -6839,11 +6724,8 @@
   "New branch…": "New branch…",
   "New brand": "New brand",
   "New brand of this collection…": "New brand of this collection…",
-<<<<<<< origin/main
-  "New character style": "New character style",
-=======
   "New Bus with Reverb": "New Bus with Reverb",
->>>>>>> HEAD
+  "New character style": "New character style",
   "New chat": "New chat",
   "New Chat": "New Chat",
   "New collection": "New collection",
@@ -7410,14 +7292,11 @@
   "Old region the design no longer writes": "Old region the design no longer writes",
   "Older log lines were left out to fit.": "Older log lines were left out to fit.",
   "Older steps are dropped when the history grows beyond this.": "Older steps are dropped when the history grows beyond this.",
-<<<<<<< origin/main
+  "Olive": "Olive",
   "Ollama (local)": "Ollama (local)",
   "Ollama {version} is too old: tool use needs {MIN_VERSION} or newer. Update Ollama.": "Ollama {version} is too old: tool use needs {MIN_VERSION} or newer. Update Ollama.",
   "Ollama Cloud (ollama.com)": "Ollama Cloud (ollama.com)",
   "Ollama is running but refused this page's origin{page}. Allow it with OLLAMA_ORIGINS{loopback}.": "Ollama is running but refused this page's origin{page}. Allow it with OLLAMA_ORIGINS{loopback}.",
-=======
-  "Olive": "Olive",
->>>>>>> HEAD
   "Ollama only accepts browser pages listed in OLLAMA_ORIGINS. This page's origin is {origin}. Set it for your system, restart Ollama, then test again. The desktop app does not need this.": "Ollama only accepts browser pages listed in OLLAMA_ORIGINS. This page's origin is {origin}. Set it for your system, restart Ollama, then test again. The desktop app does not need this.",
   "Ollama refused this app's origin (HTTP 403){page}. Allow it with OLLAMA_ORIGINS.": "Ollama refused this app's origin (HTTP 403){page}. Allow it with OLLAMA_ORIGINS.",
   "Ollama that just works": "Ollama that just works",
@@ -7594,11 +7473,8 @@
   "Open in the browser. Other devices in your network can reach it too.": "Open in the browser. Other devices in your network can reach it too.",
   "Open in the graph editor": "Open in the graph editor",
   "Open in the Graph Editor": "Open in the Graph Editor",
-<<<<<<< origin/main
   "Open in the main window": "Open in the main window",
-=======
   "Open in the step grid": "Open in the step grid",
->>>>>>> HEAD
   "Open in Vector Studio": "Open in Vector Studio",
   "Open in Vibe Studio": "Open in Vibe Studio",
   "Open in viewer as": "Open in viewer as",
@@ -7992,14 +7868,11 @@
   "Paste": "Paste",
   "Paste as Plain Text": "Paste as Plain Text",
   "Paste at Playhead": "Paste at Playhead",
-<<<<<<< origin/main
+  "Paste at the Playhead": "Paste at the Playhead",
   "Paste Cells": "Paste Cells",
+  "Paste Clips": "Paste Clips",
   "Paste CSV or TSV text here, or load a file…": "Paste CSV or TSV text here, or load a file…",
   "Paste from clipboard": "Paste from clipboard",
-=======
-  "Paste at the Playhead": "Paste at the Playhead",
-  "Paste Clips": "Paste Clips",
->>>>>>> HEAD
   "Paste from Clipboard": "Paste from Clipboard",
   "Paste Here": "Paste Here",
   "Paste HTML": "Paste HTML",
@@ -8547,11 +8420,8 @@
   "Put this scene on the timeline of a film (linked: later changes can be taken over)": "Put this scene on the timeline of a film (linked: later changes can be taken over)",
   "Put words between *stars* to show them in the accent color.": "Put words between *stars* to show them in the accent color.",
   "Puts the changes of this run back": "Puts the changes of this run back",
-<<<<<<< origin/main
-  "PWA starter": "PWA starter",
-=======
   "Puts the sound in a room": "Puts the sound in a room",
->>>>>>> HEAD
+  "PWA starter": "PWA starter",
   "Pyramid": "Pyramid",
   "QR code": "QR code",
   "QR code of the invite code": "QR code of the invite code",
@@ -8629,12 +8499,9 @@
   "Reads the layers, pages, selection and files of the document that is open.": "Reads the layers, pages, selection and files of the document that is open.",
   "Ready animations: change the words and colors in the Inspector.": "Ready animations: change the words and colors in the Inspector.",
   "Ready for MIDI. Plug in a keyboard or pads and play.": "Ready for MIDI. Plug in a keyboard or pads and play.",
-<<<<<<< origin/main
-  "Ready-made CSS animations.": "Ready-made CSS animations.",
-=======
   "Ready to record": "Ready to record",
   "Ready to Record": "Ready to Record",
->>>>>>> HEAD
+  "Ready-made CSS animations.": "Ready-made CSS animations.",
   "Ready-made motion, markers and cameras": "Ready-made motion, markers and cameras",
   "Real Git history inside the Code studio, and one-click publishing to Netlify, Vercel, GitHub Pages or WebDAV.": "Real Git history inside the Code studio, and one-click publishing to Netlify, Vercel, GitHub Pages or WebDAV.",
   "Real vectors in Proto, more shapes in Vector": "Real vectors in Proto, more shapes in Vector",
@@ -8821,13 +8688,10 @@
   "Remove passphrase": "Remove passphrase",
   "Remove path": "Remove path",
   "Remove plugin?": "Remove plugin?",
-<<<<<<< origin/main
   "Remove Point": "Remove Point",
   "Remove remote": "Remove remote",
-  "Remove shadow": "Remove shadow",
-=======
   "Remove Send": "Remove Send",
->>>>>>> HEAD
+  "Remove shadow": "Remove shadow",
   "Remove silences and filler words": "Remove silences and filler words",
   "Remove snippet": "Remove snippet",
   "Remove something": "Remove something",
@@ -8842,11 +8706,8 @@
   "Remove the damaged bytes around the document content": "Remove the damaged bytes around the document content",
   "Remove the negative side": "Remove the negative side",
   "Remove the positive side": "Remove the positive side",
-<<<<<<< origin/main
-  "Remove the stale overrides": "Remove the stale overrides",
-=======
   "Remove the send to {name}": "Remove the send to {name}",
->>>>>>> HEAD
+  "Remove the stale overrides": "Remove the stale overrides",
   "Remove this file": "Remove this file",
   "Remove this step": "Remove this step",
   "Remove unreadable layers": "Remove unreadable layers",
@@ -8930,13 +8791,10 @@
   "Repeat 1/32": "Repeat 1/32",
   "Repeat 1/8": "Repeat 1/8",
   "Repeat 1/8 triplet": "Repeat 1/8 triplet",
-<<<<<<< origin/main
+  "Repeat Clips": "Repeat Clips",
   "Repeat Header": "Repeat Header",
   "Repeat header rows when split across pages": "Repeat header rows when split across pages",
   "Repeat Layer": "Repeat Layer",
-=======
-  "Repeat Clips": "Repeat Clips",
->>>>>>> HEAD
   "Repeat Row": "Repeat Row",
   "Repeat the passphrase": "Repeat the passphrase",
   "Repeat while held": "Repeat while held",
@@ -8945,11 +8803,8 @@
   "Repeated structures that could become components (select one and choose Create Component): {found}{found2}.": "Repeated structures that could become components (select one and choose Create Component): {found}{found2}.",
   "Repeating gradients were imported as plain gradients.": "Repeating gradients were imported as plain gradients.",
   "Repeating tile": "Repeating tile",
-<<<<<<< origin/main
-  "replace": "replace",
-=======
   "Repeats": "Repeats",
->>>>>>> HEAD
+  "replace": "replace",
   "Replace": "Replace",
   "Replace “{path}” in your working copy with the version from {short}?": "Replace “{path}” in your working copy with the version from {short}?",
   "Replace (everything else returns to the default)": "Replace (everything else returns to the default)",
@@ -9073,11 +8928,8 @@
   "Resolved ({n})": "Resolved ({n})",
   "Resolved by {name}": "Resolved by {name}",
   "Resolved by {name} · {date}": "Resolved by {name} · {date}",
-<<<<<<< origin/main
   "Resolved comments are saved as open comments: this PowerPoint format has no resolved state.": "Resolved comments are saved as open comments: this PowerPoint format has no resolved state.",
-=======
   "Resonance": "Resonance",
->>>>>>> HEAD
   "Responsive (no fixed width and height)": "Responsive (no fixed width and height)",
   "responsive grid": "responsive grid",
   "Responsive grid with a keyboard-friendly lightbox.": "Responsive grid with a keyboard-friendly lightbox.",
@@ -9140,12 +8992,9 @@
   "Reusable custom elements with Lit: reactive properties, scoped styles and slots.": "Reusable custom elements with Lit: reactive properties, scoped styles and slots.",
   "Reusable text styles: change one style and every use updates.": "Reusable text styles: change one style and every use updates.",
   "Reveal All": "Reveal All",
-<<<<<<< origin/main
   "Reveal in explorer": "Reveal in explorer",
   "Revenue by quarter": "Revenue by quarter",
-=======
   "Reverb": "Reverb",
->>>>>>> HEAD
   "Reverse": "Reverse",
   "Reverse Clip": "Reverse Clip",
   "Reverse gradient": "Reverse gradient",
@@ -10113,11 +9962,8 @@
   "Signed out here, but OpenAI did not confirm the revocation. Disconnect OpenFini in your ChatGPT settings.": "Signed out here, but OpenAI did not confirm the revocation. Disconnect OpenFini in your ChatGPT settings.",
   "Signed out of {name}.": "Signed out of {name}.",
   "Signing in with an OpenAI account needs the desktop app. In the browser, use an API key.": "Signing in with an OpenAI account needs the desktop app. In the browser, use an API key.",
-<<<<<<< origin/main
   "Signups by plan": "Signups by plan",
-=======
   "Silences quiet noise between sounds": "Silences quiet noise between sounds",
->>>>>>> HEAD
   "Simple": "Simple",
   "Simple Keys": "Simple Keys",
   "Simple, flexible charts on canvas.": "Simple, flexible charts on canvas.",
@@ -10317,11 +10163,8 @@
   "Sort Z to A": "Sort Z to A",
   "Sound": "Sound",
   "Sound {n}": "Sound {n}",
-<<<<<<< origin/main
-  "Sound of this clip": "Sound of this clip",
-=======
   "Sound not found": "Sound not found",
->>>>>>> HEAD
+  "Sound of this clip": "Sound of this clip",
   "Sound only (WAV)": "Sound only (WAV)",
   "Sound Studio": "Sound Studio",
   "Sound Studio opens it. The studio is a preview and is switched off; your file is safe and unchanged.": "Sound Studio opens it. The studio is a preview and is switched off; your file is safe and unchanged.",
@@ -10393,12 +10236,9 @@
   "Split — code and canvas": "Split — code and canvas",
   "Split at Playhead": "Split at Playhead",
   "Split at playhead (Ctrl+K)": "Split at playhead (Ctrl+K)",
-<<<<<<< origin/main
+  "Split at the Playhead": "Split at the Playhead",
   "Split Cell": "Split Cell",
   "Split Cells": "Split Cells",
-=======
-  "Split at the Playhead": "Split at the Playhead",
->>>>>>> HEAD
   "Split Clip": "Split Clip",
   "Split layout": "Split layout",
   "Split Layout": "Split Layout",
@@ -10614,13 +10454,10 @@
   "Story '{id}' not found.": "Story '{id}' not found.",
   "Story '{story}' flows through {n} linked frames; the whole story was placed in the first frame.": "Story '{story}' flows through {n} linked frames; the whole story was placed in the first frame.",
   "Story / Reel": "Story / Reel",
-<<<<<<< origin/main
   "Story file {src} listed in designmap.xml is missing.": "Story file {src} listed in designmap.xml is missing.",
   "Story now spans {n, plural, one {# frame} other {# frames}}.": "Story now spans {n, plural, one {# frame} other {# frames}}.",
   "Straight": "Straight",
-=======
   "Straight Line to the Next Point": "Straight Line to the Next Point",
->>>>>>> HEAD
   "Straighten": "Straighten",
   "Straighten Horizon": "Straighten Horizon",
   "Straighten the horizon": "Straighten the horizon",
@@ -10741,15 +10578,12 @@
   "Switch between Vector, Pixel, Layout, Code and Vibe. The document is the same in every studio. Alt+1 to Alt+5.": "Switch between Vector, Pixel, Layout, Code and Vibe. The document is the same in every studio. Alt+1 to Alt+5.",
   "Switch branch…": "Switch branch…",
   "Switch Design and Prototype Mode": "Switch Design and Prototype Mode",
-<<<<<<< origin/main
-  "Switch OpenFini on under Privacy & Security ▸ Accessibility.": "Switch OpenFini on under Privacy & Security ▸ Accessibility.",
-  "Switch OpenFini on under Privacy & Security ▸ Screen & System Audio Recording, then quit OpenFini and open it again.": "Switch OpenFini on under Privacy & Security ▸ Screen & System Audio Recording, then quit OpenFini and open it again.",
-=======
   "Switch Effect Off": "Switch Effect Off",
   "Switch Effect On": "Switch Effect On",
   "Switch Off": "Switch Off",
   "Switch On": "Switch On",
->>>>>>> HEAD
+  "Switch OpenFini on under Privacy & Security ▸ Accessibility.": "Switch OpenFini on under Privacy & Security ▸ Accessibility.",
+  "Switch OpenFini on under Privacy & Security ▸ Screen & System Audio Recording, then quit OpenFini and open it again.": "Switch OpenFini on under Privacy & Security ▸ Screen & System Audio Recording, then quit OpenFini and open it again.",
   "Switch studio with the active tab": "Switch studio with the active tab",
   "Switch to a branch before pulling.": "Switch to a branch before pulling.",
   "Switch to a branch before pushing.": "Switch to a branch before pushing.",
@@ -10850,15 +10684,12 @@
   "Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.": "Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.",
   "Tap a pad. Near the top it is louder. K lets the typing keys play.": "Tap a pad. Near the top it is louder. K lets the typing keys play.",
   "Tap a pad. Near the top it is louder. Press Record and it is written down.": "Tap a pad. Near the top it is louder. Press Record and it is written down.",
-<<<<<<< origin/main
-  "Target": "Target",
-  "Target (progress / ring, default 100)": "Target (progress / ring, default 100)",
-  "Target language": "Target language",
-=======
   "Tap along to set the tempo (T)": "Tap along to set the tempo (T)",
   "Tap Tempo": "Tap Tempo",
   "Tape": "Tape",
->>>>>>> HEAD
+  "Target": "Target",
+  "Target (progress / ring, default 100)": "Target (progress / ring, default 100)",
+  "Target language": "Target language",
   "Target resolution": "Target resolution",
   "Target saved.": "Target saved.",
   "Target: {what}": "Target: {what}",
@@ -11637,18 +11468,15 @@
   "There is no asset “{id}”. Search first and use an id from the results.": "There is no asset “{id}”. Search first and use an id from the results.",
   "There is no audio output that can play this song.": "There is no audio output that can play this song.",
   "There is no before state for this page yet. Choose View ▸ Set Current State as Before first.": "There is no before state for this page yet. Choose View ▸ Set Current State as Before first.",
-<<<<<<< origin/main
   "There is no character at the cursor (empty line).": "There is no character at the cursor (empty line).",
   "There is no clip “{id}”.": "There is no clip “{id}”.",
+  "There is no clip under the playhead to split.": "There is no clip under the playhead to split.",
   "There is no composition “{comp}”.": "There is no composition “{comp}”.",
   "There is no composition “{compId}”.": "There is no composition “{compId}”.",
   "There is no composition “{id}”.": "There is no composition “{id}”.",
   "There is no composition “{seqId}”.": "There is no composition “{seqId}”.",
   "There is no content outside the page.": "There is no content outside the page.",
   "There is no content to crop to.": "There is no content to crop to.",
-=======
-  "There is no clip under the playhead to split.": "There is no clip under the playhead to split.",
->>>>>>> HEAD
   "There is no engine for this kind of computer yet.": "There is no engine for this kind of computer yet.",
   "There is no frame “{id}” to place the icon in.": "There is no frame “{id}” to place the icon in.",
   "There is no frame to play.": "There is no frame to play.",
@@ -11686,12 +11514,9 @@
   "There is nothing visible to rasterize.": "There is nothing visible to rasterize.",
   "There is nothing visible to select.": "There is nothing visible to select.",
   "There is nothing visible to straighten.": "There is nothing visible to straighten.",
-<<<<<<< origin/main
   "There is nothing visible to trim.": "There is nothing visible to trim.",
-  "These connections already exist.": "These connections already exist.",
-=======
   "These clips do not fit on this track.": "These clips do not fit on this track.",
->>>>>>> HEAD
+  "These connections already exist.": "These connections already exist.",
   "These pages do not exist.": "These pages do not exist.",
   "These pages get": "These pages get",
   "These settings are in the main window of OpenFini. The assistant of this window can use the computer too: it asks the main window, where you pause and stop it.": "These settings are in the main window of OpenFini. The assistant of this window can use the computer too: it asks the main window, where you pause and stop it.",
@@ -12106,14 +11931,11 @@
   "Tolerance": "Tolerance",
   "Tom": "Tom",
   "Tone": "Tone",
-<<<<<<< origin/main
   "Tone Curve": "Tone Curve",
-=======
->>>>>>> HEAD
   "Tone mapping": "Tone mapping",
   "Tone Mapping": "Tone Mapping",
   "Too large for this device": "Too large for this device",
-<<<<<<< origin/main
+  "Too loud: click to clear": "Too loud: click to clear",
   "Too many actions in one step.": "Too many actions in one step.",
   "Too many calls; slow down.": "Too many calls; slow down.",
   "Too many files at once.": "Too many files at once.",
@@ -12121,9 +11943,6 @@
   "Too many shortcut entries.": "Too many shortcut entries.",
   "Too many steps at once": "Too many steps at once",
   "Too many wrong passwords.": "Too many wrong passwords.",
-=======
-  "Too loud: click to clear": "Too loud: click to clear",
->>>>>>> HEAD
   "Too old or too large to undo completely": "Too old or too large to undo completely",
   "Took back the last step of the assistant.": "Took back the last step of the assistant.",
   "Tool calls": "Tool calls",
@@ -13266,10 +13085,7 @@
   "Zoom to fit": "Zoom to fit",
   "Zoom to Fit": "Zoom to Fit",
   "Zoom to Selection": "Zoom to Selection",
-<<<<<<< origin/main
+  "Zoom to the Selection": "Zoom to the Selection",
   "Zoom, cursor position and messages.": "Zoom, cursor position and messages.",
   "Δ {drag}, {drag2} px": "Δ {drag}, {drag2} px"
-=======
-  "Zoom to the Selection": "Zoom to the Selection"
->>>>>>> HEAD
 }
