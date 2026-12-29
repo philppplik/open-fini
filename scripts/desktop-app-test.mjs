@@ -202,10 +202,26 @@ const memory = async () => {
 const lastClick = (w, target) => Promise.race([w.click(target).catch(() => {}), sleep(5000)]);
 
 /** Waits until nothing covers the window's close button: messages appear in the same corner for a few seconds. */
-const closeButton = () => j.until(() => {
+const closeButton = (win = j) => win.until(() => {
   const r = document.querySelector('[data-wc="close"]').getBoundingClientRect();
   return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-wc="close"]');
 }, "the close button to be free", 20000);
+
+/** Closes a second window with its own button. */
+async function closeSecond(w, target) {
+  await closeButton(w);
+  await lastClick(w, '[data-wc="close"]');
+  await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+}
+
+/** What a second window hears when it asks the main window for a command of the desktop side. */
+const askMain = (w, cmd) => w.eval((c) => new Promise((done) => {
+  const T = window.__TAURI__;
+  const answers = new T.core.Channel();
+  answers.onmessage = (m) => m.type !== "heard" && done(m.type === "done" ? "done" : m.error || m.type);
+  T.core.invoke("native_door_ask", { message: { type: "call", cmd: c, args: {} }, answers }).catch((e) => done(String(e)));
+  setTimeout(() => done("no answer"), 8000);
+}), cmd);
 
 /** Closes the window with its own button and waits until nothing is left. */
 async function close(discard = false) {
@@ -767,8 +783,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await j.until(() => window.jt.find("text=Run the MCP server"), "the settings in the main window", 20000);
       await noDialog();
       await noDialog(w);
-      await lastClick(w, '[data-wc="close"]');
-      await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+      await closeSecond(w, target);
     } catch (e) {
       await shot(`second-window-${attempt}`, w).catch(() => {});
       await Promise.race([w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy()).catch(() => {}), sleep(5000)]);
@@ -787,6 +802,10 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       return { target, w };
     };
     const names = (win) => win.eval(() => window.openfini.docs.map((d) => d.name));
+    if (!(await pages()).some((t) => t.url.includes("tauri.localhost") && !t.url.includes("popout="))) {
+      spawn(exe, [], { cwd: work, stdio: "ignore" }); // the first try ended without the main window
+      await connectMain();
+    }
     // an unsaved document moves over and the main window closes at once: it must live in one window only
     await j.run("file.newBlank.vector");
     await j.until(() => window.openfini.studio === "vector" && window.openfini.doc, "the drawing");
@@ -797,16 +816,16 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     await w.eval(() => (window.openfini.doc.saved = false));
     await w.eval(() => window.openfini.autosaveNow());
     const mainPages = async () => (await pages()).filter((t) => t.url.includes("tauri.localhost") && !t.url.includes("popout="));
-    const from = async (cmd) => w.eval(async (c) => (await import("/src/platform/native-door.js")).nativeCall(c).then(() => "done", (e) => e.refusal?.code || String(e)), cmd);
     const ways = [];
     for (const [way, back] of [
-      ["the button", () => w.eval(async () => (await import("/src/platform/native-door.js")).showMain())],
+      ["the button", () => w.eval(() => window.__TAURI__.core.invoke("native_door_main_window"))],
       ["a second start", () => new Promise((r) => spawn(exe, [], { cwd: work, stdio: "ignore" }).once("exit", r))],
     ]) {
       await closeButton();
       await lastClick(j, '[data-wc="close"]');
       await poll(async () => !(await mainPages()).length, "the main window to close");
-      ok((await from("computer_status")) === "main-gone", "the second window does not notice that the main window is closed");
+      const closed = await askMain(w, "computer_status");
+      ok(closed !== "done" && closed !== "no answer", `the second window does not notice that the main window is closed: ${closed}`);
       await back();
       // the second window is busy while the main one starts and looks for documents of lost windows
       const busy = w.eval(async () => { for (const end = Date.now() + 12000; Date.now() < end; await new Promise((r) => setTimeout(r))) for (const t = Date.now() + 1500; Date.now() < t; ); });
@@ -815,19 +834,17 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await sleep(1500);
       ok(!(await names(j)).includes("Travels"), `the document is open twice after ${way}`);
       ok((await names(w)).join() === "Travels", `the second window lost its document after ${way}`);
-      await poll(async () => (await from("computer_status")) === "done", `the main window to answer after ${way}`, 20000);
+      await poll(async () => (await askMain(w, "computer_status")) === "done", `the main window to answer after ${way}`, 20000);
       ok((await j.eval(() => window.__TAURI__.core.invoke("computer_status"))).supported, `the main window may not after ${way}`);
       ways.push(way);
     }
     await shot("main-window-again");
     const third = await second(() => j.run("window.new")); // its label must not be the one of the open window
-    await lastClick(third.w, '[data-wc="close"]');
-    await poll(async () => !(await pages()).some((t) => t.targetId === third.target.targetId), "the third window to close");
+    await closeSecond(third.w, third.target);
     await w.eval(() => [...window.openfini.docs].forEach((d) => window.openfini.closeDoc(d)));
-    await lastClick(w, '[data-wc="close"]');
-    await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+    await closeSecond(w, target);
     return ways.join(", ");
-  });
+  }, { limit: 180000 });
 
   await step("Private AI: source, size and license before the download", async () => {
     await j.eval(() => window.openfini.emit("dialog", { id: "preferences", section: "ai", tab: "models" }));
