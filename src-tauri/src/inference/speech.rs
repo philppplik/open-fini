@@ -88,7 +88,7 @@ pub(super) fn state_of(f: &Files, c: &Config, speech: &SpeechAi) -> Value {
 
 /// True when some of the sound is loud enough to be speech. A constant offset of a cheap microphone does not count.
 fn audible(sound: &[i16]) -> bool {
-    let loud = |f: &&[i16]| {
+    let loud = |f: &&[i16; FRAME]| {
         let n = f.len() as f64;
         let mean = f.iter().map(|v| f64::from(*v)).sum::<f64>() / n;
         let power = f
@@ -97,7 +97,7 @@ fn audible(sound: &[i16]) -> bool {
             .sum::<f64>();
         (power / n).sqrt() >= LOUD
     };
-    sound.chunks_exact(FRAME).filter(loud).take(FRAMES).count() == FRAMES
+    sound.as_chunks().0.iter().filter(loud).take(FRAMES).count() == FRAMES
 }
 
 fn samples(pcm: &str) -> NetResult<Vec<i16>> {
@@ -110,8 +110,10 @@ fn samples(pcm: &str) -> NetResult<Vec<i16>> {
         return fail("This is not a recording.");
     }
     Ok(bytes
-        .chunks_exact(2)
-        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .as_chunks()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b))
         .collect())
 }
 

@@ -107,8 +107,10 @@ fn real_speech() {
     };
     let wav = fs::read(path("OPENFINI_WAV")).unwrap();
     let sound: Vec<i16> = wav[44..]
-        .chunks_exact(2)
-        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .as_chunks()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b))
         .collect();
     let t = Instant::now();
     hear(&speech, &host, nano(), (&[], "de", ""), start).unwrap();

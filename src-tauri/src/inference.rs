@@ -828,6 +828,7 @@ pub async fn local_ai_stop(ai: State<'_, LocalAi>, host: State<'_, Host>) -> Res
 }
 
 /// One chat request to a downloaded model, answered like `ollama_fetch`: `starting`, `head`, `chunk`, `end`.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn local_ai_chat(
     app: AppHandle,
