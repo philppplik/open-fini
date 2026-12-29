@@ -12648,5 +12648,7 @@
   "The quota or credit of this AI service is used up. Add credit there, or choose another model.": "Das Kontingent oder Guthaben bei diesem KI-Dienst ist aufgebraucht. Lade es dort auf oder wähle ein anderes Modell.",
   "This free model is overloaded: too many people use it right now. Wait a few minutes, or choose another model.": "Dieses kostenlose Modell ist überlastet: Gerade nutzen es zu viele. Warte ein paar Minuten oder wähle ein anderes Modell.",
   "This model is not available for this request. Choose another model.": "Dieses Modell ist für diese Anfrage nicht verfügbar. Wähle ein anderes Modell.",
-  "All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.": "Alle Werkzeuge sind da: Der Assistent beginnt mit einer kurzen Liste für das, was offen ist, und sucht die anderen, wenn er sie braucht."
+  "All tools are there: the assistant starts with a short list for what is open and looks up the others when it needs them.": "Alle Werkzeuge sind da: Der Assistent beginnt mit einer kurzen Liste für das, was offen ist, und sucht die anderen, wenn er sie braucht.",
+  "Nothing was changed.": "Es wurde nichts geändert.",
+  "Nothing was changed, although the answer says so.": "Es wurde nichts geändert, auch wenn die Antwort das sagt."
 }

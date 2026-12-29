@@ -1,6 +1,7 @@
 // How a run ended (docs/vibe-studio.md ▸ "When a run ends"): the result in one line, what is still open, the questions the
 // assistant answered by itself, and the next step. What it changed is the card below it (chat.js, runSummary).
-//   endCard(session, status) → HTMLElement | null            null: a plain answer needs no summary
+//   endCard(session, status) → HTMLElement | null            null: a plain answer needs no summary; one line when
+//                                                            a change was asked for and none was made (vibe/claims.js)
 //   resumeCard(session, { title? }) → HTMLElement | null     a run that was cut off (session.resumable)
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
@@ -49,7 +50,7 @@ export function endCard(session, status, { fail = () => {} } = {}) {
   const open = [...points, ...(l?.open || [])];
   const asked = session.parked || [];
   const good = status.reason === "complete" || status.reason === "answered";
-  if (good && !total && !open.length && !asked.length) return null;
+  if (good && !total && !open.length && !asked.length) return status.nothing ? h("p.of-vnothing", { role: "status" }, iconEl("info-circle"), h("span", t("Nothing was changed."))) : null;
   const head = good ? (open.length ? t("Finished, with open points") : t("Finished")) : status.message || t("Stopped.");
   const facts = [total ? t("{done} of {total} points done", { done, total }) : "", steps ? t("{n, plural, one {# step} other {# steps}}", { n: steps }) : "", ms >= 1000 ? clock(ms) : ""].filter(Boolean).join(" · ");
   const el = h("section.of-vend", { "data-reason": status.reason, role: status.reason === "error" ? "alert" : "status" },

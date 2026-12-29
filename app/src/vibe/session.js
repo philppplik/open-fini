@@ -34,6 +34,7 @@ import { appMeta } from "../appdata/module.js";
 import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
 import { RunControl, levelOf } from "./run-control.js";
+import { effectOf } from "./claims.js";
 import { MessageQueue } from "./message-queue.js";
 import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
@@ -835,6 +836,10 @@ export class VibeSession extends Emitter {
       const x = byName.get(name);
       return !x ? "" : !x.readOnly ? (name === "ask_user" ? "" : "change") : LOOKS.test(name) ? "look" : "";
     };
+    const effect = (name, input) => {
+      if (name === "call_tool" && input?.name) name = String(input.name);
+      return !!effectOf(byName.get(name), name);
+    };
     this.blind = () => provider.sees?.(model) === false;
     const control = (this.control = new RunControl({
       status: this.status_,
@@ -843,6 +848,7 @@ export class VibeSession extends Emitter {
       ledger: () => this.chat.ledger,
       queue: this.messages,
       request,
+      fresh: !goingOn,
       look: this.blind() ? "a describe or read tool (you cannot see pictures)" : LOOK_WITH[this.#context()],
       deliver: (items) => this.#deliver(items),
       facts: () => this.#facts(tools),
@@ -854,7 +860,7 @@ export class VibeSession extends Emitter {
     this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
     const emitEvent = (ev) => {
       runLog?.event(ev);
-      control.event(ev, kindOf);
+      control.event(ev, kindOf, effect);
       this.status_.event(ev);
       if (LIVE_TYPES.has(ev.type)) this.#keepLive(ev);
       const was = this.activity;
@@ -1009,7 +1015,7 @@ export class VibeSession extends Emitter {
   }
 
   #finish({ reason, message }) {
-    this.status_.finish(reason, { message });
+    this.status_.finish(reason, { message, nothing: !!this.control?.nothing && ["answered", "incomplete"].includes(reason) });
     const { canContinue } = this.status_.snapshot();
     this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);

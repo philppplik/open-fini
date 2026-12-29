@@ -6935,6 +6935,8 @@
   "Nothing to undo yet": "Nothing to undo yet",
   "Nothing to undo.": "Nothing to undo.",
   "Nothing to write: no encoded samples.": "Nothing to write: no encoded samples.",
+  "Nothing was changed, although the answer says so.": "Nothing was changed, although the answer says so.",
+  "Nothing was changed.": "Nothing was changed.",
   "Nothing was pasted: {cells} break data validation. {message}": "Nothing was pasted: {cells} break data validation. {message}",
   "Notify me about mentions and replies": "Notify me about mentions and replies",
   "Now": "Now",
