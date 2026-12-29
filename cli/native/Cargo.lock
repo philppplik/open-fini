@@ -206,7 +206,7 @@ dependencies = [
 
 [[package]]
 name = "ofini"
-version = "1.4.0-beta.4"
+version = "1.4.0-beta.5"
 dependencies = [
  "flate2",
  "getrandom",
