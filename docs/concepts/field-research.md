@@ -106,17 +106,19 @@ Limits: 40 calls and 15 minutes. A server that is not on this computer is refuse
 
 ### Round B: does repairing values help?
 
-Written on 2026-12-29, before the first run of this round. In round A two models sent values as text (`"True"` for true) and `ofini mcp` refused them; that was 97 of their 116 wrong calls.
+Written on 2026-12-29, before the first run of this round. In round A (version `a88db27d`) two models sent values as text (`"True"` for true) and `ofini mcp` refused them; that was 97 of their 116 wrong calls.
 
 * **Question:** does a free model finish more tasks when `ofini mcp` repairs such values instead of refusing them?
-* **Versions:** *before* is `a88db27d`; *after* is the same with [three added lines](../research/data/2026-12-29-value-repair.patch). Nothing else differs.
-* **Model:** the one of the two Nemotrons that solved more in the pilot with all studio tools; if equal, the one with the smaller share of wrong calls there.
+* **Versions:** *before* is `4b72e110`; *after* is `a559f7ad`, the same with the repair as it will be released. Besides the values, *after* says in the answer what it corrected, describes `input` better and gives one example call after the same mistake three times. The round measures all of this together.
+* **Model:** Nemotron 3.5 Lightning. The rule was: the one of the two Nemotrons that solved more in the pilot with all studio tools (2 of 3; the other had 0 of 2 with one run open, so it could not catch up).
 * **Tasks:** eight that need no window, one for each studio that can be used that way (`vector-center`, `layout-page-numbers`, `code-footer`, `sheet-total`, `scene-title`, `proto-cart`, `world-ball`) and `layout-price-list`. Kept-back and hard tasks are not used. `sheet-total` and `layout-price-list` were also in round A, where the fault was seen.
 * **Runs:** 3 for each task and version, 48 in all, at most 25 steps and 15 minutes. Pairs run one after the other in a [drawn order](../research/data/2026-12-29-round-b-plan.json), a coin decides which version is first.
 * **Main result:** share of solved runs, range by drawing whole tasks again (4,000 draws, 95 %).
 * **"Helps"** only if the whole range is above zero. If the range contains zero, we write "no difference shown", not "no effect". If it ends below +20 points, we write "a large help is unlikely".
 * **Second:** wrong calls as a share of all calls, untrue "done", runs stopped by a limit. They are described and not tested.
 * **If the result is unclear** and the gain is 10 points or more, four more tasks (`code-contact`, `scene-vertical`, `hard-bestseller`, `hard-missing`) are added once, and the report says so.
+* **Changed before the first run** (same day): the first text named `a88db27d` and a [prototype](../research/data/2026-12-29-value-repair.patch) of three lines. The real repair was ready before the round began, so it is measured instead.
+* Every corrected call is read afterwards: did it do what the model meant?
 * A run that the server ended does not count and is repeated with its version. No other run is left out.
 
 ## Part B: people

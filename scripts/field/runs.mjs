@@ -151,7 +151,7 @@ export async function session(r) {
       const at = Date.now();
       const { result, error } = await shape.call(name, args);
       const out = result || { isError: true, content: [{ type: "text", text: error?.message || "No answer." }], structuredContent: { code: "unknown_tool" } };
-      appendFileSync(join(r.record, "calls.jsonl"), `${JSON.stringify({ step: steps, tool: name, inner: args.tool || null, input: args, ok: !out.isError, code: out.isError ? out.structuredContent?.code || "failed" : null, error: out.isError ? textOf(out).slice(0, 600) : null, found: name === "find_tools" && !out.isError ? (out.structuredContent?.tools || []).map((t) => t.name) : undefined, ms: Date.now() - at })}\n`);
+      appendFileSync(join(r.record, "calls.jsonl"), `${JSON.stringify({ step: steps, tool: name, inner: args.tool || null, input: args, corrected: (out.content || []).map((x) => x.text).find((x) => x?.startsWith("Note: OpenFini corrected")) || undefined, ok: !out.isError, code: out.isError ? out.structuredContent?.code || "failed" : null, error: out.isError ? textOf(out).slice(0, 600) : null, found: name === "find_tools" && !out.isError ? (out.structuredContent?.tools || []).map((t) => t.name) : undefined, ms: Date.now() - at })}\n`);
       return out;
     },
     /** Saves the documents beside the run; with the app surface this is the only way out of the browser. */
