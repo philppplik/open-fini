@@ -28,7 +28,7 @@
 // document are rolled back to the shared state; a pre-merge version is saved before a remote edit overwrites a field
 // this user changed in the last seconds (never silent data loss).
 import { h } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { localeTag, t } from "../../i18n/index.js";
 import { log } from "../../core/log.js";
 import { saveOfini, loadOfini } from "../../core/ofini.js";
 import { markByAgent, markUntrusted } from "../../core/security.js";
@@ -40,6 +40,7 @@ import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/te
 import { validateRecordOp } from "../../collab/office-records.js";
 import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
 import { RecentWrites, mapOffset } from "../../collab/merge3.js";
+import { compareBack } from "../../collab/reconnect.js";
 import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
 import { paraText } from "../../engine/office/model.js";
@@ -174,7 +175,7 @@ class LiveManager {
     if (!s || s.state !== "open") throw new Error(t("Join or create a room first."));
     if (mode !== "copy" && docKind(doc) === "office") await loadAdapter(doc);
     if (mode === "copy" || !liveKindOf(doc) || (docKind(doc) === "office" && !officeAdapter(doc))) {
-      if (mode !== "copy") this.app.toast("This document is shared as a copy: its kind cannot be edited together.", "primary", 6000);
+      if (mode !== "copy") this.app.toast(this.c.notLiveText(doc), "warning", 9000);
       return this.c.shareDoc(doc);
     }
     if (!canDo(s.myRole, "share")) throw new Error(t("Only editors can share a live document. Ask the host for the Editor role, or share a copy."));
@@ -403,6 +404,8 @@ class LiveManager {
     const pend = this.pending.get(transfer.doc);
     if (!pend || transfer.from !== pend.from || transfer.purpose !== "live") return;
     clearTimeout(pend.timer);
+    // my version as it is now, in case it cannot all be merged (edits of the others wait in pend.buffer meanwhile)
+    const mine = pend.mode === "catch-up" ? await this.bindings.get(transfer.doc)?.keepMine() : null;
     this.pending.delete(transfer.doc);
     const { doc, state } = await unpackSnapshot(bytes);
     if (doc.id !== transfer.doc) throw new Error("the snapshot is for another document");
@@ -420,10 +423,12 @@ class LiveManager {
       if (b) {
         b.flush(); // the last keystrokes belong to what is put on top again
         b.replaceState(doc, state);
+        const theirs = mine && b.places();
         b.mergeOnto((b.downAt || Date.now()) - DROP_UNNOTICED_MS);
         b.downAt = 0;
         if (b.recent()) b.recent().keepFrom = Infinity;
         b.replaySent();
+        if (mine) await this.#tellMerged(b, compareBack({ ...mine, theirs, final: b.places() }), mine.bytes, bytes).catch((e) => log.warn("collab", `Versions after reconnecting: ${e.message}`));
         b.sendAgain();
         for (const m of pend.buffer) b.receive(m.sender, m.msg);
       }
@@ -454,6 +459,27 @@ class LiveManager {
       this.app.toast(t("“{name}” is open. You edit it together with the room (beta).", { name: doc.name }), "success", 3500);
     }
     this.changed();
+  }
+
+  /** After a reconnection: says what came together, and keeps both versions where only one change could stay. */
+  async #tellMerged(b, r, mineBytes, theirBytes) {
+    if (!r.mine.length && !r.theirs.length) return;
+    const { doc } = b;
+    const time = new Date().toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" });
+    const kept = [];
+    for (const [side, bytes, name] of [["mine", mineBytes, t("My version before reconnecting, {time}", { time })], ["theirs", theirBytes, t("The version of the others, {time}", { time })]]) {
+      if (!r.dropped[side].length) continue;
+      const meta = await this.c.versions.add({ docId: doc.id, docName: doc.name, name, note: b.names(r.dropped[side]).join(", ").slice(0, 300), author: (this.session?.profile || {}).nick || "", auto: false, reason: "merge", bytes });
+      kept.push({ name, id: meta.id });
+    }
+    this.c.changed("versions");
+    const sum = t("“{doc}” is connected again. Your changes: {mine}, changes of the others: {theirs}. They are together now.", { doc: doc.name, mine: r.mine.length, theirs: r.theirs.length });
+    const both = new Set([...r.dropped.mine, ...r.dropped.theirs]);
+    const names = b.names([...both]);
+    const text = kept.length ? `${sum} ${t("{n, plural, one {# place was} other {# places were}} changed in two ways, so only one could stay. Both versions are kept in Versions.", { n: both.size })}${names.length ? ` (${names.slice(0, 5).join(", ")})` : ""}` : sum;
+    this.app.toast(text, kept.length ? "warning" : "success", kept.length ? 20_000 : 6000, kept.map((k) => ({ label: k.name, run: () => this.c.restoreVersion(k.id).catch((e) => this.app.toast(e.message, "danger", 5000)) })));
+    this.session?.chatStore.addSystem(text, Date.now());
+    this.c.changed("chat");
   }
 
   #onLeft() {
@@ -741,9 +767,36 @@ class BaseBinding {
   sendAgain() {
     if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
   }
-  /** Puts my own edits on top of a state that may not have them yet. */
+  /** What the document holds now: Map(place → Map(field → JSON)), see collab/reconnect.js. */
+  places() {
+    return new Map();
+  }
+  /** Names a person knows for some places; places without one are left out. */
+  names(ids) {
+    return [...new Set(ids.map((id) => this.nameOf(id)).filter(Boolean))];
+  }
+  nameOf(id) {
+    return id;
+  }
+  placeOf(base, op) {
+    return op.id ?? op.k ?? base.path;
+  }
+  /** Before catching up: { base, mine, touched, bytes }, or null when I changed nothing. */
+  async keepMine() {
+    this.flush();
+    const since = (this.downAt || Date.now()) - DROP_UNNOTICED_MS;
+    const touched = new Set(this.sent.filter((e) => e.at >= since).map((e) => this.placeOf(e.base, e.op)));
+    const base = this.downPlaces;
+    this.downPlaces = null;
+    if (!base) return null;
+    const bytes = touched.size ? await saveOfini(this.doc) : null;
+    this.flush();
+    return { base, mine: this.places(), touched, bytes };
+  }
   /** The connection is gone: what is written from now on is kept until the others have it. */
   down() {
+    this.flush();
+    this.downPlaces ||= this.places();
     this.downAt ||= Date.now();
     if (this.recent()) this.recent().keepFrom = this.downAt - DROP_UNNOTICED_MS;
   }
@@ -870,6 +923,19 @@ class TreeBinding extends BaseBinding {
 
   recent() {
     return this.stories;
+  }
+
+  places() {
+    const out = new Map();
+    for (const [id, pos, live, props] of this.crdt.toJSON().e) out.set(id, new Map([["#live", live && !live[0] ? "0" : "1"], ["#in", pos ? pos[0] : ""], ...props.map(([f, v]) => [f, v])]));
+    for (const [id, l] of this.px.layers) for (const [tile, hash] of l.hashes) out.get(id)?.set(`#px ${tile}`, String(hash));
+    return out;
+  }
+  nameOf(id) {
+    const n = this.doc.find(id);
+    if (n) return n.name || n.type;
+    const name = this.crdt.propsOf(id)?.get?.("name");
+    return name ? JSON.parse(name) : "";
   }
 
   #story(id) {
@@ -1153,6 +1219,16 @@ class OfficeBinding extends BaseBinding {
   stateJSON() {
     return this.sync.stateJSON();
   }
+
+  places() {
+    const { map } = this.sync.stateJSON();
+    return new Map(Object.entries(map).filter(([, e]) => e.v !== null && e.v !== undefined).map(([k, e]) => [k, new Map([["v", JSON.stringify(e.v)]])]));
+  }
+  nameOf(key) {
+    const v = this.sync.crdt.map.get(key)?.v;
+    const text = v && typeof v === "object" ? v.name || v.title || (typeof v.text === "string" ? v.text : "") || (Array.isArray(v.runs) ? v.runs.map((r) => r.text || "").join("") : "") : "";
+    return typeof text === "string" ? cleanText(text.replace(/<[^>]*>/g, " "), 40) : "";
+  }
   recent() {
     return this.sync.recent;
   }
@@ -1274,6 +1350,10 @@ export class TextBinding extends BaseBinding {
         this.schedule();
       }),
     );
+  }
+
+  places() {
+    return new Map([...this.files].map(([path, c]) => [path, new Map([["text", JSON.stringify(c.text())]])]));
   }
 
   stateJSON() {

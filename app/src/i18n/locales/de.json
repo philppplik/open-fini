@@ -1,4 +1,10 @@
 {
+  "“{doc}” is connected again. Your changes: {mine}, changes of the others: {theirs}. They are together now.": "„{doc}“ ist wieder verbunden. Deine Änderungen: {mine}, Änderungen der anderen: {theirs}. Sie sind jetzt zusammengeführt.",
+  "“{name}” cannot be edited together yet. Others can get a copy, but what you change afterwards does not reach them.": "„{name}“ kann noch nicht gemeinsam bearbeitet werden. Andere können eine Kopie bekommen, aber was du danach änderst, kommt bei ihnen nicht an.",
+  "{n, plural, one {# place was} other {# places were}} changed in two ways, so only one could stay. Both versions are kept in Versions.": "{n, plural, one {# Stelle wurde} other {# Stellen wurden}} auf zwei Arten geändert, deshalb konnte nur eine bleiben. Beide Fassungen sind unter Versionen aufbewahrt.",
+  "My version before reconnecting, {time}": "Meine Fassung vor dem Wiederverbinden, {time}",
+  "Not connected: your changes are kept and sent later": "Nicht verbunden: Deine Änderungen bleiben erhalten und werden später gesendet",
+  "The version of the others, {time}": "Die Fassung der anderen, {time}",
   " (offered by the installer; .ofini and .ofext open on double click, other types are never taken over)": " (vom Installer eingerichtet; .ofini und .ofext öffnen per Doppelklick, andere Typen werden nie übernommen)",
   " and {n} more": " und {n} weitere",
   " Connecting…": " Verbinde…",
@@ -229,7 +235,6 @@
   "This collection has no variables yet.": "Diese Sammlung hat noch keine Variablen.",
   "This copy of OpenFini has no command line tool. The installers from the release page include it.": "Diese Kopie von OpenFini enthält kein Kommandozeilenprogramm. Die Installationsprogramme auf der Release-Seite bringen es mit.",
   "This document cannot be edited together.": "Dieses Dokument kann nicht gemeinsam bearbeitet werden.",
-  "This document is shared as a copy: its kind cannot be edited together.": "Dieses Dokument wird als Kopie geteilt: Diese Art von Dokument kann nicht gemeinsam bearbeitet werden.",
   "document": "Dokument",
   "“{name}” is larger than 20 MB.": "„{name}“ ist größer als 20 MB.",
   "“{name}” is not an image this app can show.": "„{name}“ ist kein Bild, das diese App anzeigen kann.",

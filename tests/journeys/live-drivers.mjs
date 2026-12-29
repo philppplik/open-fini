@@ -289,7 +289,7 @@ export function installDrivers() {
     canvas: {
       make: () => tool("add_text", { text: "The quick fox", x: 60, y: 200, fontSize: 30, name: "txt" }),
       read: () => { let s = ""; doc().walkAll((n) => { if (n.name === "txt") s = doc().stories?.[n.storyId] ? JSON.stringify(doc().stories[n.storyId]) : JSON.stringify(n); }); return s; },
-      point: () => { let n; doc().walkAll((x) => { if (x.name === "txt") n = x; }); const [x, y] = app.pageToScreen(n.m[4] + 30, n.m[5] + 15); const r = app.cv.stage.getBoundingClientRect(); return { x: r.left + x, y: r.top + y, count: 2 }; },
+      point: async () => { app.setTool("move"); await window.jt.quiet(); let n; doc().walkAll((x) => { if (x.name === "txt") n = x; }); const [x, y] = app.pageToScreen(n.m[4] + 30, n.m[5] + 15); const r = app.cv.stage.getBoundingClientRect(); return { x: r.left + x, y: r.top + y, count: 2 }; },
     },
     code: {
       make: () => tool("write_file", { path: "txt.txt", content: "The quick fox" }),

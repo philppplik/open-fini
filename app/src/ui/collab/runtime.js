@@ -244,6 +244,20 @@ class CollabController {
     return this.liveMgr ? this.liveMgr.status(doc) : { shared: false };
   }
 
+  /** Why a document cannot be edited together, or "" when it can. */
+  notLiveText(doc) {
+    return !doc || canShareLive(doc) ? "" : t("“{name}” cannot be edited together yet. Others can get a copy, but what you change afterwards does not reach them.", { name: doc.name });
+  }
+
+  /** In a room: says once for each document that it is not live, before somebody relies on it. */
+  #warnNotLive() {
+    const doc = this.app.doc;
+    if (this.session?.state !== "open" || !doc || canShareLive(doc) || this.toldNotLive.has(doc)) return;
+    this.toldNotLive.add(doc);
+    this.app.toast(this.notLiveText(doc), "warning", 9000, { label: t("Share a copy"), run: () => this.shareFlow(doc, "copy").catch((e) => this.app.toast(e.message, "danger", 5000)) });
+  }
+  toldNotLive = new WeakSet();
+
   /**
    * Shares a document with the room. `mode`: "live" (linked, Edit together beta), "copy" (snapshot) or undefined
    * (asks). Without a room, opens the start/join panel first and shares once a room is ready.
@@ -296,6 +310,7 @@ class CollabController {
     const app = this.app;
     s.on("status", () => {
       this.changed("status");
+      this.#warnNotLive();
       if (s.state === "reconnecting" && this.liveMgr) this.#live("away", {});
       if (s.state === "closed" && this.session === s) app.toast("The connection to the room was lost.", "warning", 6000);
     });
@@ -392,6 +407,7 @@ class CollabController {
     attachProto();
     for (const ev of ["selection", "page", "studio", "tool", "doc", "view"]) app.on(ev, () => (attach(), this.sendPresence()));
     app.on("protostatus", () => (attachProto(), this.sendPresence()));
+    app.on("doc", () => setTimeout(() => this.#warnNotLive(), 0));
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.followId) this.follow(null, true);
     });

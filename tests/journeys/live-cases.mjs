@@ -111,16 +111,6 @@ export const CASES = {
     await w.a.do("add", "a10");
     return verify(w, { "the new order": async (j) => (await j.look("a8"))?.i !== before, "what Ada made meanwhile": has("a10") });
   },
-  "pages": async (w) => {
-    const r = await Promise.all([w.a.do("page", "p2"), w.b.do("page", "p3")]);
-    if (r.includes("missing")) return ["not possible: no pages"];
-    return verify(w, { "Ada's page": async (j) => (await j.do("pages")).includes("p2"), "Ben's page": async (j) => (await j.do("pages")).includes("p3") });
-  },
-  "pictures": async (w) => {
-    if ((await w.a.do("picture", "picA")) === "missing") return ["not possible: no pictures"];
-    await w.b.do("picture", "picB");
-    return verify(w, { "Ada's picture": (j) => j.do("hasPicture", "picA", 2), "Ben's picture": (j) => j.do("hasPicture", "picB", 2) }, undefined, 25000);
-  },
   "two write in the same paragraph": async (w) => {
     if ((await w.a.text("make")) === "missing") return ["not possible: no running text"];
     await w.room.settle();
@@ -144,6 +134,16 @@ export const CASES = {
     const out = await verify(w, { "Ada's words": words(["A1", "A3", "A5"]), "Ben's words": words(["B2", "B4", "B6"]), "the old text": words(["The quick fox"]) });
     if (out.length) out.push(`text: ${(await w.a.text("read")).slice(0, 160)}`);
     return out;
+  },
+  "pages": async (w) => {
+    const r = await Promise.all([w.a.do("page", "p2"), w.b.do("page", "p3")]);
+    if (r.includes("missing")) return ["not possible: no pages"];
+    return verify(w, { "Ada's page": async (j) => (await j.do("pages")).includes("p2"), "Ben's page": async (j) => (await j.do("pages")).includes("p3") });
+  },
+  "pictures": async (w) => {
+    if ((await w.a.do("picture", "picA")) === "missing") return ["not possible: no pictures"];
+    await w.b.do("picture", "picB");
+    return verify(w, { "Ada's picture": (j) => j.do("hasPicture", "picA", 2), "Ben's picture": (j) => j.do("hasPicture", "picB", 2) }, undefined, 25000);
   },
   "comments": async (w) => {
     const add = (j, text) => j.eval((id, tx) => {
@@ -170,6 +170,27 @@ export const CASES = {
     await w.b.do("add", "b12");
     w.b.net.mend();
     return verify(w, { "Ben's change without connection": is("a11", "v", "red"), "what Ben made without connection": has("b11"), "what Ben made later": has("b12"), "Ada's change meanwhile": is("a12", "v", "blue"), "what Ada made meanwhile": has("a13") }, undefined, 45000);
+  },
+  "both change the same without connection": async (w) => {
+    await w.a.do("add", "a21");
+    await w.a.do("add", "a22");
+    await w.room.settle();
+    const kept = (j) => j.eval(async (id) => (await window.openfini.collab.versions.list(id)).filter((v) => v.reason === "merge").length, w.room.doc);
+    const before = await kept(w.b);
+    w.b.net.cut();
+    await sleep(300);
+    await w.b.do("change", "a21", "red");
+    await w.a.do("change", "a21", "blue");
+    await w.b.do("change", "a22", "green");
+    await w.a.do("del", "a22");
+    await sleep(1500);
+    w.b.net.mend();
+    const out = await verify(w, {});
+    // one color stays, and Ben is told and keeps the version that did not
+    if (!["red", "blue"].includes((await w.a.look("a21"))?.v)) out.push("lost: the color of either");
+    if (!((await kept(w.b)) > before)) out.push("lost: no version was kept");
+    if (!(await w.b.eval(() => window.openfini.collab.session.chatStore.main().some((m) => /only one could stay/.test(m.text || ""))))) out.push("nobody told Ben");
+    return out;
   },
   "somebody joins late": async (w) => {
     if (!w.c) {
