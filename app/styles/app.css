@@ -92,7 +92,9 @@ h1, h2, h3 { margin: 0; }
   height: 100%;
   /* dock regions (ui/docking/): left and bottom are 0 until panels are docked there (styles/docking.css) */
   grid-template-columns: var(--of-dockl-w, 0px) var(--of-tools-w) minmax(0, 1fr) var(--of-dock-w);
-  grid-template-rows: var(--of-bar-h) var(--of-tabs-h) var(--of-context-h) minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h);
+  /* the only place with the rows: a studio without a context bar sets --of-context-row to 0px instead of writing its own list
+     (a list of its own once left out the bottom dock) */
+  grid-template-rows: var(--of-bar-h) var(--of-tabs-h) var(--of-context-row, var(--of-context-h)) minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h);
   grid-template-areas:
     "header header header header"
     "tabs tabs tabs tabs"

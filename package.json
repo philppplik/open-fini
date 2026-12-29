@@ -35,6 +35,7 @@
     "test": "node scripts/test.mjs",
     "journeys": "node scripts/journeys.mjs",
     "audit:live": "node scripts/live-audit.mjs",
+    "measure:code": "node scripts/measure-code-studio.mjs",
     "build": "node scripts/build.mjs",
     "vendor": "node scripts/vendor.mjs",
     "engines:build": "node scripts/build-engines.mjs",
