@@ -151,3 +151,59 @@ test("damaged ink and playback data are left out", () => {
   assert.equal(m.elements[b.id].strokes.length, b.strokes.length - 1);
   assert.equal(m.elements[frame].explain, undefined);
 });
+
+// ---------------------------------------------------------------------------------------------- the capability
+
+const { registry } = await import("../../app/src/vibe/tools/capabilities.js");
+const { runCapability } = await import("../../app/src/capabilities/run.js");
+const { Doc } = await import("../../app/src/core/doc.js");
+const { OfficeProject } = await import("../../app/src/core/office.js");
+const { SAMPLE_NAMES } = await import("../../app/src/office/board/explain/words.js");
+const { OFFICE_SKILLS } = await import("../../app/src/ai/skills-office.js");
+const cap = registry.get("board.explanation.create");
+const boardDoc = (kind = "board") => {
+  const doc = new Doc({ name: "Board", studio: "office", width: 100, height: 100 });
+  doc.office = new OfficeProject(M.emptyModel(), kind);
+  return doc;
+};
+
+test("board_explain: the examples work, one undo step, replace keeps the place", async () => {
+  assert.deepEqual(SAMPLE_NAMES, SAMPLE_IDS);
+  for (const e of cap.examples) {
+    const doc = boardDoc();
+    const r = await runCapability(cap, { doc, app: null }, e.input);
+    assert.equal(r.warnings, undefined, e.says);
+    assert.ok(doc.office.model.elements[r.id].explain);
+    doc.history.undo();
+    assert.deepEqual(doc.office.model.elements, {});
+  }
+  const doc = boardDoc();
+  const a = await runCapability(cap, { doc, app: null }, { sample: "circuit" });
+  const b = await runCapability(cap, { doc, app: null }, { sample: "water" });
+  const { x } = doc.office.model.elements[b.id];
+  const c = await runCapability(cap, { doc, app: null }, { sample: "market", replace: b.id });
+  assert.equal(doc.office.model.elements[c.id].x, x);
+  assert.deepEqual(Object.values(doc.office.model.elements).filter((e) => e.explain).map((e) => e.id).sort(), [a.id, c.id].sort());
+  const before = doc.office.model;
+  assert.ok((await runCapability(cap, { doc, app: null }, { sample: "water" }, { dryRun: true })).dryRun);
+  assert.deepEqual(Object.keys(doc.office.model.elements), Object.keys(before.elements));
+});
+
+test("board_explain: errors say what to change, nothing is drawn", async () => {
+  const doc = boardDoc();
+  const go = (input, host = { doc, app: null }) => runCapability(cap, host, input);
+  await assert.rejects(go({ title: "x", steps: [{ draw: "rect", id: "r" }, { axis: 45, of: "r" }] }), (e) => e.code === "invalid_input" && e.path === "steps[1]" && /whole script/.test(e.hint));
+  await assert.rejects(go({ title: "x" }), (e) => e.path === "steps");
+  await assert.rejects(go({ sample: "water", replace: "nope" }), (e) => e.code === "not_found");
+  await assert.rejects(go({ sample: "water" }, { doc: boardDoc("sheet"), app: null }), (e) => /office_new/.test(e.hint));
+  await assert.rejects(go({ sample: "water" }, { doc, app: { prefs: { labsExplain: false } } }), (e) => e.code === "not_allowed" && /Labs/.test(e.hint));
+  assert.deepEqual(doc.office.model.elements, {});
+});
+
+test("the skill's example builds, and it names every action and drawing", async () => {
+  const skill = OFFICE_SKILLS.find((s) => s.includes("name: explain-on-board"));
+  const script = JSON.parse(/## Example: a process\n([\s\S]*?)\n\n##/.exec(skill)[1]);
+  assert.deepEqual(buildExplanation(script).warnings, []);
+  const { ACTIONS, DRAWINGS, FIGURES } = await import("../../app/src/office/board/explain/words.js");
+  for (const w of [...ACTIONS, ...DRAWINGS, ...FIGURES]) assert.match(skill, new RegExp(`\\b${w}\\b`), w);
+});

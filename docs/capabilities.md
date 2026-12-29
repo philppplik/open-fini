@@ -16,7 +16,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Document | 108 | 28 | 6 | 37 | 8 | 28 | 0 |
 | Spreadsheet | 74 | 18 | 3 | 27 | 4 | 18 | 0 |
 | Presentation | 69 | 19 | 1 | 28 | 2 | 19 | 0 |
-| Whiteboard | 68 | 21 | 3 | 30 | 6 | 21 | 0 |
+| Whiteboard | 69 | 22 | 3 | 31 | 7 | 22 | 1 |
 | Scene | 72 | 65 | 9 | 65 | 12 | 65 | 4 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
 | World | 225 | 15 | 4 | 15 | 9 | 15 | 26 |
@@ -24,7 +24,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 82 | 69 | 44 | — | 18 | 34 | 28 |
-| **Total** | **1128** | **454** | **157** | — | **108** | **384** | **92** |
+| **Total** | **1129** | **455** | **157** | — | **109** | **385** | **93** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -34,11 +34,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios without commands: none.
 * Studios with fewer than four skills: Pixel, Vibe, Presentation, Sound.
 * Studios without MCP tools: Sound.
-* Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard.
-* Assistant tools an external agent can call over MCP: 362 of 454.
-* Assistant tools no skill names: 123 of 454.
-* Size of all tool definitions together: about 105k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1128. The others have no link to a tool yet.
+* Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation.
+* Assistant tools an external agent can call over MCP: 363 of 455.
+* Assistant tools no skill names: 123 of 455.
+* Size of all tool definitions together: about 106k tokens (4 characters per token, an estimate).
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1129. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -118,11 +118,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Whiteboard
 
-* Commands, board (68): `board.addComment`, `board.addPage`, `board.alignBottom`, `board.alignCenter`, `board.alignLeft`, `board.alignMiddle`, `board.alignRight`, `board.alignTop`, `board.arrangeFlow`, `board.arrangeGrid`, `board.bringForward`, `board.bringFront`, `board.copy`, `board.cut`, `board.delete`, `board.deletePage`, `board.distributeH`, `board.distributeV`, `board.duplicate`, `board.editText`, `board.exportExcalidraw`, `board.exportPdf`, `board.exportPng`, `board.exportSvg`, `board.exportTldraw`, `board.group`, `board.insertChart`, `board.insertImage`, `board.insertMath`, `board.insertPlot`, `board.insertSubboard`, `board.insertTable`, `board.lock`, `board.nextPage`, `board.paste`, `board.prevPage`, `board.renamePage`, `board.selectAll`, `board.sendBack`, `board.sendBackward`, `board.showComments`, `board.showLibrary`, `board.showOutline`, `board.showProperties`, `board.toggleGrid`, `board.toggleRough`, `board.toggleSidebar`, `board.toggleSnap`, `board.toolArrow`, `board.toolComment`, `board.toolDiamond`, `board.toolEllipse`, `board.toolEraser`, `board.toolFrame`, `board.toolHand`, `board.toolHighlighter`, `board.toolLaser`, `board.toolLine`, `board.toolPen`, `board.toolRect`, `board.toolSelect`, `board.toolSticky`, `board.toolText`, `board.ungroup`, `board.zoom100`, `board.zoomFit`, `board.zoomIn`, `board.zoomOut`
-* Assistant tools (21): `board_describe`, `board_add_shape`, `board_add_sticky`, `board_add_text`, `board_add_connector`, `board_update`, `board_delete`, `board_arrange`, `board_add_table`, `board_edit_table`, `board_add_chart`, `board_add_plot`, `board_add_math`, `board_add_subboard`, `board_add_diagram`, `board_draw`, `board_page`, `board_import`, `board_export`, `board_list_comments`, `board_add_comment`
-* Skills (6): `brainstorm-to-board`, `whiteboard-math-lesson`, `whiteboard-data-story`, `whiteboard-diagram`, `whiteboard-visual-explainer`, `studio-guide-board`
+* Commands, board (69): `board.addComment`, `board.addPage`, `board.alignBottom`, `board.alignCenter`, `board.alignLeft`, `board.alignMiddle`, `board.alignRight`, `board.alignTop`, `board.arrangeFlow`, `board.arrangeGrid`, `board.bringForward`, `board.bringFront`, `board.copy`, `board.cut`, `board.delete`, `board.deletePage`, `board.distributeH`, `board.distributeV`, `board.duplicate`, `board.editText`, `board.exportExcalidraw`, `board.exportPdf`, `board.exportPng`, `board.exportSvg`, `board.exportTldraw`, `board.group`, `board.insertChart`, `board.insertImage`, `board.insertMath`, `board.insertPlot`, `board.insertSubboard`, `board.insertTable`, `board.lock`, `board.nextPage`, `board.paste`, `board.playExplanation`, `board.prevPage`, `board.renamePage`, `board.selectAll`, `board.sendBack`, `board.sendBackward`, `board.showComments`, `board.showLibrary`, `board.showOutline`, `board.showProperties`, `board.toggleGrid`, `board.toggleRough`, `board.toggleSidebar`, `board.toggleSnap`, `board.toolArrow`, `board.toolComment`, `board.toolDiamond`, `board.toolEllipse`, `board.toolEraser`, `board.toolFrame`, `board.toolHand`, `board.toolHighlighter`, `board.toolLaser`, `board.toolLine`, `board.toolPen`, `board.toolRect`, `board.toolSelect`, `board.toolSticky`, `board.toolText`, `board.ungroup`, `board.zoom100`, `board.zoomFit`, `board.zoomIn`, `board.zoomOut`
+* Assistant tools (22): `board_describe`, `board_add_shape`, `board_add_sticky`, `board_add_text`, `board_add_connector`, `board_update`, `board_delete`, `board_arrange`, `board_add_table`, `board_edit_table`, `board_add_chart`, `board_add_plot`, `board_add_math`, `board_add_subboard`, `board_add_diagram`, `board_draw`, `board_page`, `board_import`, `board_export`, `board_list_comments`, `board_add_comment`, `board_explain`
+* Skills (7): `brainstorm-to-board`, `whiteboard-math-lesson`, `whiteboard-data-story`, `whiteboard-diagram`, `explain-on-board`, `whiteboard-visual-explainer`, `studio-guide-board`
 * Assistant tools not offered over MCP (0): none
-* CLI commands (0): none
+* CLI commands (1): `board explain`
 
 ### Scene
 
@@ -201,6 +201,32 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 ## Registry reference
 
 The functions that are defined once in `app/src/capabilities/defs/` ([ADR 0039](adr/0039-capability-registry.md)).
+
+### Explain (`board.explanation.create`)
+
+Explains something on the open whiteboard like a teacher: a pen writes by hand and draws, step by step, and the person can pause, go back and replay. You say what is meant, never coordinates; places, sums and geometry are computed, and a wrong sum, axis or right angle is refused. The skill explain-on-board lists every word.
+
+* Access: write, changes the document. One undo step. Has a dry run.
+* Where: tool `board_explain`
+* Works without a window
+
+| Input | Type | Description |
+| --- | --- | --- |
+| `title` | string | Short heading, written first |
+| `lang` | `en`, `de` | Language of the text Default: `"en"` |
+| `steps` | list of object | The script in order. A step is { say: one short spoken sentence, pen: black\|red\|blue\|green\|orange\|violet\|gray, and one action or do: [actions] }. Actions: write: "text" (as: text\|result\|note) · math: TeX such as "\\\\frac{1}{2}+\\\\frac{1}{4}=\\\\frac{3}{4}" · draw: rect\|square\|triangle\|right-triangle\|circle\|axes\|circuit\|sun\|cloud\|drop\|waves\|mountain\|tree\|plant\|leaf\|house\|person\|lamp\|book\|clock\|heart\|star (id, size, sides, label) · from + to: arrow between ids (label) · split, axis, fold, equal, rightAngle, angle, measure, hatch, underline, circle, cross, tick, flow, graph, point, next. Optional place: { below\|above\|leftOf\|rightOf\|beside\|in: id }. |
+| `unit` | string | Unit for measured lengths, such as cm |
+| `hand` | `clear`, `flowing`, `quick` | Handwriting of the text; clear is the easiest to read Default: `"clear"` |
+| `titleHand` | `clear`, `flowing`, `quick` | Handwriting of the heading |
+| `sample` | `symmetry`, `fractions`, `pythagoras`, `water`, `photosynthesis`, `market`, `circuit` | A ready explanation instead of steps |
+| `page` | string | Page id or name; default: the page that is shown |
+| `replace` | string | Id of an explanation on this board that the new one replaces, in the same place |
+| `seed` | integer | Same number, same strokes; default: different every time |
+
+Examples:
+
+* Explain the symmetry of a rectangle: `ofini board explain file.ofini --title "Symmetry of a rectangle" --steps "[{\"say\":\"This is a rectangle.\",\"draw\":\"rect\",\"id\":\"r\",\"size\":[8,4.4]},{\"say\":\"We fold it in the middle. Both halves match.\",\"pen\":\"red\",\"do\":[{\"axis\":\"vertical\",\"of\":\"r\"},{\"fold\":\"vertical\",\"of\":\"r\"}]},{\"say\":\"It works the other way too.\",\"pen\":\"blue\",\"axis\":\"horizontal\",\"of\":\"r\"},{\"say\":\"So it has two axes of symmetry.\",\"pen\":\"black\",\"write\":\"A rectangle has {axes(r) in words} axes of symmetry.\",\"as\":\"result\",\"id\":\"end\"},{\"pen\":\"red\",\"underline\":\"end\"}]"`
+* Show the ready explanation of the water cycle in German: `ofini board explain file.ofini --sample water --lang de`
 
 ### List Pages (`layout.page.list`)
 

@@ -75,7 +75,7 @@ function codeStandIn(doc) {
 /** What the tools use of the app when there is no window: one document, no interface. */
 function standIn() {
   return {
-    doc: null, docs: [], states: new Map(), studio: "vector", selection: [], prefs: { labsProto: true, labsWorld: true, labsScene: true }, commands: new Map(),
+    doc: null, docs: [], states: new Map(), studio: "vector", selection: [], prefs: { labsProto: true, labsWorld: true, labsScene: true, labsExplain: true }, commands: new Map(),
     codeUI: null, protoUI: null, worldUI: null, sceneUI: null, soundUI: null, officeUI: null,
     get page() { return this.active && this.doc?.pages.includes(this.active) ? this.active : this.doc?.pages[0] || null; },
     get context() { return this.page?.root || null; },
