@@ -33,7 +33,7 @@ const COLORS = "red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|bro
 const DEGREES = "bigger|larger|smaller|wider|narrower|taller|shorter|thicker|thinner|darker|lighter|brighter|bold|italic|größer|kleiner|breiter|schmaler|höher|niedriger|dicker|dünner|dunkler|heller|fett|kursiv";
 /** One plain change, named. */
 const PLAIN = new RegExp(
-  `\\b(change|set|replace|rename|delete|remove|move|add|insert|align|center|centre|rotate|hide|show|undo|resolve|close)\\b|\\b(make|color|colour)\\b.*\\b(${COLORS}|${DEGREES})|(^|[^\\p{L}])(änder\\w*|setz\\w*|ersetz\\w*|benenn\\w*|lösch\\w*|entfern\\w*|verschieb\\w*|füge?|zentrier\\w*|dreh\\w*|richte|schließ\\w*)(?=$|[^\\p{L}])|(^|[^\\p{L}])(mach\\w*|färb\\w*).*(${COLORS}|${DEGREES})`,
+  `\\b(change|set|replace|rename|delete|remove|move|add|insert|align|center|centre|rotate|hide|show|undo|resolve|close)\\b|\\b(make|color|colour)\\b.*\\b(${COLORS}|${DEGREES})|(^|[^\\p{L}])(änder\\w*|setz\\w*|ersetz\\w*|benenn\\w*|lösch\\w*|entfern\\w*|verschieb\\w*|füge?|trage?|zentrier\\w*|dreh\\w*|richte|schließ\\w*)(?=$|[^\\p{L}])|(^|[^\\p{L}])(mach\\w*|färb\\w*).*(${COLORS}|${DEGREES})`,
   "iu",
 );
 const QUESTION = /^(what|which|where|how many|how (big|large|wide)|was|welche[rs]?|wo|wie viele|wie (groß|breit|hoch))\b[^?]*\?$/iu;
@@ -44,7 +44,9 @@ export function isSmallJob(text) {
   // words in quotation marks are the new text, not the job
   const s = own.replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, "“…”");
   if (!s || s.length > MAX || s.includes("\n") || isBigJob(s) || NOT_SMALL.test(s)) return false;
-  if ((s.match(/,|;|\band\b|\bund\b/gi) || []).length > 2) return false;
+  // a comma before "as", "wie" or "und" only divides a sentence, which German asks for: it adds no second job
+  const parts = s.replace(/,(?=\s*(and|as|so that|please|und|wie|dass|damit|wenn|was|bitte)\b)/gi, "");
+  if ((parts.match(/,|;|\band\b|\bund\b/gi) || []).length > 2) return false;
   return PLAIN.test(s) || QUESTION.test(s);
 }
 
