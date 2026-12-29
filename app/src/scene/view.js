@@ -17,7 +17,6 @@ import { t } from "../i18n/index.js";
 import { commitOffice } from "../core/office.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { platform } from "../platform/index.js";
-import { isTooLarge } from "../platform/common.js";
 import { promptDialog, confirmDialog } from "../ui/dialogs.js";
 import * as M from "./model.js";
 import { isTrack, valueAt } from "./keyframes.js";
@@ -1100,8 +1099,6 @@ export function mountScene(host, doc, app) {
     if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();
-    const large = files.find((f) => isTooLarge(f.name, f.size));
-    if (large) return (await import("../ui/open-media.js")).tooLarge(large);
     const loaded = await Promise.all(files.map(async (f) => ({ name: f.name, mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) })));
     api.importFiles(loaded, { place: !timeline.el.contains(e.target) ? false : true });
   };

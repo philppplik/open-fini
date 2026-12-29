@@ -34,7 +34,7 @@ function explain(title, text) {
 }
 
 /** Videos and sound are held in memory; a file beyond the limit is not even read. */
-export function tooLarge({ name, size }) {
+function tooLarge({ name, size }) {
   return explain(t("“{name}” is too large", { name }), t("It has {size} GB. OpenFini opens videos and sound up to {limit} MB for now. Make a smaller copy, or cut it into parts with the program it comes from.", { size: (size / 1e9).toFixed(1), limit: MEDIA_LIMIT / 1e6 }));
 }
 
