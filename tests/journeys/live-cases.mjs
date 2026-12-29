@@ -228,6 +228,34 @@ export const CASES = {
     await w.b.do("add", "b14");
     return verify(w, { "Ada's work": has("a14"), "Ben's work": has("b14"), "Cleo's work": has("c1") }, [w.a, w.b, w.c]);
   },
+  "strokes on pixels, by who joins late and after the connection drops": async (w) => {
+    if (w.studio !== "pixel") return [];
+    const dot = (x, y, want) => async (j) => (await j.do("dot", "px1", x, y)) === want;
+    await w.a.do("picture", "px1");
+    await w.a.until(() => window.live.do("pixel", "hasPicture", "px1"), "the picture", 20000);
+    for (const c of ["#111111", "#222222", "#ff0000"]) {
+      await w.a.do("paint", "px1", 20, 20, c, 400, 300); // the last ones give it a new size, tiles are changed often
+      await sleep(200);
+    }
+    let out = await verify(w, { "Ada's strokes": dot(20, 20, "400 255,0,0") });
+    if (!w.c) {
+      w.c = await w.person("Cleo");
+      await w.room.join(w.c);
+    }
+    await w.room.open(w.c);
+    await w.c.do("paint", "px1", 20, 20, "#00ff00");
+    out.push(...(await verify(w, { "Cleo's stroke on Ada's": dot(20, 20, "400 0,255,0") }, [w.a, w.b, w.c])));
+    w.b.net.cut();
+    await sleep(300);
+    await w.b.do("paint", "px1", 300, 20, "#0000ff");
+    await w.a.do("paint", "px1", 20, 200, "#ff00ff");
+    await sleep(3000);
+    w.b.net.mend();
+    out.push(...(await verify(w, { "Ben's stroke without connection": dot(300, 20, "400 0,0,255"), "Ada's stroke meanwhile": dot(20, 200, "400 255,0,255") }, [w.a, w.b, w.c], 45000)));
+    await w.b.do("paint", "px1", 20, 200, "#00ffff");
+    out.push(...(await verify(w, { "Ben's next stroke": dot(20, 200, "400 0,255,255") }, [w.a, w.b, w.c])));
+    return out;
+  },
   "a counter that jumps wins nothing": async (w) => {
     const base = w.studio === "sheet" ? "office" : "tree";
     await w.a.do("add", "a41");

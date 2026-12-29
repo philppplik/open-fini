@@ -6,8 +6,9 @@ import { CASES, Work } from "./live-cases.mjs";
 const DROPS = "the connection drops, both go on";
 const BOTH = "both change the same without connection";
 const TEXT = "two write in the same paragraph";
+const PIXELS = "strokes on pixels, by who joins late and after the connection drops";
 const JUMP = "a counter that jumps wins nothing";
-const CHOICE = { code: ["create", "move, change, delete", "one deletes, one changes the same object", "pictures", DROPS, BOTH], vector: [TEXT, DROPS, BOTH, JUMP], pixel: [DROPS], layout: [DROPS], document: [TEXT, DROPS, BOTH], sheet: [DROPS, JUMP], slides: [TEXT, DROPS, BOTH], board: [DROPS], scene: [DROPS], proto: [TEXT, DROPS], sound: [DROPS] };
+const CHOICE = { code: ["create", "move, change, delete", "one deletes, one changes the same object", "pictures", DROPS, BOTH], vector: [TEXT, DROPS, BOTH, JUMP], pixel: [DROPS, PIXELS], layout: [DROPS], document: [TEXT, DROPS, BOTH], sheet: [DROPS, JUMP], slides: [TEXT, DROPS, BOTH], board: [DROPS], scene: [DROPS], proto: [TEXT, DROPS], sound: [DROPS] };
 
 const inRoom = (name, fn) => async (j) => {
   const room = await new Room({ cdp: { send: j.page.send, listen: j.page.listen }, base: j.base, shots: j.shots, name }).start();

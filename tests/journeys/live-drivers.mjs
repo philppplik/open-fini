@@ -55,6 +55,25 @@ export function installDrivers() {
         const c = node(label) && doc().pixels.get(node(label).id); // Pixel makes a layer of it
         return !!c && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((x, i) => i % 4 !== 3 && x);
       },
+      /** Paints a square into the pixels of a layer, as a brush does. `w`, `h`: gives the layer this size first. */
+      paint(label, x, y, color, w, h) {
+        const n = node(label);
+        let c = doc().pixels.get(n.id);
+        if (w) {
+          const next = Object.assign(document.createElement("canvas"), { width: w, height: h });
+          next.getContext("2d").drawImage(c, 0, 0);
+          doc().pixels.set(n.id, (c = next));
+        }
+        const g = c.getContext("2d");
+        g.fillStyle = color;
+        g.fillRect(x, y, 10, 10);
+        doc().touch(n);
+        doc().emit("change", { nodes: [n], structure: false, meta: false });
+      },
+      dot(label, x, y) {
+        const c = doc().pixels.get(node(label)?.id);
+        return c ? `${c.width} ${[...c.getContext("2d").getImageData(x + 5, y + 5, 1, 1).data].slice(0, 3)}` : "";
+      },
       many: (n) => tool("grid_layout", {}).catch(() => {}).then(async () => {
         for (let i = 0; i < n; i++) await tool("add_shape", { type: "rect", x: (i % 40) * 18, y: Math.floor(i / 40) * 11, w: 14, h: 8, name: `m${i}`, fill: COLORS.gray });
       }),
@@ -333,6 +352,6 @@ export function installDrivers() {
     const fn = window.live.drivers[studio][what];
     if (!fn) return "missing";
     const r = await fn(...args);
-    return ["look", "pages", "hasPicture"].includes(what) ? r : null;
+    return ["look", "pages", "hasPicture", "dot"].includes(what) ? r : null;
   };
 }
