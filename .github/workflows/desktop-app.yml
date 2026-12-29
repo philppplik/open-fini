@@ -158,7 +158,7 @@ jobs:
       - name: Install, upgrade, cancel and remove through the setup window
         if: ${{ !inputs.plain_setup }}
         shell: powershell
-        run: ./setup/install-test.ps1 -Setup "installers/OpenFini_${env:VERSION}_${env:ARCH}-setup.exe" -Old "old/OpenFini_1.4.0-beta.4_${env:ARCH}-setup.exe" -Version $env:VERSION -Out "$env:RUNNER_TEMP/desktop-app-test/setup"
+        run: ./setup/install-test.ps1 -Setup "installers/OpenFini_${env:VERSION}_${env:ARCH}-setup.exe" -Old "old/OpenFini_1.4.0-beta.4_${env:ARCH}-setup.exe" -Version $env:VERSION -Out "$env:RUNNER_TEMP/setup-test"
 
       - name: Install, use and remove the app
         if: ${{ !cancelled() }}
@@ -170,5 +170,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: desktop-app-${{ matrix.arch }}
-          path: ${{ runner.temp }}/desktop-app-test
+          path: |
+            ${{ runner.temp }}/desktop-app-test
+            ${{ runner.temp }}/setup-test
           retention-days: 14
