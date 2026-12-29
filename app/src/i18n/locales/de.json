@@ -12907,5 +12907,20 @@
   "You did not allow computer use": "Du hast die Computernutzung nicht erlaubt",
   "You moved the mouse, pressed Esc or chose Pause. Press Resume when the assistant may go on.": "Du hast die Maus bewegt, Esc gedrückt oder Pause gewählt. Drücke „Fortsetzen“, wenn der Assistent weitermachen darf.",
   "You paused this agent. Resume it on the page “MCP server”.": "Du hast diesen Agenten pausiert. Lass ihn auf der Seite „MCP-Server“ weitermachen.",
-  "Your permission": "Deine Erlaubnis"
+  "Your permission": "Deine Erlaubnis",
+  "Fewer failed steps, animated templates, tools that hit the right layer": "Weniger Fehlschläge, animierte Vorlagen, Werkzeuge auf der richtigen Ebene",
+  "The assistant fails far less often": "Der Assistent scheitert viel seltener",
+  "Pictures no longer end a chat": "Bilder beenden keinen Chat mehr",
+  "Computer use from every window": "Computersteuerung aus jedem Fenster",
+  "Animated templates for films": "Animierte Vorlagen für Filme",
+  "Watch the pointer of the assistant": "Sieh dem Zeiger des Assistenten zu",
+  "Pixel tools work on your photo at once": "Pixel-Werkzeuge arbeiten sofort auf deinem Foto",
+  "Whiteboard and slides feel right": "Whiteboard und Folien fühlen sich richtig an",
+  "Calls that nearly fit are put right, and each request carries a short list of tools instead of all of them. That is faster and cheaper, and helps small and free models most.": "Fast richtige Aufrufe werden zurechtgerückt, und jede Anfrage enthält eine kurze Liste von Werkzeugen statt aller. Das ist schneller, günstiger und hilft kleinen und kostenlosen Modellen am meisten.",
+  "When a model cannot see, the assistant says so once and works on. Chats that were stuck go on again.": "Kann ein Modell nicht sehen, sagt der Assistent das einmal und arbeitet weiter. Chats, die festhingen, gehen wieder.",
+  "A second window asks the main window now. A refusal says who refused and what helps, and a test in the settings shows what is missing.": "Ein zweites Fenster fragt jetzt das Hauptfenster. Eine Ablehnung sagt, wer abgelehnt hat und was hilft, und ein Test in den Einstellungen zeigt, was fehlt.",
+  "34 templates and 27 single assets for wide, vertical and square videos, with moving text, drawn paths and charts. Change words, colors and pictures, the rest moves by itself.": "34 Vorlagen und 27 einzelne Elemente für breite, hochkante und quadratische Videos, mit bewegter Schrift, gezeichneten Pfaden und Diagrammen. Du änderst Wörter, Farben und Bilder, der Rest bewegt sich von selbst.",
+  "It goes to the tool it uses and then to the object, and keeps up with quick work. Several helpers have a pointer each.": "Er geht zum Werkzeug, das er benutzt, dann zum Objekt, und hält mit schneller Arbeit Schritt. Mehrere Helfer haben je einen eigenen Zeiger.",
+  "Eraser, clone, healing and many more take the picture under the pointer and no longer paint on an empty layer.": "Radierer, Klonen, Reparieren und viele weitere nehmen das Bild unter dem Zeiger und malen nicht mehr auf einer leeren Ebene.",
+  "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit.": "Zettel in Rahmen lassen sich auswählen, Pfeile bleiben, wo du sie zeichnest, und Folien flackern beim Bearbeiten nicht mehr."
 }

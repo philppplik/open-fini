@@ -3,6 +3,19 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.4",
+    title: "Fewer failed steps, animated templates, tools that hit the right layer",
+    items: [
+      { icon: "stars", title: "The assistant fails far less often", text: "Calls that nearly fit are put right, and each request carries a short list of tools instead of all of them. That is faster and cheaper, and helps small and free models most." },
+      { icon: "image", title: "Pictures no longer end a chat", text: "When a model cannot see, the assistant says so once and works on. Chats that were stuck go on again." },
+      { icon: "window-stack", title: "Computer use from every window", text: "A second window asks the main window now. A refusal says who refused and what helps, and a test in the settings shows what is missing." },
+      { icon: "film", title: "Animated templates for films", text: "34 templates and 27 single assets for wide, vertical and square videos, with moving text, drawn paths and charts. Change words, colors and pictures, the rest moves by itself." },
+      { icon: "cursor", title: "Watch the pointer of the assistant", text: "It goes to the tool it uses and then to the object, and keeps up with quick work. Several helpers have a pointer each." },
+      { icon: "brush", title: "Pixel tools work on your photo at once", text: "Eraser, clone, healing and many more take the picture under the pointer and no longer paint on an empty layer." },
+      { icon: "easel", title: "Whiteboard and slides feel right", text: "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit." },
+    ],
+  },
+  {
     version: "1.4.0-beta.3",
     title: "Longer jobs for the assistant, first beats, agents in every studio",
     items: [
