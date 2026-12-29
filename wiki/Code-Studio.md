@@ -29,7 +29,7 @@ Switch between **Design**, **Split** and **Code** with the toolbar buttons or `M
 
 ## The visual designer
 
-Select on the canvas or in the Navigator (`Alt`-click selects the parent). Selecting an element moves the caret to its tag and the reverse. Double-click text to edit (`Esc` cancels), drag to move, insert from the Add pane, and use the usual copy, paste, duplicate, delete and wrap shortcuts. Selecting text in the live preview (or while editing text) selects exactly that text in the HTML source, character references such as `&amp;` included.
+Select on the canvas or in the Navigator (`Alt`-click selects the parent). Selecting an element marks its code and the reverse; an element made by a script leads to the script, or a message says where it comes from. Double-click text to edit (`Esc` cancels), drag to move, insert from the Add pane, and use the usual copy, paste, duplicate, delete and wrap shortcuts. Selecting text in the live preview (or while editing text) selects exactly that text in the HTML source, character references such as `&amp;` included.
 
 ### Editing assets in a design studio
 
