@@ -747,7 +747,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
           ? [btn(d.ownedByMe ? t("Stop sharing") : t("Leave"), () => live.stop(d.doc).catch(report), { ic: "x-circle" })]
           : [btn(t("Open live"), () => live.openLive(d.doc).catch((e) => app.toast(e.message, "danger", 5000)), { variant: "primary" }), btn(t("Open copy"), () => live.openCopy(d.doc).catch((e) => app.toast(e.message, "danger", 5000)))];
         const meta = d.open ? (d.paused ? t("Live · paused · {n, plural, one {# person} other {# people}}", { n: d.people }) : t("Live · {n, plural, one {# person} other {# people}}", { n: d.people })) : t("Shared by {name}", { name: d.from });
-        return h("li.of-collab-member", icon(d.kind === "text" ? "code-slash" : "file-earmark"), h("div.of-collab-member__meta", h("strong", d.name), h("span", meta)), h("div.of-collab-member__acts", ...acts));
+        return h("li.of-collab-member", icon(d.kind === "text" ? "code-slash" : "file-earmark"), h("div.of-collab-member__meta", h("strong", d.name), h("span", meta), d.note ? h("span.of-collab-note", icon("exclamation-triangle"), d.note) : null), h("div.of-collab-member__acts", ...acts));
       };
       sharedBox.replaceChildren(h("section.of-collab-card", h("h3", t("Shared documents (Edit together, beta)")), h("ul.of-collab-members", ...list.map(row))));
     });

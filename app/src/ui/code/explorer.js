@@ -10,6 +10,7 @@ import { fileIcon } from "./util.js";
 import { pickFiles, entriesFromPicked, entriesFromDrop, importInto } from "./import.js";
 import { assetMenuItems } from "./asset-edit.js";
 import { embedMenuItems } from "./embed-ui.js";
+import { stayMark, roomNotes } from "./room-files.js";
 import { t } from "../../i18n/index.js";
 
 export function createExplorer(ws) {
@@ -33,7 +34,9 @@ export function createExplorer(ws) {
   );
   head.append(actions);
   const info = h("div.of-side__foot");
-  const el = h("div.of-side__pane.of-explorer", head, list, info);
+  const notes = h("div.of-roomnotes");
+  const el = h("div.of-side__pane.of-explorer", head, notes, list, info);
+  const drawNotes = () => notes.replaceChildren(...roomNotes(ws));
 
   const persist = () => (web.settings.expanded = [...expanded]);
   const isDir = (p) => web.folders().includes(p);
@@ -48,6 +51,7 @@ export function createExplorer(ws) {
   };
 
   function render() {
+    drawNotes();
     empty(list);
     const tree = web.tree();
     const add = (nodes, depth) => {
@@ -96,6 +100,7 @@ export function createExplorer(ws) {
       n.type === "dir" ? h("sl-icon.of-fileicon", { name: expanded.has(n.path) ? "folder2-open" : "folder" }) : fileIcon(n.path),
       nameEl,
       n.type === "file" ? ws.protoLink?.badge(n.path) : null,
+      stayMark(web, n.path),
       gitBadge(n),
     );
     r.addEventListener("click", () => {
@@ -324,6 +329,8 @@ export function createExplorer(ws) {
   });
 
   web.on("tree", render);
+  web.on("stays", render);
+  web.on("state", drawNotes);
   ws.git?.on("change", render);
   ws.on("protolink", render); // sync states of files written by a linked Proto design (proto-link.js)
   ws.editors.on("active", render);

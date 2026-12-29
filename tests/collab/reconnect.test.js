@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareBack } from "../../app/src/collab/reconnect.js";
+import { compareBack, sameLines } from "../../app/src/collab/reconnect.js";
 
 const pic = (o) => new Map(Object.entries(o).map(([id, f]) => [id, new Map(Object.entries(f).map(([k, v]) => [k, k === "#live" ? v : JSON.stringify(v)]))]));
 const run = (base, mine, theirs, final, touched) => compareBack({ base: pic(base), mine: pic(mine), theirs: pic(theirs), final: pic(final), touched: new Set(touched) });
@@ -33,4 +33,12 @@ test("deleted by one, changed by the other", () => {
 test("what was written before the loss was noticed counts as mine", () => {
   assert.deepEqual(run({ a: { c: "blue" } }, { a: { c: "blue" } }, { a: { c: "green" } }, { a: { c: "green" } }).dropped, { mine: [], theirs: [] });
   assert.deepEqual(run({ a: { c: "blue" } }, { a: { c: "blue" } }, { a: { c: "green" } }, { a: { c: "green" } }, ["a"]).dropped, { mine: ["a"], theirs: [] });
+});
+
+test("both replaced the same line of a text", () => {
+  const base = "a\nb\nc\n";
+  assert.ok(sameLines(base, "a\nx\nc\n", "a\ny\nc\n"));
+  assert.ok(!sameLines(base, "x\nb\nc\n", "a\nb\ny\n"), "different lines");
+  assert.ok(!sameLines(base, "a\nx\nb\nc\n", "a\ny\nb\nc\n"), "two new lines");
+  assert.ok(!sameLines(base, "a\nx\nc\n", "a\nx\nc\n") && !sameLines(base, base, "a\ny\nc\n"));
 });

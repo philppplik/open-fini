@@ -207,6 +207,18 @@
 .of-etab.dirty:not(:hover) .of-etab__close { opacity: 1; font-size: 0; }
 .of-etab.dirty:not(:hover) .of-etab__close::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--of-text-dim); }
 .of-diskbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--of-bg-raised); color: var(--of-text); font-size: var(--of-fs-sm); border-bottom: 1px solid var(--of-border-soft); }
+.of-roomnotes:empty { display: none; }
+.of-roomnote { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 7px 12px; font-size: var(--of-fs-sm); border-bottom: 1px solid var(--of-border-soft); background: var(--of-bg-raised); }
+.of-roomnote span { flex: 1; min-width: 120px; }
+.of-roomnote > sl-icon { margin-top: 2px; color: var(--of-warn, var(--of-accent)); }
+.of-roomnote__acts { display: flex; flex-basis: 100%; gap: 6px; }
+.of-tree__stays { flex: none; margin-left: auto; padding-left: 6px; color: var(--of-text-faint); }
+.of-roomfiles { margin: 0 0 10px; padding: 0; list-style: none; max-height: 30vh; overflow: auto; }
+.of-roomfiles__row { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.of-roomfiles__row:hover, .of-roomfiles__row:focus-visible { background: var(--of-bg-raised); }
+.of-roomfiles__row span { color: var(--of-text-faint); font-size: var(--of-fs-sm); }
+.of-roomfiles__row .of-roomfiles__runs { margin-left: auto; color: var(--of-warn, var(--of-accent)); }
+.of-roomfiles__diff { max-height: 40vh; overflow: auto; }
 .of-diskbar span { flex: 1; min-width: 160px; }
 .of-diskbar sl-icon { color: var(--of-warn, var(--of-accent)); }
 .of-etab__close:hover { background: var(--of-active); color: var(--of-text); }

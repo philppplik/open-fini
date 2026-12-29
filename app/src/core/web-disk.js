@@ -20,6 +20,7 @@
 //   await embed()                                         everything into memory, for a copy without the folder
 //   hold(who, fn)                                         what fn creates, renames and deletes waits for save(), like typing
 //   guests: Map(path → Set(names)) ; gone: Map(path → { who }) ; byGuest(path, who)   what others changed and nobody saved
+//   beforeGuests(files)                                     async hook before files of others are written; no write when it fails
 //   keptHere: Set(path)                                     deletions of others that failed because there is no recycle bin
 //   live                                                    file source for the preview: missing contents are loaded
 // Events besides WebProject: "load" { paths }, "state" (unsaved, conflicts), "diskerror" { message, paths, trash? }
@@ -480,6 +481,8 @@ export class DiskProject extends WebProject {
     // the paths of now: a rename that comes later is behind us in the queue
     const list = (paths || this.dirtyPaths()).map((p) => [p, this.get(p)]);
     const job = this.queue.then(async () => {
+      const guests = [...list.filter(([, f]) => f && this.guests.has(f.path)).map(([, f]) => ({ path: f.path, who: [...this.guests.get(f.path)] })), ...(paths ? [] : [...this.gone].filter(([, g]) => g.who).map(([path, g]) => ({ path, who: [g.who] })))];
+      if (guests.length) await this.beforeGuests?.(guests);
       if (!paths) for (const d of [...this.newDirs]) await this.disk.mkdir(d).then(() => this.newDirs.delete(d), (err) => out.errors.push({ path: d, message: String(err?.message || err) }));
       for (const p of paths ? list.filter(([, f]) => !f).map(([p]) => p) : [...this.gone.keys()]) await this.#bury(p, out);
       for (const [, f] of list) if (f) await this.#place(f, out);

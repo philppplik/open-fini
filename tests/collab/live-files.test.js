@@ -308,7 +308,7 @@ test("big binary files follow one by one after joining", async () => {
   while (!ada.b.tree.totalBytes()) await tick(20);
   const ben = await room.join("Ben", { from: ada });
   assert.equal(ben.left.length, 1);
-  await tick(200);
+  for (let i = 0; i < 200 && !ben.web.has("big.bin"); i++) await tick(20);
   assert.equal(ben.web.bytes("big.bin")?.length, big.length);
   room.end();
 });

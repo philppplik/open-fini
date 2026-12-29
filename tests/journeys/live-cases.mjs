@@ -87,7 +87,14 @@ export const CASES = {
     await w.a.do("add", "a6");
     await w.room.settle();
     await Promise.all([w.a.do("del", "a6"), w.b.do("change", "a6", "red")]);
-    return verify(w, {});
+    if (w.studio !== "code") return verify(w, {});
+    // files are not deleted over an edit nobody saw: Ada is asked, and keeps the file
+    await w.room.settle();
+    const out = await verify(w, { "what Ben wrote": is("a6", "v", "red") });
+    const asked = await w.a.eval(() => /while you deleted it/.test(document.querySelector("sl-dialog[open]")?.innerText || ""));
+    if (!asked) return [...out, "nobody asked Ada"];
+    await w.a.click("text=Keep the file", { within: "sl-dialog[open]" });
+    return [...out, ...(await verify(w, { "what Ben wrote, after the answer": is("a6", "v", "red") }))];
   },
   "undo by one while the other works": async (w) => {
     await w.a.do("add", "a7");
@@ -203,9 +210,11 @@ export const CASES = {
     w.b.net.mend();
     const out = await verify(w, {});
     // one color stays, and Ben is told and keeps the version that did not
-    if (!["red", "blue"].includes((await w.a.look("a21"))?.v)) out.push("lost: the color of either");
+    const color = (await w.a.look("a21"))?.v || "";
+    // in code both words stay in the line, elsewhere one of them
+    if (w.studio === "code" ? !(/red/.test(color) && /blue/.test(color)) : !["red", "blue"].includes(color)) out.push(`lost: the color of either (${color})`);
     if (!((await kept(w.b)) > before)) out.push("lost: no version was kept");
-    if (!(await w.b.eval(() => window.openfini.collab.session.chatStore.main().some((m) => /only one could stay/.test(m.text || ""))))) out.push("nobody told Ben");
+    if (!(await w.b.eval(() => window.openfini.collab.session.chatStore.main().some((m) => /only one could stay|changed the same line/.test(m.text || ""))))) out.push("nobody told Ben");
     return out;
   },
   "somebody joins late": async (w) => {

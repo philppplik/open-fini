@@ -25,6 +25,7 @@ import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/te
 import { FileTree, FILE_LIMITS, validateFileOp } from "../../collab/file-tree.js";
 import { shareable, foldPath, freePath } from "../../collab/shared-path.js";
 import { secret } from "../../core/disk-text.js";
+import { sameLines } from "../../collab/reconnect.js";
 import { sha256B64u } from "../../collab/crypto.js";
 import { BaseBinding } from "./live-base.js";
 
@@ -600,6 +601,14 @@ export class TextBinding extends BaseBinding {
     }
     return out;
   }
+  /** Files where both replaced the same line: both texts are in the file now. */
+  mixed({ base, mine }, theirs) {
+    const text = (m, ch) => JSON.parse(m.get(ch)?.get("text") ?? "null");
+    return [...mine.keys()].filter((ch) => {
+      const [b, m, th] = [base, mine, theirs].map((x) => text(x, ch));
+      return b !== null && m !== null && th !== null && sameLines(b, m, th);
+    });
+  }
   nameOf(ch) {
     return this.shown.get(ch)?.path || this.tree.files.get(ch)?.name?.v || ch;
   }
@@ -647,6 +656,7 @@ export class TextBinding extends BaseBinding {
     super.detach();
     clearTimeout(this.expecting);
     this.web.stays = new Map();
+    this.web.roomNote = "";
     this.web.emit("stays");
   }
 }

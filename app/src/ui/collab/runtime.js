@@ -206,7 +206,8 @@ class CollabController {
   }
 
   async #start(s) {
-    s.app = String(this.app.version || "?");
+    // the others learn what this version understands (collab/session.js ▸ #app)
+    s.app = (await fetch("./build-info.json").then((r) => (r.ok ? r.json() : null)).catch(() => null))?.version || "dev";
     this.session = s;
     this.#wireSession(s);
     this.changed("status");

@@ -116,6 +116,10 @@ class LiveManager {
     return s && s.state !== "left" ? s : null;
   }
   changed() {
+    for (const b of this.bindings.values()) {
+      const note = this.olderText(b.doc);
+      if (b.kind === "text" && note !== (b.web.roomNote || "")) (b.web.roomNote = note), b.web.emit("stays");
+    }
     this.decorate();
     this.c.changed("live");
     this.events.dispatchEvent(new Event("change"));
@@ -461,7 +465,7 @@ class LiveManager {
         if (b.recent()) b.recent().keepFrom = Infinity;
         b.replaySent();
         b.settle?.();
-        if (mine) await this.#tellMerged(b, compareBack({ ...mine, theirs, final: b.places() }), mine.bytes, bytes).catch((e) => log.warn("collab", `Versions after reconnecting: ${e.message}`));
+        if (mine) await this.#tellMerged(b, { ...compareBack({ ...mine, theirs, final: b.places() }), mixed: b.mixed?.(mine, theirs) || [] }, mine.bytes, bytes).catch((e) => log.warn("collab", `Versions after reconnecting: ${e.message}`));
         b.sendAgain();
         for (const m of pend.buffer) b.receive(m.sender, m.msg);
       }
@@ -501,15 +505,17 @@ class LiveManager {
     const time = new Date().toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" });
     const kept = [];
     for (const [side, bytes, name] of [["mine", mineBytes, t("My version before reconnecting, {time}", { time })], ["theirs", theirBytes, t("The version of the others, {time}", { time })]]) {
-      if (!r.dropped[side].length) continue;
-      const meta = await this.c.versions.add({ docId: doc.id, docName: doc.name, name, note: b.names(r.dropped[side]).join(", ").slice(0, 300), author: (this.session?.profile || {}).nick || "", auto: false, reason: "merge", bytes });
+      const at = [...r.dropped[side], ...r.mixed];
+      if (!at.length) continue;
+      const meta = await this.c.versions.add({ docId: doc.id, docName: doc.name, name, note: b.names(at).join(", ").slice(0, 300), author: (this.session?.profile || {}).nick || "", auto: false, reason: "merge", bytes });
       kept.push({ name, id: meta.id });
     }
     this.c.changed("versions");
     const sum = t("“{doc}” is connected again. Your changes: {mine}, changes of the others: {theirs}. They are together now.", { doc: doc.name, mine: r.mine.length, theirs: r.theirs.length });
     const both = new Set([...r.dropped.mine, ...r.dropped.theirs]);
     const names = b.names([...both]);
-    const text = kept.length ? `${sum} ${t("{n, plural, one {# place was} other {# places were}} changed in two ways, so only one could stay. Both versions are kept in Versions.", { n: both.size })}${names.length ? ` (${names.slice(0, 5).join(", ")})` : ""}` : sum;
+    let text = both.size ? `${sum} ${t("{n, plural, one {# place was} other {# places were}} changed in two ways, so only one could stay. Both versions are kept in Versions.", { n: both.size })}${names.length ? ` (${names.slice(0, 5).join(", ")})` : ""}` : sum;
+    if (r.mixed.length) text += ` ${t("Both changed the same line in {files}. Both texts are in the file now, please look at it. The versions from before are kept in Versions.", { files: b.names(r.mixed).slice(0, 5).join(", ") })}`;
     this.app.toast(text, kept.length ? "warning" : "success", kept.length ? 20_000 : 6000, kept.map((k) => ({ label: k.name, run: () => this.c.restoreVersion(k.id).catch((e) => this.app.toast(e.message, "danger", 5000)) })));
     this.session?.chatStore.addSystem(text, Date.now());
     this.c.changed("chat");
@@ -631,7 +637,7 @@ class LiveManager {
 
   list() {
     const out = [];
-    for (const [id, b] of this.bindings) out.push({ doc: id, name: b.doc.name, kind: b.kind, open: true, ...this.status(b.doc) });
+    for (const [id, b] of this.bindings) out.push({ doc: id, name: b.doc.name, kind: b.kind, open: true, note: this.olderText(b.doc), ...this.status(b.doc) });
     for (const [id, o] of this.offers) if (!this.bindings.has(id)) out.push({ doc: id, name: o.name, kind: o.kind, open: false, from: this.name(o.from), ignored: !!o.ignored });
     return out;
   }

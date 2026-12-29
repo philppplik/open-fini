@@ -27,6 +27,7 @@ import { addRecent, kvGetRaw, kvSetRaw, kvDelete } from "../../core/storage.js";
 import { platform } from "../../platform/index.js";
 import { handleDisk, allowed } from "../../platform/disk-handle.js";
 import { isTextPath } from "../../engine/web/index.js";
+import { beforeGuests } from "./room-files.js";
 import { localSources, OPENABLE } from "../open-folder.js";
 import { confirmDialog, openDialog } from "../dialogs.js";
 
@@ -134,6 +135,7 @@ async function ready(app, doc) {
     else if (app.doc === doc) app.emit("docchange", {});
   };
   web.onState();
+  web.beforeGuests = beforeGuests(app, web);
   web.on("conflict", ({ path, kind }) => {
     if (app.doc === doc && app.studio === "code" && app.codeUI?.editors?.active === path) return; // the bar shows it
     app.toast(kind === "deleted" ? t("“{path}” was deleted on disk. Your unsaved edits are still here.", { path }) : t("“{path}” changed on disk. Your unsaved edits are still here.", { path }), "warning", 8000, { label: t("Show"), run: () => show(app, doc, path) });
