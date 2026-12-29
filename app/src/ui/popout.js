@@ -59,7 +59,7 @@ async function openWindow({ studio, doc, pid, size = { w: 1280, h: 840, minW: 72
     if (!W) throw new Error("The Tauri window API is not available (app.withGlobalTauri).");
     const label = nextWindowLabel(registry.labels());
     const mac = windowControls.mode === "overlay";
-    const win = new W(label, { url, title: "OpenFini", width: size.w, height: size.h, minWidth: size.minW, minHeight: size.minH, decorations: mac, ...(mac ? { titleBarStyle: "overlay", hiddenTitle: true } : {}) });
+    const win = new W(label, { url, title: /* i18n-ignore: name and number */ `OpenFini (${Number(label.split("-")[1]) + 1})`, width: size.w, height: size.h, minWidth: size.minW, minHeight: size.minH, decorations: mac, ...(mac ? { titleBarStyle: "overlay", hiddenTitle: true } : {}) });
     await new Promise((resolve, reject) => {
       win.once("tauri://created", resolve);
       win.once("tauri://error", (e) => reject(new Error(typeof e.payload === "string" ? e.payload : "The window could not be created.")));

@@ -232,10 +232,11 @@ export function searchFiles(files, query, { regex = false, caseSensitive = false
 
 // ------------------------------------------------------------------ sandboxed JavaScript
 
-/** Runs first inside the worker: removes every way out (network, storage, nested workers, imports) on the global object
+/** Runs first inside the worker, which has the address of the app: removes every way out (network, storage with `navigator`,
+ * messages to other windows, nested workers, imports) on the global object
  * and its whole prototype chain, so user code cannot fetch them back from WorkerGlobalScope.prototype. */
 export const SANDBOX_PRELUDE = `"use strict";
-{ const ks = ["fetch","XMLHttpRequest","WebSocket","WebTransport","EventSource","importScripts","indexedDB","caches","BroadcastChannel","Worker","SharedWorker","RTCPeerConnection","FileReaderSync","Request","Response"];
+{ const ks = ["fetch","XMLHttpRequest","WebSocket","WebTransport","EventSource","importScripts","indexedDB","caches","BroadcastChannel","Worker","SharedWorker","RTCPeerConnection","FileReaderSync","Request","Response","navigator"];
   for (let o = self; o; o = Object.getPrototypeOf(o)) for (const k of ks) { try { Object.defineProperty(o, k, { value: undefined, configurable: false, writable: false }); } catch {} } }
 const __logs = []; const __fmt = (a) => a.map((x) => { try { return typeof x === "string" ? x : JSON.stringify(x); } catch { return String(x); } }).join(" ");
 const console = { log: (...a) => { if (__logs.length < 200) __logs.push(__fmt(a).slice(0, 2000)); } }; console.info = console.warn = console.error = console.log;

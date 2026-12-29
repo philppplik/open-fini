@@ -116,6 +116,15 @@ let j = null; // the main window as a Journey
 const consoles = [];
 let shots = 0;
 
+/** Waits for the main window and connects to it. */
+async function connectMain() {
+  const target = await poll(async () => (await pages()).find((t) => /^https?:\/\/tauri\.localhost\/?(index\.html)?([?#]|$)/.test(t.url) && !t.url.includes("popout=")), "the main window", 60000);
+  j = await attach(target.targetId);
+  j.name = "app";
+  await j.until(() => window.jt && window.openfini?.cv && !document.querySelector(".of-splash"), "the app to start", 90000);
+  await j.until(() => window.__TAURI__.window.getCurrentWindow().isVisible(), "the window to be shown", 20000);
+}
+
 /** Starts the installed app and connects to its main window. Returns the seconds until it can be used. */
 async function start(...args) {
   const began = Date.now();
@@ -127,11 +136,7 @@ async function start(...args) {
   });
   cdp = new Cdp(info.webSocketDebuggerUrl);
   await cdp.open();
-  const target = await poll(async () => (await pages()).find((t) => /^https?:\/\/tauri\.localhost\/?(index\.html)?([?#]|$)/.test(t.url)), "the main window", 60000);
-  j = await attach(target.targetId);
-  j.name = "app";
-  await j.until(() => window.jt && window.openfini?.cv && !document.querySelector(".of-splash"), "the app to start", 90000);
-  await j.until(() => window.__TAURI__.window.getCurrentWindow().isVisible(), "the window to be shown", 20000);
+  await connectMain();
   const seconds = (Date.now() - began) / 1000;
   await installState(j);
   return seconds;
@@ -730,21 +735,20 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
       const said = await w.eval(async () => {
         const T = window.__TAURI__;
-        const from = T.window.getCurrentWindow().label;
-        const door = new BroadcastChannel("openfini-native");
         const out = { own: await T.core.invoke("computer_status").then(() => "allowed", String) };
         for (const [cmd, args] of [["computer_status", {}], ["computer_screenshot", { maxPx: 640 }], ["computer_policy_set", { deny: [], allow: [] }], ["mcp_server_start", { clients: [] }]]) {
-          const id = `${from}:test-${cmd}`;
           out[cmd] = await new Promise((done) => {
-            door.addEventListener("message", ({ data: m }) => m.id === id && m.type !== "heard" && done(m.type === "done" ? "done" : m.error));
-            door.postMessage({ type: "call", id, from, cmd, args });
+            const answers = new T.core.Channel();
+            answers.onmessage = (m) => m.type !== "heard" && done(m.type === "done" ? "done" : m.error || m.type);
+            T.core.invoke("native_door_ask", { message: { type: "call", cmd, args }, answers }).catch((e) => done(String(e)));
             setTimeout(() => done("no answer"), 8000);
           });
         }
-        door.close();
+        out.answer = await T.core.invoke("native_door_answer", { key: 1, answer: {}, last: true }).then(() => "allowed", String);
         return out;
       });
       ok(/not allowed/.test(said.own), `the second window has the permission itself: ${said.own}`);
+      ok(/not allowed/.test(said.answer), `the second window may answer for the main one: ${said.answer}`);
       ok(said.computer_status === "done", `the main window does not help: ${said.computer_status}`);
       ok(/no computer use session/.test(said.computer_screenshot), `a picture without a session: ${said.computer_screenshot}`);
       ok(/not allowed/.test(said.computer_policy_set) && /not allowed/.test(said.mcp_server_start), `too much passes: ${JSON.stringify(said)}`);
@@ -760,6 +764,36 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await Promise.race([w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy()).catch(() => {}), sleep(5000)]);
       throw e;
     }
+  });
+
+  // closed main window, open second one: it looks like the main window but may not use the computer or run MCP
+  await step("The main window closes and comes back", async () => {
+    const known = (await pages()).map((t) => t.targetId);
+    await j.run("window.new");
+    const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window");
+    const w = await attach(target.targetId);
+    await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
+    const mainPages = async () => (await pages()).filter((t) => t.url.includes("tauri.localhost") && !t.url.includes("popout="));
+    const from = async (cmd) => w.eval(async (c) => (await import("/src/platform/native-door.js")).nativeCall(c).then(() => "done", (e) => e.refusal?.code || String(e)), cmd);
+    const ways = [];
+    for (const [way, back] of [
+      ["the button", () => w.eval(async () => (await import("/src/platform/native-door.js")).showMain())],
+      ["a second start", () => new Promise((r) => spawn(exe, [], { cwd: work, stdio: "ignore" }).once("exit", r))],
+    ]) {
+      await closeButton();
+      await lastClick(j, '[data-wc="close"]');
+      await poll(async () => !(await mainPages()).length, "the main window to close");
+      ok((await from("computer_status")) === "main-gone", "the second window does not notice that the main window is closed");
+      await back();
+      await connectMain();
+      await poll(async () => (await from("computer_status")) === "done", `the main window to answer after ${way}`, 20000);
+      ok((await j.eval(() => window.__TAURI__.core.invoke("computer_status"))).supported, `the main window may not after ${way}`);
+      ways.push(way);
+    }
+    await shot("main-window-again");
+    await lastClick(w, '[data-wc="close"]');
+    await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close");
+    return ways.join(", ");
   });
 
   await step("Private AI: source, size and license before the download", async () => {
