@@ -290,3 +290,4 @@ img.of-vcv__img:not([src]) { visibility: hidden; }
   .of-vcv__export { display: none; }
   .of-vcv__openmore.only-export { display: inline-flex; }
 }
+.of-vsent .of-btn { margin-top: 6px; }

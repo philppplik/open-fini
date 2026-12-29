@@ -117,7 +117,7 @@ test("Vibe comment tools: list_comments resolves layers, get_comment_context add
   doc.comments.push(newThread({ id: "c-1", anchor: { kind: "node", node: r.id, page: page.id, pin: { x: 140, y: 90 }, off: { x: 0.5, y: 0.5 }, quote: "Banner" }, author: ANN, text: "Too small", ts: 10 }));
   assert.ok(TOOL_GROUPS.Comments.includes("get_comment_context"));
   assert.equal(by("get_comment_context").readOnly, true);
-  assert.equal(by("resolve_comment").needsApproval, undefined, "resolve only asks through the Careful mode policy");
+  assert.equal(by("resolve_comment").needsApproval({ thread_id: "c-1" }), false, "resolve only asks through the Careful mode policy");
 
   const list = await by("list_comments").run({});
   assert.equal(list.count, 1);

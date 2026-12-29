@@ -25,3 +25,23 @@ export const STUDIO_TOOLSETS = {
   proto: ["proto_describe", "proto_get_node", "proto_search", "proto_screenshot", "proto_create", "proto_write_html", "proto_update", "proto_move", "proto_delete", "proto_duplicate", "proto_component", "proto_variables", "proto_styles", "proto_tokens", "proto_interaction", "proto_design_system", "proto_responsive", "proto_to_code", "proto_lint", "proto_fix"],
   world: ["world_describe", "world_screenshot", "world_lint", "world_materials", "world_new", "world_create", "world_edit", "world_arrange", "world_mesh", "world_material", "world_light", "world_camera", "world_animate", "world_to_scene", "world_export"],
 };
+
+/**
+ * The list for a small job ("change this headline"): what every job needs plus the ten most used tools of the studio that
+ * is open. A free or local model reads the whole list before its first word, with every request, so each tool costs time.
+ * Larger jobs, and small ones that turn out larger, get CORE_TOOLS and STUDIO_TOOLSETS.
+ */
+export const ESSENTIAL_TOOLS = ["find_tools", "call_tool", "screenshot", "undo", "ask_user", "use_skill"];
+export const ESSENTIAL_STUDIO = {
+  vector: ["list_layers", "describe_page", "add_shape", "add_text", "set_style", "transform_layers", "delete_layers", "align_layers", "export_document"],
+  pixel: ["list_layers", "describe_page", "apply_adjustment", "crop_image", "resize_image", "select_subject", "remove_background", "generate_image", "edit_image", "add_text"],
+  layout: ["layout_page", "list_layers", "describe_page", "add_text", "set_style", "transform_layers", "delete_layers", "export_document"],
+  code: ["list_files", "read_file", "write_file", "edit_file", "file_search", "get_page_outline", "set_element_style", "insert_html", "show_page", "check_problems"],
+  document: ["office_describe", "office_read_section", "office_find", "office_replace_text", "office_rewrite_section", "office_insert_blocks", "office_set_style", "office_insert_table", "office_list_sections"],
+  sheet: ["sheet_describe", "sheet_read_range", "sheet_write_range", "sheet_set_formula", "sheet_format", "sheet_add_chart", "sheet_add_rule", "sheet_format_table", "sheet_add_sheet", "office_screenshot"],
+  slides: ["slides_describe", "slides_add_slide", "slides_delete", "slides_set_text", "slides_add_shape", "slides_add_image", "slides_apply_layout", "slides_apply_theme", "slides_format_text", "office_screenshot"],
+  board: ["board_describe", "board_add_shape", "board_add_sticky", "board_add_text", "board_add_connector", "board_update", "board_delete", "board_arrange", "office_screenshot"],
+  scene: ["scene_describe", "scene_add_layer", "scene_place_media", "scene_move_clips", "scene_trim_clip", "scene_split", "scene_delete_clips", "scene_update_clips", "scene_transition"],
+  proto: ["proto_describe", "proto_get_node", "proto_search", "proto_screenshot", "proto_create", "proto_update", "proto_move", "proto_delete", "proto_duplicate", "proto_styles"],
+  world: ["world_describe", "world_screenshot", "world_create", "world_edit", "world_material", "world_light", "world_export"],
+};

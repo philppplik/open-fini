@@ -249,6 +249,48 @@ When the service is busy or the network is away, the run waits and goes on by it
 continued from its chat; what was done stays. Write while Vibe works: *now* reaches it at the next step, *afterwards* waits in a queue you
 can change. For developers: [vibe-run-events.md](vibe-run-events.md).
 
+## Small jobs
+
+A free or local model reads the whole request again before each answer, so the length of the request decides how long you wait. For a
+small job ("change this headline", "make the box blue") Vibe therefore sends little:
+
+* **Few tools:** six that every job needs and up to ten for the studio that is open. The assistant finds the others with `find_tools`.
+* **Short instructions,** without the list of skills and studios.
+* **What is open,** as `[Open now]`: the page of a website (whole when it is short, otherwise its headings with line numbers), the
+  selected element, the layers of a page with up to 24 of them, and, when your message is about comments, up to four open comments with
+  the lines they point at. The context panel counts it.
+
+So the first answer can already be the change. `edit_file` with `resolves` changes the text and answers and resolves the comment in one
+call; in a shared room it asks first, like every answer that others can read. The comment stays open when the edit did not happen. The result says what stands in the file now.
+
+**What counts as small** (`vibe/small-job.js`): one short sentence in English or German that names one plain change (change, delete,
+move, add, make it blue or bigger), or a short question about what is there. Everything else is a large job, above all "everywhere", "all", "nicer",
+"translate", "create" and anything for another studio.
+
+A wrong guess costs one request. The full instructions and the longer list come with the next request as soon as the assistant looks
+for a tool or a skill, calls one that is not listed, a call fails, the work moves to another studio, you send a message in between, or
+six steps were not enough.
+
+**What is sent along.** Only when the request is about the document ("What is the capital of France?" takes nothing along): the open page,
+the selection, up to 24 layers, and the open comments when you mention them. The chat shows it under your message ("Sent along: index.html, 1 comment"), word for
+word when you open it. Files that usually hold keys or passwords are never sent this way, not even a line that a comment points at. If you switched a reading
+tool off, what it would read is not sent along either. *Settings ▸ Artificial intelligence ▸ Tools ▸ Send along what is open* turns all of it off.
+
+The safety rules are the same in the short and in the long instructions (`tests/ai/safety-rules.test.js`).
+
+*Settings ▸ Artificial intelligence ▸ Tools* shows the groups. **When needed** is the normal choice, **Always** sends a group with every
+request, **Off** takes it away from the assistant.
+
+`node scripts/vibe-cost.mjs` measures one such job (change a headline, resolve its comment) with a scripted model:
+
+| Version | Requests | First request | All requests |
+| --- | --- | --- | --- |
+| 1.4.0-beta.3 | 7 | 106,000 tokens | 748,000 tokens |
+| 1.4.0-beta.4 | 7 | 11,900 | 89,300 |
+| now | 2 | 3,700 | 7,500 |
+
+Tokens are estimated as characters / 4. The scripted model takes the shortest way; a real one may need more steps.
+
 ## Which studio for what
 
 The assistant, the task planner, the MCP server and `ofini studios` use the same table (`app/src/ai/studio-map.js`).

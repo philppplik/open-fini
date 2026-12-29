@@ -61,7 +61,7 @@ export async function openContextPanel(vs, anchor, { draft = "" } = {}) {
     }
     if (!pop.isConnected) return;
     const chat = session.chat;
-    const { items, total, byKind } = M.contextItems({ system: pre.system, tools: pre.tools, memory: pre.memory, messages: chat.messages });
+    const { items, total, byKind } = M.contextItems({ system: pre.system, tools: pre.tools, memory: pre.memory, messages: chat.messages, open: pre.open });
     const model = (session.settings?.() || vibeStore.settings).model || "demo";
     const limit = M.contextWindowFor(model);
     const pct = Math.min(100, Math.round((total / limit) * 100));

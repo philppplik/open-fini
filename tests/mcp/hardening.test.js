@@ -599,7 +599,7 @@ test("names of keys and of files that programs run, in every spelling", () => {
 test("every text input of a website tool is known as a path or as something else", async () => {
   const { app } = await setup("inputs");
   const { createRunner } = await import("../../app/src/mcp/runner.js");
-  const texts = new Set("name content oldText newText patch query glob props elementId text html className title description lang breakpoint selector styles key expect branch commit search message target rev id url specifier caption label header style entries log width".split(" "));
+  const texts = new Set("name content oldText newText resolves patch query glob props elementId text html className title description lang breakpoint selector styles key expect branch commit search message target rev id url specifier caption label header style entries log width".split(" "));
   const visit = (schema, out) => {
     for (const [k, v] of Object.entries(schema?.properties || {})) {
       if ((v.type === "string" && !v.enum) || (v.type === "array" && v.items?.type === "string")) out.push(k);

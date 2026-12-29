@@ -414,7 +414,7 @@ export function createMockProvider(opts = {}) {
     const messages = request.messages || [];
     const has = (n) => !request.tools || request.tools.some((t) => t.name === n);
     const idx = lastPromptIndex(messages);
-    const prompt = idx >= 0 ? textOf(messages[idx].content) : "";
+    const prompt = idx >= 0 ? textOf(messages[idx].content).split("[Open now]")[0] : "";
     const step = messages.slice(idx + 1).filter((m) => m.role === "assistant").length;
     let plan = [];
     if (request.toolChoice !== "none" && request.tools && request.tools.length) {

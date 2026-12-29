@@ -13,6 +13,7 @@
 import { tool, S, requireDoc, nodeInfo } from "./helpers.js";
 import { describeThread, excerptLines } from "../../collab/comment-context.js";
 import { filterThreads } from "../../collab/comments.js";
+import { hiddenFile } from "../disk-files.js";
 
 /** Comments show text as written: no Markdown marks. */
 const plain = async (s) => (await import("../../engine/office/ai-text.js")).aiPlain(s);
@@ -71,11 +72,30 @@ export async function commentEnv(app, doc) {
   };
 }
 
+/** A comment on a file with keys: its words are read, the lines of the file are not (as in read_file). */
+function shown(app, doc, out) {
+  const path = out.target.path || out.target.file;
+  if (typeof path !== "string" || !doc.web || !hiddenFile(app, doc.web, path)) return out;
+  return { ...out, target: { type: out.target.type, path, line: out.target.line ?? out.target.startLine, note: "This file usually holds keys or passwords, so its content is not sent to the AI provider." } };
+}
+
 const findThread = (c, doc, id) => {
   const th = c.threads(doc).find((t) => t.id === id);
   if (!th) throw new Error(`There is no comment thread “${id}”. Call list_comments first.`);
   return th;
 };
+
+/** Whether an answer needs a yes first: in a room, others read it. */
+export const replyAsks = (app, text) => (inRoom(app) ? `Reply “${String(text).slice(0, 80)}” to the comment thread (it is shared with the room)?` : false);
+
+/** Answers a comment and marks it as resolved, in one go: for a tool that has just done what the comment asks for. */
+export async function settleComment(app, id, text) {
+  const doc = requireDoc(app);
+  const c = await host(app);
+  findThread(c, doc, id);
+  if (text) c.reply(doc, id, await plain(text), AI_AUTHOR);
+  c.setResolved(doc, id, true, AI_AUTHOR.nick);
+}
 
 export function commentTools(app) {
   return [
@@ -86,7 +106,7 @@ export function commentTools(app) {
       const c = await host(app);
       const env = await commentEnv(app, doc);
       const threads = filterThreads(c.threads(doc), { status: a.status || "open" }).sort((x, y) => x.ts - y.ts);
-      return { document: doc.name, count: threads.length, threads: threads.slice(0, 100).map((th) => describeThread(th, env)) };
+      return { document: doc.name, count: threads.length, threads: threads.slice(0, 100).map((th) => shown(app, doc, describeThread(th, env))) };
     }, { readOnly: true }),
 
     tool("get_comment_context", "Returns the full context of ONE comment thread: the thread, the resolved target and more around it: for layer/region anchors a cropped screenshot of the commented area (with the layer's details), for code the surrounding lines, for Office the paragraph and its neighbours, for website elements the element's HTML. Call it before editing so the change is precise.", {
@@ -98,7 +118,7 @@ export function commentTools(app) {
       const c = await host(app);
       const th = findThread(c, doc, a.thread_id);
       const env = await commentEnv(app, doc);
-      const out = describeThread(th, env);
+      const out = shown(app, doc, describeThread(th, env));
       const tg = out.target;
       if (tg.type === "code" && tg.exists) {
         const n = Math.min(40, Math.max(0, a.lines ?? 8));
@@ -173,18 +193,20 @@ export function commentTools(app) {
       findThread(c, doc, a.thread_id);
       c.reply(doc, a.thread_id, await plain(a.text), AI_AUTHOR);
       return { replied: a.thread_id, shared: inRoom(app) };
-    }, { needsApproval: (a) => (inRoom(app) ? `Reply “${String(a.text).slice(0, 80)}” to the comment thread (it is shared with the room)?` : false) }),
+    }, { needsApproval: (a) => replyAsks(app, a.text) }),
 
-    tool("resolve_comment", "Marks a comment thread as resolved (or reopens it with reopen: true). Do this after you made the requested change and replied what you did.", {
+    tool("resolve_comment", "Marks a comment thread as resolved (or reopens it with reopen: true). Do this after you made the requested change; `reply` says what you did.", {
       thread_id: S.str("Thread id from list_comments"),
+      reply: S.str("Answer written before it is resolved"),
       reopen: S.bool("Reopen instead of resolve"),
     }, ["thread_id"], async (a) => {
       const doc = requireDoc(app);
       const c = await host(app);
       findThread(c, doc, a.thread_id);
+      if (a.reply) c.reply(doc, a.thread_id, await plain(a.reply), AI_AUTHOR);
       const changed = c.setResolved(doc, a.thread_id, !a.reopen, AI_AUTHOR.nick);
       return { thread: a.thread_id, resolved: !a.reopen, changed };
-    }),
+    }, { needsApproval: (a) => !!a.reply && replyAsks(app, a.reply) }),
   ];
 }
 
