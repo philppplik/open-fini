@@ -64,6 +64,27 @@ Pictures, videos, music and sounds from free providers in the Assets panel of ev
 RAW files, light and color at a professional level and a library over folders on disk, as a mode in Pixel, are planned in
 [concepts/photo-raw.md](concepts/photo-raw.md).
 
+Approved and proposed ideas, each with its audience, what it builds on and its size, are collected in
+[concepts/ideas-backlog.md](concepts/ideas-backlog.md).
+
+Things that fall into place, a level kit, walking and simple blocks for World, with a page to share, are planned in
+[concepts/playable-world.md](concepts/playable-world.md).
+
+Packaging that folds in 3D while you design it flat is planned in
+[concepts/packaging-3d.md](concepts/packaging-3d.md).
+
+Project Notes, which tell every AI in a project its goal, audience, brand and decisions, are planned in
+[concepts/project-brain.md](concepts/project-brain.md).
+
+PDF files that screen readers understand are planned in
+[concepts/accessible-pdf.md](concepts/accessible-pdf.md).
+
+The print traffic light and catalogs from a table are planned in
+[concepts/print-check.md](concepts/print-check.md).
+
+Live symmetry, repeating objects and strokes that change in width are planned in
+[concepts/vector-live.md](concepts/vector-live.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio
