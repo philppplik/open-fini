@@ -2,6 +2,7 @@
 import { solid, linearGradient, radialGradient, walk } from "../../core/nodes.js";
 import { pageBounds } from "../../core/transform.js";
 import { plainText } from "../../engine/layout/text-model.js";
+import { measureTexts } from "../../engine/dl.js";
 
 const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -97,6 +98,7 @@ export function nodeText(doc, n) {
 /** A compact description of a node for the model. */
 export function nodeInfo(app, n, { depth = 0, maxDepth = 3 } = {}) {
   const doc = app.doc;
+  if (!depth) measureTexts(doc, [n]);
   let b = null;
   try {
     b = pageBounds(n);
@@ -136,6 +138,7 @@ export function nodesById(app, ids) {
     if (!n) throw new Error(`There is no layer with id “${id}”. Call list_layers to see the current ids.`);
     out.push(n);
   }
+  measureTexts(app.doc, out);
   return out;
 }
 
