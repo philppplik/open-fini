@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { muxMp4, muxWebm, opusHead } from "../../app/src/scene/mux.js";
 import { demuxSound, demuxVideo } from "../../app/src/scene/demux.js";
-import { dataOf, headOf, slice, soundBytes } from "../../app/src/scene/media-data.js";
+import { dataOf, headOf, lendBytes, slice, soundBytes } from "../../app/src/scene/media-data.js";
 import { attach, fingerprint, isOffline } from "../../app/src/scene/media-refs.js";
 import { commonRate } from "../../app/src/ui/open-media.js";
 
@@ -74,6 +74,18 @@ test("a referenced file keeps its fingerprint, read whole or in parts", async (t
   attach(md, source);
   assert.equal(dataOf(md), source);
   assert.ok(!isOffline(md));
+});
+
+test("a copy for other people carries the film, and the open one goes on without it", async (t) => {
+  const bytes = muxMp4({ video, audio });
+  const { source } = served(bytes, t);
+  const media = { a: { path: "C:\\film.mp4", source }, b: { bytes: new Uint8Array(3) } };
+  const back = await lendBytes(media);
+  assert.deepEqual(media.a.bytes, bytes);
+  back();
+  assert.equal(media.a.bytes, undefined);
+  assert.equal(media.b.bytes.length, 3);
+  await assert.rejects(lendBytes({ a: { source: { size: 3e9, url: "x" } } }), /too much/);
 });
 
 test("frame rates", () => {

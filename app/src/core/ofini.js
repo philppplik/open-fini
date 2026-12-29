@@ -45,6 +45,7 @@ export async function saveOfini(doc, { embedMedia = false, session = false, file
   await doc.web?.prepare?.(session); // a folder on disk: reads the files that are not in memory yet
   const files = { mimetype: [strToU8(OFINI_MIME), { level: 0 }] };
   let officeEntries = null;
+  const lent = embedMedia && Object.values(doc.office?.model.media || {}).some((m) => m.source) ? await (await import("../scene/media-data.js")).lendBytes(doc.office.model.media) : null;
   if (doc.office) doc.office.saving = { base: doc.path ? String(doc.path).replace(/[\\/][^\\/]*$/, "") || null : null, embed: !!embedMedia };
   try {
     if (doc.web) doc.web.session = session; // a copy for this device keeps only the unsaved files of a folder
@@ -53,6 +54,7 @@ export async function saveOfini(doc, { embedMedia = false, session = false, file
     officeEntries = doc.office ? doc.office.entries() : null;
   } finally {
     if (doc.office) doc.office.saving = null;
+    lent?.();
   }
   for (const a of Object.values(doc.assets)) {
     if (a.bytes) files[`assets/${a.id}.${EXT[a.mime] || "bin"}`] = [a.bytes, { level: 0 }];

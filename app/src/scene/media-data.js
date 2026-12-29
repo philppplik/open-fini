@@ -6,11 +6,14 @@
 //   slice(data, from, to) → Promise<Uint8Array>
 //   headOf(source) → Promise<Uint8Array | null>     what the readers of scene/demux.js need: "ftyp" and "moov" of an MP4
 //                                                    / MOV, the first 64 KiB of a WebM / MKV; null: not readable
+//   lendBytes(media) → Promise<giveBack()>          reads the sources for a copy that leaves this computer (core/ofini.js)
 //   soundBytes(source, mime) → Promise<{ bytes, skip } | null>    only the sound of the file, for decodeAudioData();
 //                                                    `skip`: seconds of the result that come before the film begins
+import { t } from "../i18n/index.js";
 import { demuxSound } from "./demux.js";
 
 const PART = 8 << 20; // the most one answer holds
+const COPY = 1e9; // what a copy for other people holds at most
 const WHOLE = 600e6; // files that are read as a whole when only their sound cannot be taken out
 
 export const isSource = (d) => !!d && typeof d.url === "string";
@@ -30,6 +33,15 @@ export async function slice(data, from, to = sizeOf(data)) {
     at += got.length;
   }
   return out;
+}
+
+export async function lendBytes(media) {
+  const items = Object.values(media).filter((m) => !m.bytes && isSource(m.source));
+  const total = items.reduce((n, m) => n + m.source.size, 0);
+  if (total > COPY) throw new Error(t("The media of this film is {size} GB, too much to send inside a copy. Export a video, or use Save Project with Media and hand on the folder.", { size: (total / 1e9).toFixed(1) }));
+  const bytes = await Promise.all(items.map((m) => slice(m.source, 0)));
+  items.forEach((m, i) => (m.bytes = bytes[i]));
+  return () => items.forEach((m) => delete m.bytes);
 }
 
 const heads = new WeakMap(); // source → promise

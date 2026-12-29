@@ -11042,6 +11042,7 @@
   "The MCP server runs in the main window of OpenFini, and agents work in the documents that are open there.": "The MCP server runs in the main window of OpenFini, and agents work in the documents that are open there.",
   "The media file “{file}” is listed but missing.": "The media file “{file}” is listed but missing.",
   "The media is now stored in the project ({size} MB more when saved).": "The media is now stored in the project ({size} MB more when saved).",
+  "The media of this film is {size} GB, too much to send inside a copy. Export a video, or use Save Project with Media and hand on the folder.": "The media of this film is {size} GB, too much to send inside a copy. Export a video, or use Save Project with Media and hand on the folder.",
   "The menu “{name}” is open.": "The menu “{name}” is open.",
   "The mesh body does not match its hash.": "The mesh body does not match its hash.",
   "The mesh body has {n} bytes, not {n2}.": "The mesh body has {n} bytes, not {n2}.",

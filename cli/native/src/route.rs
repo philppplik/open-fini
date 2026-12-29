@@ -45,6 +45,17 @@ pub fn route(args: &[String], exists: impl Fn(&str) -> bool) -> Route {
     }
 }
 
+/// The files of `ofini open <file…>`. Help and a missing file name are answered by the command line (cli/lib/setup.mjs).
+pub fn files_to_open(args: &[String]) -> Option<&[String]> {
+    let files = args.strip_prefix(&["open".to_string()])?;
+    let asks = files.iter().any(|a| a.starts_with('-'));
+    (!files.is_empty() && !asks).then_some(files)
+}
+
+pub fn is_there(file: &str) -> bool {
+    file.starts_with("file://") || Path::new(file).exists()
+}
+
 /// Starts the app with files and returns at once: the terminal stays free.
 pub fn open_app(args: &[String]) -> i32 {
     let Some(app) = Place::here().app() else {
@@ -122,6 +133,24 @@ mod tests {
         assert_eq!(r(&["--help"]), Route::Cli);
         // a typo gets the command line's suggestion
         assert_eq!(r(&["inof"]), Route::Cli);
+    }
+
+    #[test]
+    fn the_open_command() {
+        let files = |list: &[&str]| {
+            let args: Vec<String> = list.iter().map(|s| s.to_string()).collect();
+            files_to_open(&args).map(<[String]>::len)
+        };
+        assert_eq!(files(&["open", "a.mp4", "b.mp3"]), Some(2));
+        for cli in [
+            &["open"][..],
+            &["open", "--help"],
+            &["info", "a.ofini"],
+            &[],
+        ] {
+            assert_eq!(files(cli), None, "{cli:?}");
+        }
+        assert_eq!(r(&["open", "a.mp4"]), Route::Cli);
     }
 
     #[test]

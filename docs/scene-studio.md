@@ -303,12 +303,24 @@ only reads them; until then it shows the nearest one. The export draws every fra
 when the clip is scaled up. The film contains the whole scene, so it stays complete without the original file. A scene
 that cannot be read or drawn shows its last picture with a note, and the export says so.
 
+## Open a video directly
+
+*File ▸ Open*, a drop on the window, `openfini holiday.mp4` in a terminal and *Open with* in the file manager open MP4, M4V,
+MOV, WebM, MKV and OGV as a new film with the size, frame rate and length of the video. Dropped into an open film, the
+file goes in there. What can be played depends on the computer: Windows, for example, needs an extension from the
+Microsoft Store for HEVC (many phones record it). OpenFini says so when a file cannot be played.
+
 ## Referenced media
 
 In the **desktop app**, imported video and sound files are **referenced**: the project stores the file's path, its
 size and a fingerprint (SHA-256 over the size and the first and last MiB), not the bytes. A project with 2 GB of
 footage saves as a file of a few kilobytes, and saving, autosave and versions stay fast. Pictures, captions and
 everything imported in the browser are still embedded (the browser cannot read a file by its path again).
+
+Videos and recordings of 64 MB and more are not read into memory either (Windows and macOS): the player, the export and
+the sound take the parts they need from the file (`ofmedia:`, `src-tauri/src/media_files.rs`). On Linux the web view of the
+system cannot play films that way, so they are read as a whole. A large film that is dropped on the window has no path;
+OpenFini asks you to choose it once more in the file dialog.
 
 When the scene opens, OpenFini reads each file back. It looks at the stored path first, then relative to the
 project (when the project and the footage moved together), then next to the project, in a `<project> Media` folder
@@ -327,7 +339,7 @@ export warns). To bring it back:
 | **Save Project with Media…** | *Sequence ▸ Save Project with Media…* (desktop) | Choose a folder: the project and copies of its referenced files are saved there (existing files are not overwritten; names get " (2)"), and the project points at the copies, so the folder can be moved or handed on as a whole. |
 
 Copies that leave the computer always carry their media: *Share a copy* and *Share as linked live document* embed
-referenced files (and drop the paths). After a restart the desktop app may read files by path only in Desktop,
+referenced files (and drop the paths), up to 1 GB. After a restart the desktop app may read files by path only in Desktop,
 Documents, Downloads, Pictures, Videos and Music (its file access scope); footage elsewhere (another drive) is
 offline until you relink it or choose its folder with *Find Missing Media…*, once per session. Older OpenFini
 versions (before scene format 4) drop referenced items when they open such a project: embed the media first.
