@@ -80,13 +80,15 @@ export function buildExplanation(script, { seed = 1 } = {}) {
   };
 
   /** Gives way in one direction until nothing is covered. */
-  const settle = (at, [w, h], dir, own = []) => {
+  const settle = (at, [w, h], dir, { own = null, pad = 6 } = {}) => {
     let [x, y] = at;
-    const hits = () => taken.find((q) => !own.includes(q.id) && overlaps([x, y, w, h], q.box, 6));
+    const inside = (q) => own && things[q.id]?.group === own.group && overlaps(own.box, q.box, -2); // the figure its target is a part of
+    const hits = () => taken.find((q) => !(q.kind === "figure" && inside(q)) && overlaps([x, y, w, h], q.box, pad));
     for (let i = 0; i < 60 && (dir[0] || dir[1]) && hits(); i++) {
       x += dir[0] * 10;
       y += dir[1] * 10;
     }
+    if (own && Math.hypot(x - at[0], y - at[1]) > 80) warnings.push(`Step ${stepNo}: this stands far from what it belongs to. Give it another place.`);
     if (hits()) warnings.push(`Step ${stepNo}: no free place beside the others. Give it another place.`);
     return [x, y];
   };
@@ -107,10 +109,10 @@ export function buildExplanation(script, { seed = 1 } = {}) {
     if (a.place) {
       const p = placeBox(size, a.place, { things, region, unit: SIZE, extra: axisExtra });
       if (p.within) return p.at;
-      return settle(p.at, size, p.dir);
+      return settle(p.at, size, p.dir, { own: p.target });
     }
     const c = cols[col];
-    return settle([c.x, c.y], size, [0, 1]);
+    return settle([a.as === "title" ? M : c.x, c.y], size, [0, 1], { pad: 16 });
   };
   const groupOf = (a) => {
     const rel = a.place && (a.place.beside ?? (a.place.in !== "board" ? a.place.in : undefined));
@@ -130,8 +132,16 @@ export function buildExplanation(script, { seed = 1 } = {}) {
       const missing = unwritable(value);
       if (missing.length) warnings.push(`Step ${stepNo}: the pen cannot write ${missing.join(" ")} yet.`);
       const pen = penOf(a.hand && HAND_NAMES.includes(a.hand) ? a.hand : hand);
-      const room = a.place ? (a.place.in && a.place.in !== "board" ? Math.max(80, resolvePart(a.place.in, things).thing.box[2] - 16) : 360) : title ? W - 2 * M : Math.min(720, cols.text.w);
-      const r = pen.text(value, { px, width: room });
+      const room = a.place ? (a.place.in && a.place.in !== "board" ? Math.max(80, resolvePart(a.place.in, things).thing.box[2] - 16) : 360) : title ? W - 2 * M : Math.min(980, cols.text.w);
+      // a word that will be circled gets room for the ring
+      const list2 = value.split(/\s+/).filter(Boolean);
+      const air = coming.flatMap((q) => {
+        const m = a.id && new RegExp(`^${a.id}\\.word\\s+(?:"([^"]+)"|(\\d+))$`).exec(String(q.circle || ""));
+        return m ? [m[2] ? Number(m[2]) - 1 : list2.findIndex((v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === words(m[1]).toLowerCase())] : [];
+      });
+      let r = pen.text(value, { px, width: room, air });
+      // inside a figure, a short text gets smaller before it breaks into two lines
+      if (a.place?.in && a.place.in !== "board" && list2.length < 5) for (let k = px * 0.9; k > 12 && r.words.at(-1)?.line; k *= 0.9) r = pen.text(value, { px: k, width: room, air });
       if (!r.strokes.length) return;
       const [x, y] = spot([r.box[2], r.box[3]], a, "text");
       const group = groupOf(a) || `t${++count}`;
@@ -142,7 +152,7 @@ export function buildExplanation(script, { seed = 1 } = {}) {
       if (!a.place) {
         cols.text.y = y + box[3] + SIZE * (title ? 1.9 : 1.6);
         if (title) {
-          put("underline", shift(pen.underline(box), 0, 0), { group, alt: say.underline });
+          put("underline", lineUnder(pen, box), { group, alt: say.underline });
           cols.text.y += SIZE * 0.4;
           cols.figure.y = Math.max(cols.figure.y, cols.text.y);
           region[1] = cols.figure.y;
@@ -360,7 +370,13 @@ export function buildExplanation(script, { seed = 1 } = {}) {
       const cells = Array.from({ length: n }, (_, i) => hatching(cornersOf({ box: [x + (w * (i % cx)) / cx, y + (h * Math.floor(i / cx)) / cy, w / cx, h / cy] }), pen));
       if (n) put("hatch", inOrder(cells, 0.12), { alt: `${n}/${cx * cy}`, group: thing.group });
     },
-    underline: (a) => mark("underline", a.underline, (pen, b) => pen.underline(b)),
+    underline(a) {
+      const p = resolvePart(a.underline, things);
+      const pen = penOf(hand);
+      // a text of several lines gets a line under each
+      const lines = p.box === p.thing.box && p.thing.words ? [...new Set(p.thing.words.map((v) => v.line))].map((n) => inkBox([{ points: p.thing.words.filter((v) => v.line === n).flatMap((v) => [[v.box[0], v.box[1]], [v.box[0] + v.box[2], v.box[1] + v.box[3]]]) }])) : [p.box || inkBox([{ points: p.line || [p.point, p.point] }])];
+      put("underline", inOrder(lines.map((b) => lineUnder(pen, b)), 0.12), { alt: `${say.underline}: ${a.underline}`, group: p.thing.group });
+    },
     circle(a) {
       const p = mark("circle", a.circle, (pen, b) => pen.ring(b));
       if (p.box === p.thing.box && p.thing.id) things[p.thing.id] = { ...things[p.thing.id], box: inkBox(parts[parts.length - 1].strokes), corners: undefined, round: undefined };
@@ -613,6 +629,9 @@ export function buildExplanation(script, { seed = 1 } = {}) {
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => overlaps(a.box, b.box, -2) && warnings.push("Two texts overlap.")));
   return { title: String(script.title || ""), lang, w: Math.ceil(w), h: Math.ceil(h), duration: clock, steps, checked: [...new Set(checked)], open, warnings: [...new Set(warnings)] };
 }
+
+/** A line under a box, with a little air below letters that have no tail. */
+const lineUnder = (pen, [x, y, w, h]) => pen.underline([x, y, w, h + SIZE * 0.45]);
 
 /** The corners of the square built outside on a side: side end, side start, and the two outer ones. */
 function squareOn([a, b], thing) {

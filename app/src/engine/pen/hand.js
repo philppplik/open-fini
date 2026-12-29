@@ -423,7 +423,7 @@ export function createMarks({ hand = "clear", seed = 1, size = 24 } = {}) {
       const from = -2.2 + r.normal() * 0.12;
       return draw([Array.from({ length: 10 }, (_, i) => {
         const w0 = from - (i / 9) * (Math.PI * 2 + 0.45);
-        const k = 1 + (i / 9 - 0.5) * 0.12 + r.normal() * 0.02;
+        const k = 1.01 + (i / 9) * 0.1 + r.normal() * 0.015; // outwards, so that its end does not run into the word
         return [cx + Math.cos(w0) * a * k, cy + Math.sin(w0) * b * k];
       })], t);
     },
@@ -444,10 +444,10 @@ export function createMarks({ hand = "clear", seed = 1, size = 24 } = {}) {
 }
 
 /**
- * Writes a text into a width. size = height of small letters in px.
+ * Writes a text into a width. size = height of small letters in px; `air` = indexes of words that need room around them.
  * → { strokes: [{ points: [[x, y, pressure, seconds]], width, word }], words: [{ text, box, line, start, end }], w, h, duration }
  */
-export function write(text, { hand = "clear", seed = 1, size = 24, width = Infinity, x = 0, y = 0, leading = 3.3 } = {}) {
+export function write(text, { hand = "clear", seed = 1, size = 24, width = Infinity, x = 0, y = 0, leading = 3.3, air = [] } = {}) {
   const pen = createWriter({ hand, seed });
   const strokes = [];
   const words = [];
@@ -468,12 +468,13 @@ export function write(text, { hand = "clear", seed = 1, size = 24, width = Infin
       const w = pen.word(part);
       if (cx > 0.5 && (cx + w.width) * size > width) feed();
       cx -= Math.min(0, w.left);
+      if (cx > 0.5 && air.includes(words.length)) cx += 0.9;
       const top = 2.4 + row * leading;
       const put = ([px, py, p, pt]) => [x + (cx + px) * size, y + (top + py + (cx + px) * line.slope) * size, p, t + pt];
       for (const s of w.strokes) strokes.push({ points: s.points.map(put), width: pen.hand.pen.width * size * 1.35 * (0.4 + 0.6 * pen.hand.scale) * s.thin, word: words.length, line: row });
       words.push({ text: part, line: row, start: t, end: t + w.duration, box: [x + (cx + w.left) * size, y + (top - 2.2) * size, (w.width - w.left) * size, 3.2 * size] });
       right = Math.max(right, (cx + w.width) * size);
-      cx += w.width + pen.space();
+      cx += w.width + pen.space() + (air.includes(words.length - 1) ? 0.9 : 0);
       t += w.duration + pause(part, pen.hand);
     }
   }

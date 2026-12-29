@@ -111,8 +111,8 @@ export function createPen({ hand = "clear", seed = 1, size = 22, tempo = 1 } = {
   };
 
   /** Lines of text; the ink starts at [0, 0]. → { strokes, box, words: [{ text, box, line }], base } (base: of the first line) */
-  const text = (value, { px = size, width = Infinity } = {}) => {
-    const raw = write(value, { hand: H, seed: seed + 13 * ++count, size: px, width });
+  const text = (value, { px = size, width = Infinity, air } = {}) => {
+    const raw = write(value, { hand: H, seed: seed + 13 * ++count, size: px, width, air });
     if (!raw.strokes.length) return { strokes: [], box: [0, 0, 0, 0], words: [], base: 0 };
     const [bx, by, bw, bh] = inkBox(raw.strokes);
     const strokes = shift(raw.strokes, -bx, -by);

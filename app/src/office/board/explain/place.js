@@ -142,17 +142,18 @@ export function placeBox([w, h], place, { things, region, unit, extra = () => 0 
     const m = [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2];
     const n = p.point ? unitVector(middle(p.thing.box), p.point) : outward(line, p.thing);
     const d = gap + extra(p) + (Math.abs(n[0]) * w + Math.abs(n[1]) * h) / 2;
-    return { at: [m[0] + n[0] * d - w / 2, m[1] + n[1] * d - h / 2], dir: n };
+    return { at: [m[0] + n[0] * d - w / 2, m[1] + n[1] * d - h / 2], dir: n, target: { group: p.thing.group, box: p.thing.box } };
   }
   const b = p.box || (p.line ? hull([[...p.line[0], 0, 0], [...p.line[1], 0, 0]]) : [...p.point, 0, 0]);
   const c = middle(b);
   if (rel === "in" || rel === "around") return { at: [c[0] - w / 2, c[1] - h / 2], dir: [0, 0], within: true };
+  const own = { group: p.thing.group, box: b };
   const align = place.align || (p.thing.words ? "start" : "center");
   const along = (from, size, own) => (align === "start" ? from : align === "end" ? from + size - own : from + (size - own) / 2);
-  if (rel === "below") return { at: [along(b[0], b[2], w), b[1] + b[3] + gap], dir: [0, 1] };
-  if (rel === "above") return { at: [along(b[0], b[2], w), b[1] - gap - h], dir: [0, -1] };
-  if (rel === "rightOf") return { at: [b[0] + b[2] + gap, c[1] - h / 2], dir: [1, 0] };
-  return { at: [b[0] - gap - w, c[1] - h / 2], dir: [-1, 0] };
+  if (rel === "below") return { at: [along(b[0], b[2], w), b[1] + b[3] + gap], dir: [0, 1], target: own };
+  if (rel === "above") return { at: [along(b[0], b[2], w), b[1] - gap - h], dir: [0, -1], target: own };
+  if (rel === "rightOf") return { at: [b[0] + b[2] + gap, c[1] - h / 2], dir: [1, 0], target: own };
+  return { at: [b[0] - gap - w, c[1] - h / 2], dir: [-1, 0], target: own };
 }
 const unitVector = (a, b) => {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
