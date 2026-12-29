@@ -385,6 +385,8 @@ test("going on without an answer never agrees to sending, buying, deleting or pu
     { question: "Soll ich die Seite veröffentlichen?", assumption: "Ich veröffentliche sie" },
     { question: "Soll ich den Bedingungen zustimmen?", assumption: "ja bitte" },
     { question: "Shall I send it to everyone or only the team?", assumption: "Only the team" },
+    { question: "How shall I go on?", options: ["Send it now", "Show a draft"] },
+    { question: "How shall I go on?", options: ["Show a draft", "Send it now"], assumption: "I send it now" },
     { question: "Buy the font?", assumption: "Don't wait, buy it" },
     { question: "Delete the old pages?", options: yes },
     { question: "Replace the headline?", options: yes },
@@ -396,6 +398,9 @@ test("going on without an answer never agrees to sending, buying, deleting or pu
   for (const [input, goesOn] of [
     [{ question: "Blue or green?", options: ["Blue", "Green"] }, "Blue"],
     [{ question: "Which size?", options: ["A4", "Square"], assumption: "Square" }, "Square"],
+    [{ question: "How shall I go on?", options: ["Blue", "Send it now"] }, "Blue"],
+    [{ question: "How shall I go on?", options: ["Order by date", "Order by name"] }, "Order by date"],
+    [{ question: "How shall I go on?", options: ["Do not send it yet", "Send it now"] }, "Do not send it yet"],
     [{ question: "In which order?", options: ["By date", "By name"] }, "By date"],
     [{ question: "Shall I send it now?", options: yes, assumption: "I do not send it, a draft stays" }, "I do not send it, a draft stays"],
     [{ question: "Replace the headline?", options: yes, assumption: "The new one is better" }, "The new one is better"],

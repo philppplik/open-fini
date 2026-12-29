@@ -20,7 +20,7 @@ export function isYes(text) {
 }
 
 /** What leaves the document and cannot be taken back: also the model's own assumption is no permission for it. */
-const OUT = [/\bsen[dt]\b|\bsending|send[eu]|schick|submit|\bmail/, /publish|veroeffentlich|\bupload|hochlad/, /\bshar(?:e|ing)|\bteil(?:e|en)\b|freigeb/, /\bbuy|purchas|(?<!\b(?:which|what|in|page|reading) )\border\b|\bpay|checkout|kauf|bestell|\b(?:be)?zahl(?:e|en|t)?\b|ueberweis/, /\baccept|\bagree|akzeptier|zustimm/];
+const OUT = [/\bsen[dt]\b|\bsending|send[eu]|schick|submit|\bmail/, /publish|veroeffentlich|\bupload|hochlad/, /\bshar(?:e|ing)|\bteil(?:e|en)\b|freigeb/, /\bbuy|purchas|(?<!\b(?:which|what|in|page|reading) )\border\b(?! by\b)|\bpay|checkout|kauf|bestell|\b(?:be)?zahl(?:e|en|t)?\b|ueberweis/, /\baccept|\bagree|akzeptier|zustimm/];
 /** Questions about something that cannot be taken back, in the words a person or the assistant uses for it. */
 const GRAVE = [...OUT, /delet|\bremov|\beras|loesch|entfern/, /overwrit|\breplac|ueberschreib|ersetz/];
 export const graveAbout = (question) => GRAVE.filter((re) => re.test(normalize(question)));
@@ -29,14 +29,18 @@ const NOT = /\b(?:not|no|dont|never|nothing|without|nicht|kein\w*|nie|nichts|ohn
 const ASKS = /\b(?:shall|should|may|can|could|do you want|ok to|okay to|soll\w*|darf|duerfen|kann|moechtest|willst)\b/;
 export const NOT_DONE = N_("Not done without your answer");
 
+/** A part of the text names something that leaves the document, without a "not" ("don't wait, send it" does). */
+const goesOut = (text, out = OUT) => text.split(/[.,;:!?–]|\b(?:and|then|und|dann)\b/i).map(normalize).some((p) => out.some((re) => re.test(p)) && !NOT.test(p));
+
 export function withoutAnswer({ question, options = [], assumption = "" }) {
   const about = graveAbout(question);
-  if (!about.length) return { assumption: assumption || options[0] || "Your own sensible choice; note it with task_ledger (decisions).", held: false };
+  const next = assumption || options[0] || "Your own sensible choice; note it with task_ledger (decisions).";
+  // "How shall I go on?" with "Send it now" as the first choice: what the run would go on with counts too
+  if (!about.length) return goesOut(next) ? { assumption: NOT_DONE, held: true } : { assumption: next, held: false };
   if (!assumption) return { assumption: NOT_DONE, held: true };
   const out = about.filter((re) => OUT.includes(re));
   if (!out.length) return { assumption, held: false };
-  // it agrees with a yes, with a part that names the action and no "not", or to a question that asks for leave without any "not"
-  const parts = assumption.split(/[.,;:!?–]|\b(?:and|then|und|dann)\b/i).map(normalize);
-  const agrees = isYes(assumption) || parts.some((p) => out.some((re) => re.test(p)) && !NOT.test(p)) || (ASKS.test(normalize(question)) && !NOT.test(normalize(assumption)));
+  // it agrees with a yes, by naming the action, or to a question that asks for leave without any "not"
+  const agrees = isYes(assumption) || goesOut(assumption, out) || (ASKS.test(normalize(question)) && !NOT.test(normalize(assumption)));
   return agrees ? { assumption: NOT_DONE, held: true } : { assumption, held: false };
 }
