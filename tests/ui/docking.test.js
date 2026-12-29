@@ -82,6 +82,25 @@ test("window edges dock into regions; empty groups and one-child splits disappea
   assert.equal(L.regions.left.root, null);
 });
 
+test("the bottom dock is tall enough to see: start height, groups side by side, stacked groups, low windows", () => {
+  const B = M.LIMITS.bottom;
+  let L = M.movePanel(two(), "brush", { region: "bottom", edge: "outer" });
+  assert.equal(L.regions.bottom.size, B.start);
+  L = M.movePanel(L, "color", { region: "bottom", edge: "outer" });
+  assert.equal(L.regions.bottom.root.dir, "row", "beside the first one, not below it in the same height");
+  assert.equal(M.bottomHeight(L, 900), B.start);
+  // stacked on purpose: each group keeps its tabs and some content, whatever the stored size is
+  L = M.movePanel(L, "history", { group: M.findPanel(L, "color").group.id, zone: "bottom" });
+  L = M.setRegionSize(L, "bottom", 1);
+  assert.equal(M.bottomHeight(L, 900), 2 * B.row);
+  // a low window: the main area keeps its place, the stored size stays
+  L = M.setRegionSize(L, "bottom", 600);
+  assert.equal(M.bottomHeight(L, 700), 700 - B.rest);
+  assert.equal(M.bottomHeight(L, 200), B.min);
+  assert.equal(L.regions.bottom.size, 600);
+  assert.equal(M.bottomHeight(L, 900, 5000), 600);
+});
+
 test("floating, moving whole groups and raising", () => {
   let L = M.movePanel(two(), "history", { float: { x: 50, y: 60, w: 300, h: 200 } });
   assert.equal(L.floating.length, 1);
