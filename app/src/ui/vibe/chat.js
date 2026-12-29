@@ -858,7 +858,7 @@ export function createChat(vs) {
           rec = null;
           if (auto && voiceOn) heard.trim() ? send() : stopVoice();
         },
-        onError: (e) => app.toast(e.message, "warning", 3000),
+        onError: (e) => ["no-speech", "aborted"].includes(e.code) || import("../../vibe/voice-input.js").then((m) => app.toast(t(m.PROBLEMS[m.problemOf(e)]), "warning", 6000)),
       });
     } catch (e) {
       mic.classList.remove("active");
