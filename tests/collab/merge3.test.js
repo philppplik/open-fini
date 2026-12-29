@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeText, mergeValue, mapOffset, align, RecentWrites } from "../../app/src/collab/merge3.js";
+import { mergeText, mergeValue, mapOffset, align, RecentWrites, rebaseValue } from "../../app/src/collab/merge3.js";
 
 const both = (b, x, y) => {
   const one = mergeText(b, x, y, true);
@@ -75,4 +75,13 @@ test("recent writes: only what the other person did not know goes on top", () =>
   assert.equal(r.resolve("k", v("X fox ab"), at), undefined); // knew all
   assert.equal(r.resolve("k", v("fox a"), at), undefined); // took my last letter away
   assert.equal(r.resolve("k", v("X fox"), { ...at, since: Date.now() + 1 }), undefined); // long ago
+});
+
+test("undo of a step on a value others changed since", () => {
+  const run = (text) => ({ type: "p", runs: [{ text }] });
+  assert.deepEqual(rebaseValue(run("BB fox AA"), run("fox AA"), run("fox")), run("BB fox"));
+  assert.deepEqual(rebaseValue(run("BB fox"), run("fox"), run("fox AA")), run("BB fox AA"), "and redo");
+  assert.deepEqual(rebaseValue({ x: 5, c: "red" }, { x: 1, c: "red" }, { x: 1, c: "blue" }), { x: 5, c: "blue" });
+  assert.equal(rebaseValue({ x: 1 }, { x: 1 }, null), null, "what I made goes again");
+  assert.deepEqual(rebaseValue({ x: 2 }, { x: 1 }, null), { x: 2 }, "unless somebody worked on it");
 });

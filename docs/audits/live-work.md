@@ -17,6 +17,7 @@ yet and gets its own change.
 | Pages, layers, scenes | Scene (one of two new ones lost), Code | Code open |
 | Pictures | Vector, Layout (bytes never arrived), Code | Code open |
 | Two write in the same paragraph | every studio with text | Code open |
+| Undo of my words after the other wrote in the same text | Document, Slides, Proto (the words of the other vanished too); other studios not tested before | Code open |
 | Comments | none | works |
 | The connection drops, both go on | every studio | Code open |
 | Both change the same without connection | not tested | works except Code (not tested): one change stays, both versions are kept |
