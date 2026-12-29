@@ -7,6 +7,13 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/roadmap.md](https://github.com/philppplik/open-fini/blob/main/docs/roadmap.md): the short entry point.
 - [docs/concepts/roadmap-next-major.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/roadmap-next-major.md): the plan toward 2.0 with a prioritized list, one-pull-request tasks and release waves.
 - [docs/concepts/proto-studio.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/proto-studio.md): the proposed Proto Studio for interface design and prototyping (frames, components, variants, auto layout, prototype links).
+- [docs/concepts/smart-layer.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/smart-layer.md): the plan for smart objects, effects and masks in all studios.
+- [docs/concepts/provenance-and-history.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/provenance-and-history.md): the plan for one record of changes and AI involvement in all studios.
+- [docs/concepts/code-studio-next.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/code-studio-next.md): the plan for the next Code Studio.
+- [docs/concepts/export.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/export.md): One export window for all studios, presets by purpose and checks before export.
+- [docs/concepts/collaboration.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/collaboration.md): Working together: secure invitations, tasks in comments, guest review and offline work.
+- [docs/concepts/stock-media.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/stock-media.md): Stock pictures, videos and sounds in the Assets panel of every studio.
+- [docs/concepts/photo-raw.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/photo-raw.md): RAW photos, professional light editing and a photo library in Pixel.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
