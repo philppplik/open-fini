@@ -93,7 +93,7 @@ published.
 
 Before publishing a draft, run **Actions, Desktop app** with its tag (`gh workflow run desktop-app.yml -f tag=v<version>`).
 Two throwaway runners, Windows x64 and ARM64, install the draft's installer and use the installed app: start, a new
-document in every studio with edit, undo, save and reopening, World, a folder on disk, the terminal, panel windows, a beat in Sound Studio, a scripted Vibe run, German, the
+document in every studio with edit, undo, save and reopening, World, a folder on disk, the terminal, a guest in a room who changes `package.json`, panel windows, a beat in Sound Studio, a scripted Vibe run, German, the
 offer of a private AI (nothing is downloaded), `ofini` and `openfini` in a new terminal, quitting and uninstalling.
 
 - For a change to the desktop shell, test the branch instead: `gh workflow run desktop-app.yml -f branch=<branch>`. It

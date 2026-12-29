@@ -18,6 +18,8 @@ import { parseArgs, promisify } from "node:util";
 import { Cdp, sleep } from "./lib/cdp.mjs";
 import { Journey, PAGE_HELPERS } from "./lib/journey.mjs";
 import { installState } from "../tests/journeys/lib.mjs";
+import { startRelay } from "./relay.mjs";
+import { joinAsGuest } from "./lib/room-guest.mjs";
 
 if (!process.env.CI || process.platform !== "win32") throw new Error("This test installs software: it runs only on a Windows CI runner.");
 
@@ -402,6 +404,7 @@ async function main() {
   await writeFile(join(project, "index.html"), '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>Test</title><link rel="stylesheet" href="css/site.css"></head>\n<body><h1>Hello</h1></body>\n</html>\n');
   await writeFile(join(project, "css", "site.css"), "html, body { background: rgb(18, 161, 80); min-height: 100vh; }\n");
   await writeFile(join(project, "notes.md"), "one\n");
+  await writeFile(join(project, "package.json"), '{ "name": "test", "private": true }\n');
   await writeFile(join(project, "server.mjs"), `import { createServer } from "node:http"; import { writeFileSync } from "node:fs";
 writeFileSync("server.json", JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
 createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => console.log("server is up"));\n`);
@@ -596,6 +599,77 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     await poll(async () => !(await portOpen(SERVER_PORT)) && !alive(pid), "the server to end", 10000);
     return `server gone after ${((Date.now() - began) / 1000).toFixed(1)} s`;
   });
+
+  await step("A guest changes package.json: programs end and ask again", async () => {
+    const guestFile = join(project, "package.json");
+    const terminal = () => j.eval(() => !!document.querySelector(".of-xterm textarea"));
+    const question = () => j.until(() => window.jt.dialog()?.innerText.includes("package.json") && window.jt.dialog().innerText.includes("Gast"), "the question with the name and the file", 15000);
+    const relay = await startRelay({ port: 0, log: false });
+    let guest = null;
+    try {
+      // the folder is trusted from the step before; a second try may have to say so again
+      if (!(await terminal())) {
+        const trusted = await j.eval(async (p) => (await window.__TAURI__.core.invoke("workspace_find", { path: p }))?.trusted, project);
+        ok(trusted || attempt === 2, "the folder is not trusted any more");
+        const yes = trusted ? null : answer("-Press", "Allow");
+        yes?.catch(() => {});
+        await j.click(trusted || attempt === 1 ? "text=New terminal" : "text=Start terminal…");
+        await yes;
+        await j.until(() => document.querySelector(".of-xterm textarea"), "the terminal", 20000);
+      }
+      await rm(join(project, "server.json"), { force: true });
+      await sleep(3000);
+      await j.click(".of-xterm__screen");
+      await j.type("node parent.mjs");
+      await j.key("Enter");
+      await poll(() => portOpen(SERVER_PORT), "the server", 30000);
+      const { pid } = JSON.parse(await readFile(join(project, "server.json"), "utf8"));
+
+      // the room code loads with its first command; this one does nothing outside a room
+      await j.eval(() => window.openfini.commands.get("collab.resync").run(window.openfini));
+      await j.until(() => !!window.openfini.collab, "the room code");
+      const { invite, doc } = await j.eval(async (port) => {
+        const c = window.openfini.collab;
+        await c.ready;
+        const s = await c.createRoom({ relay: `ws://127.0.0.1:${port}/` });
+        await (await c.live()).share(window.openfini.doc, "live");
+        return { invite: s.shareInviteCode, doc: window.openfini.doc.id };
+      }, relay.port);
+      guest = await joinAsGuest(invite, "Gast");
+      const before = await readFile(guestFile, "utf8");
+      await guest.write(doc, "package.json", "\n");
+      await j.until(() => window.openfini.doc.web.guests.has("package.json"), "the guest's change", 15000);
+      await sleep(2500); // longer than auto save waits
+      ok((await readFile(guestFile, "utf8")) === before, "the guest's change is on disk before anybody saved");
+      ok(alive(pid), "the program ended before anybody saved");
+      await shot("guest-change");
+
+      await j.click("text=Save", { within: ".of-roomnote" });
+      await poll(async () => (await readFile(guestFile, "utf8")) !== before, "the change on disk");
+      await poll(async () => !(await portOpen(SERVER_PORT)) && !alive(pid), "the program to end", 10000);
+
+      await j.click("text=New terminal");
+      await question();
+      await shot("guest-question");
+      await j.click("text=Do not start", { within: "sl-dialog[open]" });
+      await sleep(1500);
+      ok(!(await terminal()), "a terminal opens after “Do not start”");
+      await j.click("text=New terminal");
+      await question();
+      // trust was taken back, so the system's question follows
+      const native = answer("-Press", "Allow");
+      native.catch(() => {});
+      await j.click("text=Start anyway", { within: "sl-dialog[open]" });
+      await native;
+      await j.until(() => document.querySelector(".of-xterm textarea"), "the terminal", 20000);
+      await j.click("text=Close terminal and end its programs");
+      return "nothing on disk before saving, the program ended, the question names the guest and the file";
+    } finally {
+      await guest?.leave().catch(() => {});
+      await j.eval(() => window.openfini.collab?.leave()).catch(() => {});
+      await relay.close();
+    }
+  }, { limit: 150000 });
 
   await step("A single page loads its linked styles", async () => {
     await j.eval(() => window.openfini.docs.forEach((d) => window.openfini.closeDoc(d)));

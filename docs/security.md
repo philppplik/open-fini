@@ -386,7 +386,7 @@ What this does not cover:
   permissions of agents (MCP server off since the start), a link made by an agent waits.
 * In a shared room nobody sees whether a person or their agent wrote a change. The first live change of a website that arrives from the room takes
   the internet and the saving from your preview, like a change by an agent. After you allow it, later changes from the room stay allowed.
-  Images and other binary files, and deleted files, are not sent live. A website you open from a room brings its mark along if the sender's copy
+  A website you open from a room brings its mark along if the sender's copy
   has one; otherwise protected mode applies.
 * Another program that runs as you can read the token files of your agents, or take the server's port after OpenFini ends. `ofini mcp` sends nothing
   when the app that wrote the address no longer runs. It recognizes the app by its process id only: when OpenFini crashed and the system gave
@@ -469,6 +469,12 @@ the design decision is [ADR 0010](adr/0010-collaboration-e2e-relay.md). In short
 * **What a malicious member can do**: read everything while in the room, post within their role (viewer, commenter,
   editor), send junk (validated and rate-limited), send files (allow-listed types, 25 MB cap, never opened without your
   click, website scripts stay off). They cannot impersonate others, change roles or make your app render HTML.
+* **Files of a shared Code project** ([details](collaboration.md#files-of-a-code-project)): what others change is written to your folder only when
+  you save, never by auto save. Paths are checked on arrival (no `..`, `.git`, key files, stream or reserved names, no
+  hidden characters) and again by the desktop app on every write, after resolving links. When you save a guest's change to a file that decides what
+  runs, OpenFini takes the trust of the folder back, ends its programs, and names the person and the files before the next start. Limits:
+  the list of such files is made by name, so a script that your own program loads (for example `src/index.js`) does not trigger the
+  question. Read changes before you run them.
 * **Verification**: compare the six verification words (*Collaboration ▸ People*) out of band. Different words mean you
   are not in the room you think.
 * **Removal and leaving rotate the key** (new secret and room id, wrapped per member with ECDH), so a removed member
