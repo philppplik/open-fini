@@ -57,37 +57,8 @@ export const journeys = [
       await j.eval(open, "Kaputt.mp4");
       await j.until(() => /cannot play/.test(document.querySelector("sl-dialog[open]")?.label || document.querySelector(".of-dialog, sl-dialog")?.textContent || ""), "the reason in plain words");
       j.equal(await j.eval(() => window.openfini.docs.length), 1, "no empty document for a damaged file");
-    },
-  },
-  {
-    // what the desktop app hands over for a large film: an address that is read in parts instead of bytes
-    name: "open-large-video",
-    options: { studio: "vector" },
-    async run(j) {
-      await j.eval(film);
-      await j.eval(() => {
-        const bytes = window.media["Urlaub.webm"];
-        const url = URL.createObjectURL(new Blob([bytes], { type: "video/webm" }));
-        return window.openfini.openFile({ name: "Urlaub.webm", path: "C:\\Filme\\Urlaub.webm", mime: "video/webm", source: { size: bytes.length, url } }).then(() => {});
-      });
-      await j.until(() => !!window.openfini.sceneUI, "the film");
-      j.equal(await j.eval(film0), { kind: "scene", name: "Urlaub", size: [320, 180], fps: true, clips: 1, start: 0, whole: true }, "the same film as from bytes");
-      const kept = () => {
-        const [m] = Object.values(window.openfini.doc.office.model.media);
-        return { bytes: "bytes" in m, path: m.path, whole: m.size === window.media["Urlaub.webm"].length, print: /^fp1:/.test(m.hash), saved: JSON.stringify(window.openfini.doc.office.manifest()).includes("blob:") };
-      };
-      j.equal(await j.eval(kept), { bytes: false, path: "C:\\Filme\\Urlaub.webm", whole: true, print: true, saved: false }, "the film stays in its file, and the address is not saved");
-      const colored = () => {
-        const c = document.querySelector(".of-scene-view__canvas");
-        const d = new OffscreenCanvas(8, 8).getContext("2d");
-        d.drawImage(c, 0, 0, 8, 8);
-        const p = d.getImageData(4, 4, 1, 1).data;
-        return Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) > 100;
-      };
-      await j.until(colored, "its picture in the viewer");
-      await j.eval(() => window.openfini.sceneUI.seek(0.8));
-      await j.until(() => document.querySelector(".of-scene-tc").textContent !== "00:00:00:00" && true, "another moment");
-      await j.until(colored, "its picture there");
+      await j.eval(() => window.openfini.openFile({ name: "Hochzeit.mp4", size: 3.2e9 }).then(() => {}));
+      await j.until(() => [...document.querySelectorAll("sl-dialog, .of-dialog")].some((d) => /3\.2 GB/.test(d.textContent)), "the size limit in plain words");
     },
   },
   {

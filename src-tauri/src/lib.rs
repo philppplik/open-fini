@@ -28,7 +28,6 @@ mod inference;
 mod latex;
 mod linked;
 mod mcp_server;
-mod media_files;
 mod netio;
 mod oauth;
 mod ollama;
@@ -339,7 +338,6 @@ pub fn run() {
         .manage(inference::LocalAi::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
-        .register_asynchronous_uri_scheme_protocol(media_files::SCHEME, media_files::serve)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())

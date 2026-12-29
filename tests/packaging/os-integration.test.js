@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import { FILE_TYPES, allExtensions, manifestAccept, ownedExtensions, tauriAssociations, typeOfName } from "../../app/src/platform/file-types.js";
 import { LARGE_FILE_BYTES, createOpenBuffer, fileUrlToPath, normalizeOpenItems, normalizeOpenPaths, pathName, samePath } from "../../app/src/platform/open-paths.js";
+import { MEDIA_FILE, isTooLarge } from "../../app/src/platform/common.js";
+import { OPEN_FILTERS } from "../../app/src/core/open-filters.js";
 import { SHARE_CACHE, takeSharedFiles } from "../../app/src/platform/pwa.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -108,11 +110,11 @@ describe("file type table", () => {
     assert.equal(typeOfName("noext"), null);
   });
 
-  it("opens every video and sound type, and the desktop app reads the same ones in parts", async () => {
-    const media = FILE_TYPES.filter((t) => t.kind === "video" || t.kind === "audio").flatMap((t) => t.ext).sort();
-    const list = (name) => JSON.parse(new RegExp(`const ${name} = (\\[.*?\\]);`).exec(read("app/src/core/io.js"))[1]);
-    assert.deepEqual([...list("VIDEO_EXTS"), ...list("AUDIO_EXTS")].sort(), media);
-    assert.deepEqual([...read("src-tauri/src/media_files.rs").matchAll(/^ {4}\("([a-z0-9]+)", "(?:video|audio)\//gm)].map((m) => m[1]).sort(), media);
+  it("opens every video and sound type", () => {
+    const media = FILE_TYPES.filter((t) => t.kind === "video" || t.kind === "audio").flatMap((t) => t.ext);
+    for (const ext of media) assert.ok(MEDIA_FILE.test(`a.${ext}`) && OPEN_FILTERS[0].extensions.includes(ext), ext);
+    assert.deepEqual(allExtensions().filter((e) => MEDIA_FILE.test(`a.${e}`)).sort(), [...media].sort());
+    assert.ok(isTooLarge("Film.MP4", 6e8) && !isTooLarge("Film.mp4", 4e8) && !isTooLarge("Foto.psd", 6e8));
   });
 
   it("covers everything the Open Folder / drop handler opens", () => {

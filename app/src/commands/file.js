@@ -3,9 +3,10 @@ import { confirmDialog, openDialog } from "../ui/dialogs.js";
 import { h, downloadName } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
+import { MEDIA_FILE } from "../platform/common.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
 import { activity } from "../core/activity.js";
-import { MEDIA_EXTS, OPEN_FILTERS, PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
+import { PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
 import { addRecent, getRecents, getRecentBytes, saveSession, loadSession } from "../core/storage.js";
 import { pick } from "../engine/hit.js";
 import { foreignFormatInfo } from "../core/foreign.js";
@@ -48,7 +49,7 @@ export function registerFileCommands(app) {
     // extension packages (OpenFini .ofext, VS Code .vsix) dropped on the window or picked in File ▸ Open: install flow
     if (/\.(ofext|vsix)$/i.test(file.name) && typeof app.installExtensionFile === "function") return void (await app.installExtensionFile(file));
     // videos become a film in the Scene Studio, music and recordings a song in the Sound Studio
-    if (MEDIA_EXTS.includes(file.name.split(".").pop().toLowerCase())) return (await import("../ui/open-media.js")).openMedia(app, file);
+    if (MEDIA_FILE.test(file.name)) return (await import("../ui/open-media.js")).openMedia(app, file);
     // Office files (documents, spreadsheets, presentations, whiteboards, Google shortcuts, iWork, legacy binaries) go to
     // the Office Suite, whose registry picks the app (office/apps.js); in that studio HTML, Markdown, text, CSV and TSV
     // open there too (ui/office/open.js)
@@ -118,7 +119,8 @@ export function registerFileCommands(app) {
   app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto) || (d?.office?.kind === "sound" && !app.prefs.labsSound)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
-    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true, large: true });
+    const { OPEN_FILTERS } = await import("../core/open-filters.js");
+    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true, limit: true });
     for (const f of files) {
       try {
         await openFile(f);

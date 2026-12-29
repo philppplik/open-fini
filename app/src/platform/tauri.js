@@ -11,6 +11,8 @@ import {
   detectDesktopOs,
   dirname,
   isSafeExternalUrl,
+  isTooLarge,
+  MEDIA_FILE,
   mimeFromName,
   normalizeFilters,
   rgbaToPngBlob,
@@ -19,7 +21,6 @@ import {
 } from "./common.js";
 import { platform as web } from "./web.js";
 import { createOpenBuffer, normalizeOpenItems, pathName } from "./open-paths.js";
-import { LARGE_MEDIA, typeOfName } from "./file-types.js";
 
 /** @typedef {import("./index.js").PlatformFile} PlatformFile */
 
@@ -49,8 +50,12 @@ function toDialogFilters(filters) {
 }
 
 /** @param {string} path @returns {Promise<PlatformFile>} */
-async function readPath(path) {
+async function readPath(path, limit = false) {
   try {
+    if (limit && MEDIA_FILE.test(path)) {
+      const { size } = await api().fs.stat(path);
+      if (isTooLarge(path, size)) return { name: basename(path), path, size };
+    }
     const bytes = await api().fs.readFile(path);
     const name = basename(path);
     return { name, path, bytes, mime: mimeFromName(name) };
@@ -59,28 +64,12 @@ async function readPath(path) {
   }
 }
 
-/** WebKitGTK does not play a <video> from an address of the app, so on Linux films are read as a whole. */
-const streams = detectDesktopOs() !== "linux";
-
-/**
- * Like readPath, but a large video or recording comes without bytes: `source` { size, url } is read in parts from where
- * the file lies (src-tauri/src/media_files.rs, scene/media-data.js). Only for callers that know what to do with it.
- */
-async function readMedia(path) {
-  const name = basename(path);
-  if (streams && ["video", "audio"].includes(typeOfName(name)?.kind)) {
-    const size = await api().fs.stat(path).then((s) => s.size, () => 0);
-    if (size >= LARGE_MEDIA) return { name, path, mime: mimeFromName(name), source: { size, url: api().core.convertFileSrc(path, "ofmedia") } };
-  }
-  return readPath(path);
-}
-
 /** Reads several paths; unreadable ones are reported and skipped. */
 async function readPaths(paths) {
   const files = [];
   for (const path of paths) {
     try {
-      files.push(await readMedia(path));
+      files.push(await readPath(path, true));
     } catch (err) {
       console.warn("OpenFini:", err);
     }
@@ -88,9 +77,9 @@ async function readPaths(paths) {
   return files;
 }
 
-async function writePath(path, bytes, append = false) {
+async function writePath(path, bytes) {
   try {
-    await api().fs.writeFile(path, await toUint8Array(bytes), { append });
+    await api().fs.writeFile(path, await toUint8Array(bytes));
   } catch (err) {
     throw asError(err, `Could not write ${path}`);
   }
@@ -156,8 +145,7 @@ export const platform = {
   isDesktop: true,
   os: detectDesktopOs(),
 
-  /** `large`: the caller takes large videos and recordings without bytes (see readMedia). */
-  async openFiles({ accept = [], multiple = false, large = false } = {}) {
+  async openFiles({ accept = [], multiple = false, limit = false } = {}) {
     let picked;
     try {
       picked = await api().dialog.open({ multiple: Boolean(multiple), directory: false, filters: toDialogFilters(accept) });
@@ -166,7 +154,7 @@ export const platform = {
     }
     if (picked == null) return [];
     const paths = Array.isArray(picked) ? picked : [picked];
-    const files = await Promise.all(paths.map((p) => (large ? readMedia(p) : readPath(p))));
+    const files = await Promise.all(paths.map((p) => readPath(p, limit)));
     if (paths.length > 0) lastDirectory = dirname(paths[0]) || lastDirectory;
     return files;
   },
@@ -212,15 +200,6 @@ export const platform = {
     return (await readPath(path)).bytes;
   },
 
-  /** Large videos and recordings are played from where they lie. */
-  streams,
-
-  /** The bytes of a file, or { size, url } for a large video or recording (see readMedia). */
-  async readMedia(path) {
-    const f = await readMedia(path);
-    return f.source || f.bytes;
-  },
-
   /** Files below a folder as { path, size } (no contents; dot folders skipped, symbolic links not followed). */
   async listFiles(root, { maxDepth = 4, maxFiles = 20000 } = {}) {
     const { fs } = api();
@@ -263,9 +242,8 @@ export const platform = {
     return writePath(path, bytesFor ? await bytesFor(basename(path)) : bytes);
   },
 
-  /** `append`: adds to the file, for contents that are written in parts. */
-  async saveFileTo(path, bytes, { append = false } = {}) {
-    return writePath(path, bytes, append);
+  async saveFileTo(path, bytes) {
+    return writePath(path, bytes);
   },
 
   async setTitle(title) {

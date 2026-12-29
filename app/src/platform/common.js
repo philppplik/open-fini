@@ -33,6 +33,12 @@ const MIME_BY_EXTENSION = {
   otf: "font/otf",
 };
 
+/** Videos and sound (the types of file-types.js; tests/packaging/os-integration.test.js compares them). */
+export const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|ogv|mp3|wav|m4a|aac|og[ga]|opus|flac)$/i;
+/** They are held in memory as a whole. Above this size they come without `bytes`, only with their `size` (ui/open-media.js). */
+export const MEDIA_LIMIT = 5e8;
+export const isTooLarge = (name, size) => size > MEDIA_LIMIT && MEDIA_FILE.test(name);
+
 /**
  * Lower-cases an extension and strips the leading dot.
  * @param {string} ext
