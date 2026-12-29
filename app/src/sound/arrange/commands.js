@@ -7,7 +7,7 @@ import { own } from "../../engine/sound/model.js";
 import { STEP, barTicks, framesToTicks, meterAt } from "../../engine/sound/time.js";
 import { clipSpan } from "../../engine/sound/validate.js";
 import { crossfadeOps, splitOps } from "./edits.js";
-import { COLOR_NAMES, ICONS, PALETTE, RECORDS, armTracks, chosenTracks as chosen, moveTrack, muteTracks, setColor, soloTracks } from "./tracks.js";
+import { COLOR_NAMES, ICONS, PALETTE, records, armTracks, chosenTracks as chosen, moveTrack, muteTracks, setColor, soloTracks } from "./tracks.js";
 import { controlsOf } from "./automation.js";
 
 const clips = (ws) => ws.session.clips.filter((id) => own(ws.model().clips, id));
@@ -131,7 +131,7 @@ export const COMMANDS = [
   { id: "sound.mute", label: N_("Mute"), shortcut: "M", menu: "Track", group: 2, enabled: (ws) => hasClips(ws) || hasTracks(ws), run: mute },
   { id: "sound.solo", label: N_("Solo"), shortcut: "Shift+S", menu: "Track", group: 2, enabled: hasTracks, run: (ws) => soloTracks(ws, chosen(ws)), checked: (ws) => hasTracks(ws) && chosen(ws).every((id) => ws.session.solo.includes(id)) },
   { id: "sound.solo.clear", label: N_("Solo Off for All Tracks"), menu: "Track", group: 2, enabled: (ws) => ws.session.solo.length > 0, run: (ws) => ws.set({ solo: [] }) },
-  { id: "sound.arm", label: N_("Ready to Record"), icon: "record", menu: "Track", group: 2, enabled: (ws) => hasTracks(ws) && chosen(ws).every((id) => RECORDS.includes(ws.model().tracks[id].type)), run: (ws) => armTracks(ws, chosen(ws)), checked: (ws) => hasTracks(ws) && chosen(ws).every((id) => (ws.session.arm || []).includes(id)) },
+  { id: "sound.arm", label: N_("Ready to Record"), icon: "record", menu: "Track", group: 2, enabled: (ws) => hasTracks(ws) && chosen(ws).every((id) => records(ws, ws.model().tracks[id])), run: (ws) => armTracks(ws, chosen(ws)), checked: (ws) => hasTracks(ws) && chosen(ws).every((id) => (ws.session.arm || []).includes(id)) },
   add("pattern", N_("Add Instrument Track"), N_("Instrument")),
   add("audio", N_("Add Audio Track"), N_("Audio")),
   { id: "sound.import", label: N_("Import Audio Files…"), icon: "folder2-open", menu: "Track", group: 1, run: importFiles },
@@ -234,7 +234,7 @@ export function trackItems(line, id) {
   const track = ws.model().tracks[id];
   return [
     "sound.rename", { label: N_("Color"), icon: "palette", items: colors(ws, track.color, (c) => setColor(ws, chosen(ws), c)) },
-    "-", "sound.mute", "sound.solo", ...(RECORDS.includes(track.type) ? ["sound.arm"] : []), { label: N_("Automation"), icon: "graph-up", items: laneItems(line, id) },
+    "-", "sound.mute", "sound.solo", ...(records(ws, track) ? ["sound.arm"] : []), { label: N_("Automation"), icon: "graph-up", items: laneItems(line, id) },
     "-", "sound.track.up", "sound.track.down", "sound.track.duplicate", "sound.track.delete",
   ];
 }

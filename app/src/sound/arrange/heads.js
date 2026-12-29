@@ -10,7 +10,7 @@ import { iconButton } from "../../ui/controls.js";
 import { showContextMenu } from "../../ui/menus.js";
 import { own } from "../../engine/sound/model.js";
 import { place } from "../mixer/controls.js";
-import { ICONS, RECORDS, armTracks, armed, change, muteTracks, soloTracks, trackColors } from "./tracks.js";
+import { ICONS, records, armTracks, armed, change, muteTracks, soloTracks, trackColors } from "./tracks.js";
 import { gridItems, laneItems, trackItems } from "./commands.js";
 
 export function mountHeads(tl) {
@@ -48,7 +48,7 @@ export function mountHeads(tl) {
     const name = h("span.of-sound-row__name");
     const mute = toggle("M", N_("Mute"), "is-mute", (ids) => muteTracks(ws, ids));
     const solo = toggle("S", N_("Solo"), "is-solo", (ids, e) => soloTracks(ws, ids, { only: e.ctrlKey || e.metaKey }));
-    const arm = !RECORDS.includes(r.track.type) ? null : toggle("●", N_("Ready to record"), "is-arm", (ids) => armTracks(ws, ids));
+    const arm = !records(ws, r.track) ? null : toggle("●", N_("Ready to record"), "is-arm", (ids) => armTracks(ws, ids));
     const lane = toggle("", N_("Automation"), "is-lane", () => tl.lane(id));
     lane.append(h("sl-icon", { name: "graph-up", "aria-hidden": "true" }));
     const level = h("i.of-tl-head__level", { "aria-hidden": "true" });

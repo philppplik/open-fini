@@ -8,7 +8,7 @@ import { MASTER, own } from "../../engine/sound/model.js";
 import { clipSpan } from "../../engine/sound/validate.js";
 import { formatClock } from "../../engine/sound/time.js";
 import { mountDevices } from "../mixer/devices.js";
-import { RECORDS, armTracks, armed, busesFor, change, muteTracks, sendToNewRoom, setSend, soloTracks, trackName } from "./tracks.js";
+import { records, armTracks, armed, busesFor, change, muteTracks, sendToNewRoom, setSend, soloTracks, trackName } from "./tracks.js";
 import { clipName } from "./index.js";
 
 const slide = (o) => sliderField({ ...o, onInput: o.set, onChange: o.set });
@@ -40,7 +40,7 @@ export function mountDetails(ws) {
     const mute = check(t("Mute"), () => muteTracks(ws, [id]));
     const solo = check(t("Solo"), () => soloTracks(ws, [id]));
     const arm = check(t("Ready to record"), () => armTracks(ws, [id]));
-    const switches = h("div.of-sound-details__switches", mute, id === MASTER ? null : solo, RECORDS.includes(type) ? arm : null);
+    const switches = h("div.of-sound-details__switches", mute, id === MASTER ? null : solo, records(ws, { type }) ? arm : null);
     const routing = id === MASTER ? null : routes(id);
     el.replaceChildren(name.input, gain.el, pan.el, switches, group(t("Effects"), devices.el), ...(routing ? [routing.el] : []));
     update = (model) => {
