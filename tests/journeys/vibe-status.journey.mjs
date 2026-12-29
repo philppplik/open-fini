@@ -342,6 +342,21 @@ const pointer = [["", { view: WIDE, prefs: MOVES }], ["-dark", { view: WIDE, the
     await j.shot("object");
     await j.until(() => document.querySelector(".of-aicursor.is-thinking"), "the light while it thinks");
     j.equal(await j.eval(() => document.querySelector(".of-aicursor__words").textContent), "Thinking…");
+    // the tip ends exactly at the point it shows, and stays there while the light breathes
+    const mark = (sel) => {
+      const line = document.querySelector(sel);
+      const c = document.querySelector(".of-aicursor").getBoundingClientRect();
+      const m = line.getScreenCTM();
+      const has = (x, y) => line.isPointInStroke(new DOMPoint(c.left + x, c.top + y).matrixTransform(m.inverse()));
+      return { tip: has(0.3, 0.3), beyond: has(-0.6, -0.6), at: [m.e, m.f].map((v) => v.toFixed(2)).join() };
+    };
+    const outline = still ? ".of-aicursor__calm" : ".of-aicursor__line"; // the still pointer has a second one
+    const one = await j.eval(mark, outline);
+    j.ok(one.tip && !one.beyond, `the tip is the point ${JSON.stringify(one)}`);
+    if (!still) j.ok(await j.eval(() => document.querySelector(".of-aicursor__glow i").getAnimations().length === 1), "the light breathes");
+    await j.eval(() => new Promise((r) => setTimeout(r, 500)));
+    const two = await j.eval(mark, outline);
+    j.ok(two.at === one.at, `the arrow stands still ${one.at} ${two.at}`);
     await j.shot("thinking");
     // fast actions: the run does not wait, the pointer leaves some out
     await next(j);

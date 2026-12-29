@@ -15,12 +15,16 @@
 //   - It never holds up the run. The object counts more than the control: a trip to a control ends when the change is there.
 //   - Not later than about LATE ms after a change: trips get shorter, stops are left out, far ways are a jump.
 //   - Travel is one animation on the compositor, so a busy app does not make it stutter. Nothing runs per frame here.
-//   - Reduced motion, energy saving and a hidden window: it stands at the place at once and stays still.
+//   - Reduced motion, energy saving and a hidden window: it stands at the place at once and stays still, with a second
+//     outline instead of the glow.
+//   - The tip shows the exact point: at rest only the glow around the arrow moves, never the arrow.
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { labelAt, path, pointAt, timing } from "./ai-motion.js";
 
-const SVG = '<svg viewBox="0 0 20 22" width="20" height="22"><path d="M2 1.6 17.4 11l-7 1.5-3.6 6.6z" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+/** Every corner is an arc. The outline of the tip, not its fill, ends at (0, 0): that is the point it shows. */
+const SHAPE = "M-0.4 3.56A2.7 2.7 0 0 1 3.54 0.5L18.28 8.92A2.9 2.9 0 0 1 17.48 14.27L12.83 15.31A2.4 2.4 0 0 0 11.2 16.61L9.44 20.25A2.9 2.9 0 0 1 4.03 19.75z";
+const SVG = `<svg viewBox="0 0 20 22" width="20" height="22">${["edge", "calm", "line", "fill"].map((c) => `<path class="of-aicursor__${c}" d="${SHAPE}"/>`).join("")}</svg>`;
 const LATE = 300; // ms
 const FRAMES = 160; // ms of it that a busy app needs until the first picture of a trip
 const QUICK = 600; // ms: steps that follow each other faster than this need no way over the control
@@ -37,7 +41,8 @@ export class AiCursor {
     this.words = h("span.of-aicursor__words");
     this.label = h("span.of-aicursor__label", this.words);
     this.ring = h("span.of-aicursor__ring");
-    this.el = h("div.of-aicursor", { "aria-hidden": "true" }, h("div.of-aicursor__float", this.ring, this.arrow, this.label));
+    this.glow = h("span.of-aicursor__glow", h("i"));
+    this.el = h("div.of-aicursor", { "aria-hidden": "true" }, this.glow, this.ring, this.arrow, this.label);
     if (color) this.el.style.setProperty("--of-ai-tint", color);
     this.size = [0, 0];
     this.#reset();
@@ -220,6 +225,7 @@ export class AiCursor {
   #press() {
     if (calm()) return;
     this.arrow.animate([{ transform: "scale(1)" }, { transform: "scale(0.8)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
+    this.glow.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 1, transform: "scale(0.5)", offset: 0.25 }, { opacity: 1, transform: "scale(1)" }], { duration: 440, easing: "ease-out" });
     this.ring.animate([{ opacity: 0.9, transform: "scale(0.4)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 480, easing: "ease-out" });
   }
 
