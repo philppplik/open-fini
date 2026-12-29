@@ -22,7 +22,7 @@ Type "Build an expense tracker". Vibe shows a short plan first: change the steps
 
 | Panel | Purpose |
 | --- | --- |
-| Chat and Canvas | The conversation and a live view of the document |
+| Chat and Canvas | The conversation and a live view of the document, in every studio: World through a camera, Scene at a moment, Proto screen by screen, Sound with its tracks and pads. What moves can be played |
 | Activity | Log of runs: plan, tool calls, approvals, errors, token use; filter All, Changes or Errors; undo per run |
 | Models | Connections, key protection, engine settings (parallel chats, sub-agents) |
 | Tools | Every tool, with per-tool switches; MCP servers; custom tools |

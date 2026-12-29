@@ -20,6 +20,8 @@ Without the app, from a clone of the repository with Node.js 20 or later: `npm l
 | `ofini extract <file> --assets` | Save the embedded pictures and media |
 | `ofini ls`, `unpack`, `pack`, `diff` | Look inside a project, keep it in Git as a folder, compare versions |
 | `ofini new <kind> <file>` | Start a vector, pixel, layout, code, document, sheet, slides, board or scene project |
+| `ofini open <file...>` | Open files or a folder in the app: a video becomes a film, music a song |
+| `ofini board explain <file>` | Write and draw an explanation on a whiteboard, from a script or a ready sample |
 | `ofini completion <shell>` | Tab completion for bash, zsh, fish and PowerShell |
 
 Started without arguments in a terminal, `ofini` opens an interactive prompt with history and Tab completion.
