@@ -297,16 +297,15 @@ export function registerFileCommands(app) {
   }, (a, doc) => (doc && doc.pages ? doc : a.doc));
   // Quitting (desktop window close, Alt+F4, Cmd+Q): every unsaved document goes through the same
   // "Save / Don't Save / Cancel" confirmation as closing its tab. Resolves false when the user cancels.
-  app.confirmQuit = async () => {
+  app.confirmQuit = () => saveOrDiscard((names) => t("{name} has unsaved changes. Save it before quitting?", { name: names[0] }), (names, n) => t("{n} documents have unsaved changes: {names}. Save them before quitting?", { n, names }));
+  async function saveOrDiscard(one, many) {
     if (app.prefs.confirmClose === false) return true;
     const unsaved = app.docs.filter((d) => !d.saved);
     if (!unsaved.length) return true;
     // ONE dialog for all documents: Save All / Discard / Cancel
     const names = unsaved.map((d) => `“${d.name}”`);
-    const message =
-      unsaved.length === 1
-        ? t("{name} has unsaved changes. Save it before quitting?", { name: names[0] })
-        : t("{n} documents have unsaved changes: {names}. Save them before quitting?", { n: unsaved.length, names: names.length > 6 ? t("{names}, and {n} more", { names: names.slice(0, 6).join(", "), n: names.length - 6 }) : names.join(", ") });
+    const listed = names.length > 6 ? t("{names}, and {n} more", { names: names.slice(0, 6).join(", "), n: names.length - 6 }) : names.join(", ");
+    const message = unsaved.length === 1 ? one(names) : many(listed, unsaved.length);
     const r = await confirmDialog({ title: "Unsaved changes", message, ok: unsaved.length === 1 ? "Save" : "Save All", extra: "Discard", cancel: "Cancel" });
     if (r === false) return false;
     if (r === "extra") return true; // discard: the autosaved copies on this device are not touched
@@ -316,7 +315,7 @@ export function registerFileCommands(app) {
       if (!d.saved) return false; // a save was cancelled or failed: stay open
     }
     return true;
-  };
+  }
   // Browser/PWA: the page cannot show its own dialog while unloading, so the browser's generic warning is armed.
   window.addEventListener("beforeunload", (e) => {
     if (platform.isDesktop || app.prefs.confirmClose === false || app.safeMode) return;
@@ -326,6 +325,11 @@ export function registerFileCommands(app) {
     }
   });
   def("file.close", "Close", (a, doc) => closeDoc(a, doc), { shortcut: "Mod+W", enabled: hasDoc });
+  def("file.closeAll", "Close All", singleFlight(async (a) => {
+    const list = [...a.docs]; // what opens while the question is on screen stays
+    if (!(await saveOrDiscard((names) => t("{name} has unsaved changes. Save it before closing?", { name: names[0] }), (names, n) => t("{n} documents have unsaved changes: {names}. Save them before closing?", { n, names })))) return;
+    for (const d of list) if (a.docs.includes(d)) a.closeDoc(d);
+  }, () => app), { enabled: (a) => a.docs.length > 0, icon: "x-lg" });
 
   def("file.docSetup", "Document Setup…", (a) => import("../ui/document-setup.js").then((m) => m.documentSetupDialog(a)), { enabled: hasDoc });
 

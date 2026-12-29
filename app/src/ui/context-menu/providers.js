@@ -211,7 +211,7 @@ export function registerBuiltinProviders() {
         "-",
         { label: "Close", icon: "x-lg", shortcut: "Mod+W", run: () => app.run("file.close", doc) },
         { label: "Close others", disabled: !others.length, run: () => closeAll(others) },
-        { label: "Close all", run: () => closeAll(app.docs.slice()) },
+        { label: "Close all", run: () => app.run("file.closeAll") },
         "-",
         { label: "Copy name", icon: "clipboard", run: () => copyText(app, doc.name, "Name copied.") },
       ];
