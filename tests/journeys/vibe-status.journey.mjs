@@ -466,6 +466,7 @@ const helpers = {
     await j.eval(() => window.sim.hub.active.setOverrides({ approval: "auto", autonomy: "alone" }));
     await j.eval(() => window.sim.send("Two parts at once"));
     await next(j);
+    await j.until(() => window.sim.hub.live?.extra && window.sim.hub.active.runStatus.agents?.length === 2, "both helpers and the code of their pointers"); // a busy computer needs a while
     const names = () => [...document.querySelectorAll(".of-aicursor.is-in")].map((c) => c.innerText).filter((x) => /^(Header|Footer): /.test(x));
     for (let i = 0; i < 4; i++) {
       await next(j);
