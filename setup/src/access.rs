@@ -38,7 +38,8 @@ pub fn tree(m: &Model) -> TreeUpdate {
     if let Some(p) = m.progress {
         let mut bar = Node::new(Role::ProgressIndicator);
         bar.set_label(m.title());
-        bar.set_numeric_value((p * 100.0).round() as f64);
+        // 100 only when it is done
+        bar.set_numeric_value((p * 100.0).floor() as f64);
         bar.set_min_numeric_value(0.0);
         bar.set_max_numeric_value(100.0);
         bar.set_bounds(rect([44.0, 88.0, 354.0, 398.0]));

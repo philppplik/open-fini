@@ -10,6 +10,9 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint how);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int h2, uint how);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -103,12 +106,23 @@ $r = New-Object Win+R
 [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
 Start-Sleep -Milliseconds 500
 [void][Win]::SetForegroundWindow($p.MainWindowHandle)
-[Windows.Forms.SendKeys]::SendWait('{TAB}')
 Start-Sleep -Milliseconds 300
-$focus = [Windows.Automation.AutomationElement]::FocusedElement.Current.Name
-Test-That 'Tab moves the focus' ($focus -eq 'Minimize') $focus
+$front = [Win]::GetForegroundWindow() -eq $p.MainWindowHandle
+function Send-Key([string]$Name, [int]$Code) {
+  if ($front) { [Windows.Forms.SendKeys]::SendWait($Name) } else { [void][Win]::PostMessage($p.MainWindowHandle, 0x100, [IntPtr]$Code, [IntPtr]::Zero) }
+  Start-Sleep -Milliseconds 400
+}
+Write-Output "     keys: $(if ($front) { 'typed' } else { 'sent to the window only, because Windows keeps another window in front' })"
+Send-Key '{TAB}' 9
+if ($front) {
+  $focus = [Windows.Automation.AutomationElement]::FocusedElement.Current.Name
+  Test-That 'Tab moves the focus' ($focus -eq 'Minimize') $focus
+}
 [void](Save-Picture $p 'keyboard')
-[Windows.Forms.SendKeys]::SendWait('{ESC}')
+$window = $p.MainWindowHandle
+Send-Key '{ENTER}' 13
+Test-That 'Tab and Enter minimize the window' ([Win]::IsIconic($window)) ''
+[void][Win]::PostMessage($window, 0x100, [IntPtr]27, [IntPtr]::Zero)
 $ended = $p.WaitForExit(5000)
 Test-That 'Escape closes the window' ($ended -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
 $p = Open-Window @('--seconds', '1')
