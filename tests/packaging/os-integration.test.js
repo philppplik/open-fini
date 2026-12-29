@@ -108,6 +108,13 @@ describe("file type table", () => {
     assert.equal(typeOfName("noext"), null);
   });
 
+  it("opens every video and sound type, and the desktop app reads the same ones in parts", async () => {
+    const media = FILE_TYPES.filter((t) => t.kind === "video" || t.kind === "audio").flatMap((t) => t.ext).sort();
+    const list = (name) => JSON.parse(new RegExp(`const ${name} = (\\[.*?\\]);`).exec(read("app/src/core/io.js"))[1]);
+    assert.deepEqual([...list("VIDEO_EXTS"), ...list("AUDIO_EXTS")].sort(), media);
+    assert.deepEqual([...read("src-tauri/src/media_files.rs").matchAll(/^ {4}\("([a-z0-9]+)", "(?:video|audio)\//gm)].map((m) => m[1]).sort(), media);
+  });
+
   it("covers everything the Open Folder / drop handler opens", () => {
     const source = read("app/src/ui/open-folder.js");
     const match = /export const OPENABLE = \/\\\.\(([^)]*)\)\$\/i/.exec(source);

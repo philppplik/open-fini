@@ -5,7 +5,6 @@ import { h } from "../core/util.js";
 import { markUntrusted } from "../core/security.js";
 import { pickDocumentEntry } from "../core/text-docs.js";
 import { Doc } from "../core/doc.js";
-import { LARGE_MEDIA } from "../platform/file-types.js";
 import { addRecent } from "../core/storage.js";
 import { t } from "../i18n/index.js";
 import { ensureWeb } from "../core/web.js";
@@ -234,7 +233,7 @@ export function installDropToOpen(app) {
         // .zip archives, and HTML pages with the files they load, get a smarter treatment (ui/open-drop.js)
         if (list.some((e) => /\.(zip|html?)$/i.test(e.path))) return await (await import("./open-drop.js")).openDroppedFiles(app, list);
         for (const { file } of list) {
-          const picked = file.size >= LARGE_MEDIA ? await (await import("./open-media.js")).pickInstead(app, file) : null;
+          const picked = file.size > 6e7 ? await (await import("./open-media.js")).pickInstead(app, file) : null;
           if (picked) {
             for (const f of picked) await app.openFile({ ...f, dropped: true });
             continue;

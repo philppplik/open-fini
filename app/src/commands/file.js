@@ -5,11 +5,10 @@ import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
 import { activity } from "../core/activity.js";
-import { OPEN_FILTERS, PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
+import { MEDIA_EXTS, OPEN_FILTERS, PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
 import { addRecent, getRecents, getRecentBytes, saveSession, loadSession } from "../core/storage.js";
 import { pick } from "../engine/hit.js";
 import { foreignFormatInfo } from "../core/foreign.js";
-import { typeOfName } from "../platform/file-types.js";
 import { isTextDocumentName } from "../core/text-docs.js";
 import { markUntrusted } from "../core/security.js";
 import { log } from "../core/log.js";
@@ -49,7 +48,7 @@ export function registerFileCommands(app) {
     // extension packages (OpenFini .ofext, VS Code .vsix) dropped on the window or picked in File ▸ Open: install flow
     if (/\.(ofext|vsix)$/i.test(file.name) && typeof app.installExtensionFile === "function") return void (await app.installExtensionFile(file));
     // videos become a film in the Scene Studio, music and recordings a song in the Sound Studio
-    if (["video", "audio"].includes(typeOfName(file.name)?.kind)) return (await import("../ui/open-media.js")).openMedia(app, file);
+    if (MEDIA_EXTS.includes(file.name.split(".").pop().toLowerCase())) return (await import("../ui/open-media.js")).openMedia(app, file);
     // Office files (documents, spreadsheets, presentations, whiteboards, Google shortcuts, iWork, legacy binaries) go to
     // the Office Suite, whose registry picks the app (office/apps.js); in that studio HTML, Markdown, text, CSV and TSV
     // open there too (ui/office/open.js)
