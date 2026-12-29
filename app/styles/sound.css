@@ -17,7 +17,7 @@
 @media (prefers-reduced-motion: reduce) { .of-sound-transport__play[aria-busy="true"] sl-icon { opacity: 0.5; animation: none; } }
 .of-sound-transport__area { flex: none; }
 .of-sound-transport__loop { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; white-space: nowrap; }
-.of-sound-transport__loopstate { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--of-text) 10%, transparent); font-size: var(--of-fs-sm); }
+.of-sound-transport__loopstate { min-width: 64px; padding: 1px 7px; text-align: center; border-radius: 99px; background: color-mix(in srgb, var(--of-text) 10%, transparent); font-size: var(--of-fs-sm); }
 .of-sound-transport__loop.active { border-color: var(--of-accent); color: var(--of-accent); background: var(--of-accent-soft); }
 .of-sound-transport__loop.active .of-sound-transport__loopstate { background: var(--of-accent); color: var(--of-on-accent); }
 .of-sound-transport__failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--of-border); background: color-mix(in srgb, var(--of-danger) 12%, var(--of-bg-panel)); }

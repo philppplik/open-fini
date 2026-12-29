@@ -30,9 +30,9 @@
 //   onProblem(cb) → off()               cb({ code, message, track?, clip?, source?, effect? }): "no-output", "suspended",
 //                                       "missing-source", "too-slow", "effect-failed", "engine-lost". Playing goes on
 //                                       without the part
-//   onState(cb) → off()                 cb(state, message?): "ended" at the end of a song without a loop; "blocked" while
+//   onState(cb) → off()                 cb(state, code?): "ended" at the end of a song without a loop; "blocked" while
 //                                       the browser or the system holds the sound back and "running" when it is let go;
-//                                       "failed" when nothing helped and playing stopped
+//                                       "failed" when nothing helped and playing stopped (code "no-output": no device)
 //   release() → Promise                 lets go of the engine and the device; the next load() begins with new ones
 //   dispose()
 //
@@ -125,8 +125,8 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     reported.add(key);
     for (const cb of [...listeners]) cb({ code, message, ...more });
   }
-  const tell = (state, message = "") => {
-    if (!disposed) for (const cb of [...watchers]) cb(state, message);
+  const tell = (state, code = "") => {
+    if (!disposed) for (const cb of [...watchers]) cb(state, code);
   };
   const need = () => {
     if (!plan) throw new Error("No song is loaded.");
@@ -265,10 +265,10 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     fed = null;
   }
 
-  function failed(message) {
+  function failed(code) {
     if (!playing) return;
     halt(from);
-    tell("failed", message);
+    tell("failed", code);
   }
 
   /** The engine crashed or the device is gone (`device`): once again in the same place, then one step further back. */
@@ -277,8 +277,7 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     launched = false;
     run++;
     if (++crashes > 1 && !device) level = Math.min(2, level + 1);
-    if (crashes > 4) return failed(message);
-    problem("engine-lost", `${message} It was started again.`, {}, false);
+    if (crashes > 4) return failed();
     inOrder(async () => {
       if (device) {
         backend?.close();
@@ -286,11 +285,12 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
         await closeDevice();
       }
       await setup();
+      problem("engine-lost", `${message} It was started again.`, {}, false); // only now: it may not have worked
       if (!playing) return void feed(from, true).catch(() => {});
       const awake = wake();
       await go(from);
       if (!(await awake) && playing) blocked();
-    }).catch((err) => failed(err.message));
+    }).catch((err) => failed(err.code));
   }
 
   /** While a song plays: does the engine still answer? Timers sleep on hidden pages, and a late one proves nothing. */

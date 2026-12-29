@@ -14,6 +14,7 @@ import { barTicks, meterAt } from "../../engine/sound/time.js";
 import { applyAll } from "../../engine/sound/ops.js";
 import { edges, fadeOps, moveOps, newClipOps, pointOps, trimOps } from "./edits.js";
 import { clipItems, spaceItems, markerItems, sectionItems } from "./commands.js";
+import { clipName } from "./tracks.js";
 
 export function mountGestures(tl) {
   const { ws, canvas, view } = tl;

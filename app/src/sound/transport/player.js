@@ -110,12 +110,12 @@ export function createPlayer({ runtime, plan, media, range }) {
     await mending;
   }
 
-  const offState = runtime.onState((what) => {
+  const offState = runtime.onState((what, code) => {
     if (what === "ended" && state === "playing") become("ended");
     else if (what === "ended" && state === "loading") become("ended");
     else if (what === "blocked" && (state === "playing" || state === "loading")) become("failed", "blocked");
     else if (what === "running" && state === "failed" && problem === "blocked") become("playing");
-    else if (what === "failed") fail();
+    else if (what === "failed") fail({ code });
   });
 
   return {

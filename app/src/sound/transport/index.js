@@ -121,7 +121,7 @@ export function mountTransport(ws) {
   const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("There is no sound output here. You can build and save, but you will not hear anything.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
   const music = h("span.of-sound-transport__music", tempo.el, tapping, meter);
   const why = h("span");
-  const notice = h("div.of-sound-transport__failed", { role: "alert", hidden: true }, h("sl-icon", { name: "volume-mute", "aria-hidden": "true" }), why, button(N_("Restart Audio"), () => ws.transport.restart(), { variant: "primary" }));
+  const notice = h("div.of-sound-transport__failed", { role: "alert", hidden: true }, h("sl-icon", { name: "exclamation-triangle", "aria-hidden": "true" }), why, button(N_("Restart Audio"), () => ws.transport.restart(), { variant: "primary" }));
   const bar = h("div.of-sound-transport", { role: "toolbar", "aria-label": t("Playback") }, toStart, play, record, loop, click, position, music, h("span.of-sound-transport__space"), silent, loud);
   const el = h("div.of-sound-transport__area", bar, notice);
 

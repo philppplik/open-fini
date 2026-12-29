@@ -194,7 +194,7 @@ export function mountSound(host, doc, app) {
     const next = { ...prj.model, loop: kept };
     if (same) planned.model = next; // the sound is the same
     prj.set(next, { origin: "loop" });
-    doc.touch();
+    doc.markChanged();
   }
   /** Follows the song: a saved loop (opening, Undo, another person or the assistant), and an end that moved. */
   function followLoop() {

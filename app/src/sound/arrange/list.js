@@ -19,6 +19,7 @@ import { own } from "../../engine/sound/model.js";
 import { formatClock, meterAt, ticksToBeats, barTicks } from "../../engine/sound/time.js";
 import { moveOps, pointOps, trimOps } from "./edits.js";
 import { clipItems } from "./commands.js";
+import { clipName } from "./tracks.js";
 
 const SHOWN = 100; // options on each side of the current clip
 

@@ -167,7 +167,7 @@ export class Doc extends Emitter {
   }
 
   /** Something that is saved but is no step of Undo has changed (the loop of a song). */
-  touch() {
+  markChanged() {
     this.#dirty();
     this.emit("change", { nodes: new Set(), structure: false, meta: true });
   }
