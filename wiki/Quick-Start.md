@@ -31,7 +31,7 @@ Press the **Export** button in the header (`Mod+Shift+E`). Choose PNG, JPEG, Web
 
 ## 6. Save
 
-`Mod+S` writes an `.ofini` file: a ZIP that keeps every page, layer, text story and website file ([[Concepts]]). If you opened a `.txt`, `.docx` or `.svg` with *File ▸ Open*, Save writes that same format instead ([[Save in Original Format]]). OpenFini also autosaves a recovery session on your device; *Settings ▸ General* controls autosave and whether the last session is restored on start.
+`Mod+S` writes an `.ofini` file: a ZIP that keeps every page, layer, text story and website file ([[Concepts]]). If you opened a `.txt`, `.docx` or `.svg` with *File ▸ Open*, Save writes that same format instead ([[Save in Original Format]]). *Save All* and *Close All* are in the OpenFini menu; *Close All* asks once for every unsaved document. OpenFini also autosaves a recovery session on your device; *Settings ▸ General* controls autosave and whether the last session is restored on start.
 
 ## Try a second studio
 
@@ -44,7 +44,7 @@ Press the **Export** button in the header (`Mod+Shift+E`). Choose PNG, JPEG, Web
 
 ## Where to learn more
 
-**Show me how:** ask "How do I cut somebody out?" in the Help menu, the command search (`Mod+K`) or Vibe, and a pointer leads you through the real interface step by step. You do every click. Five guides work without AI.
+**Show me how:** ask "How do I cut somebody out?" in the Help menu, the command search (`Mod+K`) or Vibe, and a pointer leads you through the real interface step by step. You do every click. *Where is what?* leads through each studio in a few steps, and other guides cover keyframes, colors, tables, export and more. The prepared guides work without AI.
 
 The in-app tours (*Help ▸ Take the Tour*, *Tour of This Studio*) show real UI. This wiki starts with [[Concepts]]; [[FAQ]] answers common questions.
 
