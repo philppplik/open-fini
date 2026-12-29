@@ -856,10 +856,16 @@ export function createChat(vs) {
           input.value = `${base} ${text}`.trim();
           autosize();
         },
-        onEnd: () => {
+        onEnd: async () => {
           mic.classList.remove("active");
           rec = null;
-          if (auto && voiceOn) heard.trim() ? send() : stopVoice();
+          if (!auto || !voiceOn) return;
+          // a bare yes can be misheard and can be the answer to a question: the person sends it by hand
+          if ((await import("../../vibe/grave.js")).isYes(heard)) {
+            stopVoice();
+            return app.toast(t("“{text}” was not sent by itself. Press Enter to send it.", { text: heard.trim() }), "info", 5000);
+          }
+          heard.trim() ? send() : stopVoice();
         },
         onError: (e) => ["no-speech", "aborted"].includes(e.code) || import("../../vibe/voice-input.js").then((m) => app.toast(t(m.PROBLEMS[m.problemOf(e)]), "warning", 6000)),
       });

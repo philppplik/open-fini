@@ -230,7 +230,8 @@ Vibe works until the job is finished, not until a number of steps is used up. A 
 - **Finished and checked.** For larger jobs Vibe writes down what must be true at the end (the task list with its points). When it says
   "done", OpenFini compares the points with the document; open points go back to work.
 - **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
-  on with, and shown at the end. Answer it later and Vibe adjusts.
+  on with, and shown at the end. Answer it later and Vibe adjusts. Without your answer Vibe never assumes a yes to sending, buying,
+  publishing or accepting terms: it leaves that out, goes on with the rest and tells you. While it uses the computer, every question waits.
 - **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
 - **It goes in circles.** The same call failed or repeated again and again.
 - **You pressed Stop.** This works at once, also while Vibe waits for the network.

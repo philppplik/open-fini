@@ -46,6 +46,7 @@ function scripted() {
       listening: () => !!rec,
       partial: (text) => rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: false })] }),
       fail: (error) => rec.onerror({ error }),
+      end: () => rec.stop(),
       async say(text) {
         for (let i = 0; !rec && i < 40; i++) {
           if (i === 5) app.voice.input.listening || app.voice.talk();
@@ -275,6 +276,45 @@ export const journeys = [
       await j.eval(() => { window.openfini.voice.quiet(); void window.openfini.voice.talk(); });
       await j.until(() => window.v.bar().doing.includes("Offline mode is on"), "offline mode");
       j.equal(await j.eval(() => window.v.listening()), false, "no online service in offline mode");
+    },
+  },
+  {
+    name: "voice-bare-yes",
+    async run(j) {
+      await flyer(j);
+      await start(j);
+      // "Auto-apply": the question of the assistant is the only one
+      await j.eval(() => { const make = window.v.hub.create.bind(window.v.hub); window.v.hub.create = (o) => { const s = make(o); s.setOverrides({ approval: "auto" }); return s; }; });
+      await j.eval(() => window.v.model([["ask_user", { question: "Shall I send the invitation now?", options: ["Yes", "No"], kind: "permission" }]], "Sent."));
+      await say(j, "write an invitation for the summer party");
+      await j.until(() => window.openfini.voice.state.question, "the question");
+      await j.eval(() => window.openfini.voice.talk());
+      const bar = await say(j, "Okay.");
+      j.ok(bar.doing.includes("not enough"), bar.doing);
+      await j.eval(() => window.openfini.voice.talk());
+      await say(j, "yes");
+      j.ok(await j.eval(() => !!window.openfini.voice.state.question && window.v.hub.running.length === 1), "still asking");
+      await j.shot("bare-yes");
+      await j.eval(() => window.v.click("No"));
+      await j.until(() => !window.v.hub.running.length, "answered with a click");
+      // the voice chat in the composer
+      await j.eval(async () => { window.openfini.voice.quiet(); const { vibeStore } = await import("/src/vibe/store.js"); await vibeStore.saveSettings({ voice: { ...vibeStore.settings.voice, voiceMode: true } }); await window.openfini.run("studio.vibe"); });
+      await j.until(() => document.querySelector(".of-composer textarea, .of-vibe textarea")?.offsetParent, "the composer");
+      const before = await j.eval(() => window.v.asked.length);
+      const speak = (text) => j.eval(async (s) => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.getAttribute("aria-label") === "Voice chat");
+        b.click();
+        for (let i = 0; !window.v.listening() && i < 80; i++) await new Promise((r) => setTimeout(r, 25));
+        window.v.partial(s);
+        window.v.end();
+        await new Promise((r) => setTimeout(r, 400));
+      }, text);
+      await speak("Okay.");
+      j.equal(await j.eval(() => window.v.asked.length), before, "a bare yes is not sent");
+      j.equal(await j.eval(() => [...document.querySelectorAll("textarea")].find((x) => x.offsetParent).value), "Okay.", "it stays in the field");
+      await j.eval(() => { const f = [...document.querySelectorAll("textarea")].find((x) => x.offsetParent); f.value = ""; f.dispatchEvent(new Event("input", { bubbles: true })); });
+      await speak("write a poem about the sea");
+      await j.until((n) => window.v.asked.length > n, "a sentence is sent", 15000, before);
     },
   },
   {
