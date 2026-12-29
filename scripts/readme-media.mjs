@@ -218,6 +218,7 @@ async function open(ctx, name, { studio = "vector", theme = "dark", motion = fal
   const j = new Journey(page, { base: ctx.base, log() {} });
   j.name = name;
   await j.s("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
+  await j.s("Emulation.setLocaleOverride", { locale: "en-US" }); // numbers with a point on every computer
   await j.open({ studio, theme, view, prefs });
   await j.s("Emulation.setDeviceMetricsOverride", { ...view, deviceScaleFactor: WIDTH / view.width, mobile: false });
   await j.s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: motion ? "no-preference" : "reduce" }] });
@@ -230,22 +231,24 @@ async function open(ctx, name, { studio = "vector", theme = "dark", motion = fal
 
 const harbor = () => readFile(join(STORIES, "set", "photo-before.webp"));
 
-/** Creates the café's website in Code Studio, preview above and code below. */
-const website = (media) => `await tool("create_website", { name: "Café Aurora", template: "blank", files: ${JSON.stringify(siteFiles("en"))} });
+// the page of the café gets rules for narrow windows
+const NARROW = `@media (max-width: 1000px) {
+  main { grid-template-columns: 1fr; gap: 34px; padding: 40px 60px; }
+  h1 { font-size: 76px; }
+}
+`;
+
+/** Creates the café's website in Code Studio: code on the left, preview on the right, the panels at the sides closed. */
+const website = (media, files = siteFiles("en")) => `await tool("create_website", { name: "Café Aurora", template: "blank", files: ${JSON.stringify({ ...files, "css/style.css": files["css/style.css"] + NARROW })} });
   for (const [path, data] of Object.entries(${JSON.stringify(Object.fromEntries(Object.entries(media).map(([n, b]) => [n, b64(b)])))})) openfini.doc.web.create(path, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
-  await sleep(1500); await tool("set_code_layout", { layout: "bottom" }); await tool("set_viewport", { width: 1440, height: 900 }); await sleep(3000);`;
+  await sleep(1500); openfini.run("code.toggleSidebar"); openfini.dock.toggleRegion("right", true);
+  await tool("set_code_layout", { layout: "left" }); await tool("set_viewport", { width: 820, height: 800 }); await sleep(3500);`;
 
 const cafeMedia = async () => ({
   "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")),
   "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")),
   "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")),
 });
-
-const NARROW = `@media (max-width: 1000px) {
-  main { grid-template-columns: 1fr; gap: 34px; padding: 40px 60px; }
-  h1 { font-size: 76px; }
-}
-`;
 
 const PARTS = {
   /** Pixel Studio: a curve is dragged in the Adjust panel, and the photo follows. */
@@ -317,7 +320,7 @@ const PARTS = {
       await j.js(`openfini.setStudio("world"); await (await import("/src/world/host.js")).newIsle(openfini);`);
       await j.until(() => !!window.openfini.worldUI, "the island", 90000);
       await sleep(15000); // shaders compile in the background
-      await j.js(`${boardSetup(poster)} await sleep(6000);`);
+      await j.js(`${boardSetup(poster)} openfini.run("world.deselect"); openfini.run("world.anim.timeline"); await sleep(6000);`);
     });
     await window("website", { studio: "code" }, async (j) => {
       await j.js(website(await cafeMedia()));
@@ -424,19 +427,21 @@ const PARTS = {
     const j = await open(ctx, "scene", { studio: "scene" });
     await j.js(`const [{ sceneFromTemplate }, { buildTemplate }, { newScene }] = await Promise.all([import("/src/scene/templates/use.js"), import("/src/scene/templates/index.js"), import("/src/scene/host.js")]);
       const comp = await buildTemplate(${JSON.stringify(arg("--template") ?? "oneline")}, { w: 1920, h: 1080, lang: "en" });
-      newScene(openfini, { title: comp.name, model: sceneFromTemplate(comp) }); await sleep(2500);`);
+      newScene(openfini, { title: comp.name, model: sceneFromTemplate(comp) }); await sleep(1500);
+      openfini.run("scene.templates"); openfini.run("scene.zoomFit"); await sleep(6000); document.activeElement.blur(); await sleep(300);`); // the panel draws its small pictures
     const rec = new Recorder(j, ctx.enc, { quality: 0.8 });
-    const [from, to, step] = [0.4, 8, 0.1];
-    let first, last;
-    for (let t = from; t < to; t += step) {
+    const at = async (t) => {
       await j.eval((x) => window.openfini.sceneUI.seek(x), t);
       await j.settle();
       await sleep(60);
-      last = await rec.png();
-      first ??= last;
-      await rec.add(last, step * 1000);
-    }
-    await rec.close(first, last);
+      return rec.png();
+    };
+    const [from, to, step] = [1.4, 8.1, 0.1];
+    // the finished picture comes first, for people who see animations as a still
+    const last = await at(to);
+    await rec.add(last, 1000);
+    await rec.close(await at(from), last);
+    for (let t = from; t < to; t += step) await rec.add(await at(t), step * 1000);
     await rec.save("scene-template");
     await j.close();
   },
@@ -466,24 +471,22 @@ const PARTS = {
   async code(ctx) {
     const j = await open(ctx, "code", { studio: "code", theme: "light" });
     await j.js(website(await cafeMedia()));
-    // the page of the café gets rules for narrow windows, and the panels at the sides are closed
-    await j.js(`const web = openfini.doc.web; await tool("write_file", { path: "css/style.css", content: web.text("css/style.css") + ${JSON.stringify(NARROW)} });
-      openfini.run("code.toggleSidebar"); openfini.dock.toggleRegion("right", true); await tool("set_code_layout", { layout: "left" }); await tool("set_viewport", { width: 820, height: 800 }); await sleep(3500);`);
-    await j.pointer();
-    await j.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 420, y: 430, button: "none" });
-    j.mouse = { x: 420, y: 430 };
-    const rec = new Recorder(j, ctx.enc);
-    const first = await rec.png();
-    await rec.add(first, 900);
-    await rec.click(await j.eval(() => { // behind the last word of the headline
+    const word = await j.eval(() => { // behind the last word of the headline
       const line = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.includes("<h1>"));
+      line.scrollIntoView({ block: "center" });
       const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
       while (walk.nextNode()) if (walk.currentNode.data.includes("light")) break;
       const range = document.createRange();
       range.setStart(walk.currentNode, walk.currentNode.data.indexOf("light") + 5);
       const r = range.getBoundingClientRect();
       return { x: r.x, y: r.y + r.height / 2 };
-    }), 400);
+    });
+    await j.click(word);
+    await j.eval(() => { for (const el of document.querySelectorAll(".cm-scroller")) el.scrollLeft = 0; });
+    await sleep(1200);
+    const rec = new Recorder(j, ctx.enc);
+    const first = await rec.png();
+    await rec.add(first, 1100);
     for (const key of [..."\b\b\b\b\b", ..."café"]) {
       if (key === "\b") await j.key("Backspace");
       else await j.type(key);
