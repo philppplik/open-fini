@@ -152,7 +152,7 @@ export function designTools(app, ctx) {
       return [{ type: "text", text: `Page “${page.name}” ${Math.round(area.w)}×${Math.round(area.h)} px, shown at ${r.width}×${r.height}.` }, { type: "image", mime: "image/png", data: btoa(bin) }];
     }, { readOnly: true }),
 
-    tool("add_shape", "Adds a rectangle, ellipse, polygon, star or line at page coordinates (x, y = top-left; without them it goes to a free place). Returns the id and the box.", {
+    tool("add_shape", "Adds a rectangle, ellipse, polygon, star or line at page coordinates (x, y = top-left). Returns id and box.", {
       type: S.str("Shape type", { enum: ["rect", "ellipse", "polygon", "star", "line"] }),
       x: S.num("Left in page px"), y: S.num("Top in page px"), w: S.num("Width (lines: horizontal extent)"), h: S.num("Height (lines: vertical extent)"),
       x2: S.num("Line end x"), y2: S.num("Line end y"),
@@ -177,7 +177,7 @@ export function designTools(app, ctx) {
       return added(app, n, spot);
     }),
 
-    tool("add_text", "Adds a text layer. Use for headlines, labels and body copy. Width makes it a wrapping text frame; omit width for a single-line label. Without x and y it goes to a free place. Returns the id and the real box of the words.", {
+    tool("add_text", "Adds a text layer. Use for headlines, labels and body copy. Width makes it a wrapping text frame; omit width for a single-line label.", {
       text: S.str("The text (use \\n for new paragraphs)"),
       x: S.num("Left in page px"), y: S.num("Top in page px"), w: S.num("Frame width in px (wraps)", { minimum: 10 }),
       fontFamily: S.str("Font family, e.g. Inter, Georgia"), fontSize: S.num("Size in px", { minimum: 1 }), fontWeight: S.num("100-900", { minimum: 100, maximum: 900 }),
