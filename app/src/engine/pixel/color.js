@@ -7,6 +7,9 @@ export const HSL_OUT = new Float64Array(3);
 /** Output of {@link hslToRgb}: [r, g, b] on a 0..255 scale (unclamped). */
 export const RGB_OUT = new Float64Array(3);
 
+/** Color ranges by the hue of their center in degrees (Develop, Hue / Saturation). */
+export const HUE_BANDS = [["red", 0], ["orange", 30], ["yellow", 60], ["green", 120], ["aqua", 180], ["blue", 240], ["purple", 270], ["magenta", 300]];
+
 /**
  * Converts RGB bytes to HSL. The result is written to {@link HSL_OUT}.
  * @param {number} r 0..255

@@ -60,18 +60,21 @@ Undo restored the picture after every tool.
 
 ## Adjust panel
 
-| Part | Verdict | What is wrong |
+The panel was built anew for 1.4.0-beta.4 (see the [guide](../pixel-histogram.md#the-adjust-panel)). The last column
+says what was wrong before.
+
+| Part | Verdict | What was wrong |
 | --- | --- | --- |
-| Adding an adjustment | half | 42 entries as rows of pills, no icons, no order by task, no search |
-| Histogram of the picture | half | Exists as its own panel at the bottom right behind an icon; not in Adjust until an adjustment was added |
-| Curves | half | The graph works (add, drag, remove, channels, presets, picker), but hides behind a pill, sits below three rows of controls and is cut off in the half-height panel; no black and white point, no smooth way back |
-| Levels | half | Handles work; the panel cuts off the lower part |
-| Hue / Saturation, Color Balance, White Balance, Channel Mixer, Selective Color | half | Plain sliders (Selective Color: 37 controls in one list, Channel Mixer: 16, Develop: 50); no wheel, no hue graph, no choice of one color range |
-| Reset | half | Only the whole adjustment |
-| Hold to compare | half | Works per adjustment; not for all adjustments together |
-| Apply to the selected layer only | half | A hidden mode; the switch does not say what it affects |
+| Adding an adjustment | works (was half) | 42 entries as rows of pills, no icons, no order by task, no search |
+| Histogram of the picture | works (was half) | Exists as its own panel at the bottom right behind an icon; not in Adjust until an adjustment was added |
+| Curves | works (was half) | The graph works (add, drag, remove, channels, presets, picker), but hides behind a pill, sits below three rows of controls and is cut off in the half-height panel; no black and white point, no smooth way back |
+| Levels | works (was half) | Handles work; the panel cuts off the lower part |
+| Hue / Saturation, Color Balance, White Balance, Channel Mixer, Selective Color | works (was half) | Plain sliders (Selective Color: 37 controls in one list, Channel Mixer: 16, Develop: 50); no wheel, no hue graph, no choice of one color range |
+| Reset | works (was half) | Only the whole adjustment |
+| Hold to compare | works (was half) | Works per adjustment; not for all adjustments together |
+| Apply to the selected layer only | works (was half) | A hidden mode; the switch does not say what it affects |
 | Auto Levels, Auto Contrast, Auto Color | works | Add a Levels layer |
-| Edit an adjustment again | half | Double click on it in the layer list renames it; its controls show only if the Adjust tab is open |
+| Edit an adjustment again | works (was half) | Double click on it in the layer list renames it; its controls show only if the Adjust tab is open |
 
 ## Adjustments and filters
 
@@ -82,11 +85,11 @@ control only.
 | Group | Verdict | Notes |
 | --- | --- | --- |
 | Brightness / Contrast, Levels, Curves, Exposure, Shadows / Highlights | works | |
-| Hue / Saturation / Lightness, Vibrance, White Balance, Color Balance, Black & White, Channel Mixer, Invert, Threshold, Posterize, Gradient Map, Photo Filter, Selective Color, Recolor | works | Photo Filter shows a Color field that has no effect until Filter is set to Custom Color |
+| Hue / Saturation / Lightness, Vibrance, White Balance, Color Balance, Black & White, Channel Mixer, Invert, Threshold, Posterize, Gradient Map, Photo Filter, Selective Color, Recolor | works | |
 | 7 blurs, 4 sharpening filters, Median, Add Noise, Reduce Noise | works | |
 | Pixelate, Emboss, Find Edges, Oil Paint, Halftone, Vignette, Bloom, Glitch | works | Pixelate and Glitch start at the visible area and shift while scrolling |
 | Develop, Tone Mapping | works | Develop is a list of 50 controls |
-| List of smart filters | half | Filters are layers; no list with order, strength and mask per picture layer |
+| List of smart filters | works (was half) | *On this picture* in Adjust lists them with order, eye, strength and mask |
 
 ## Menus
 
