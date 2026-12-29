@@ -18,7 +18,7 @@ export const COMMANDS = [{ id: "sound.export", label: N_("Export Sound…"), ico
 
 export async function renderSong(ws, { loop = false } = {}, options) {
   const plan = compilePlan(ws.model());
-  const heard = await ws.runtime.renderOffline(plan, { from: 0, to: plan.length + TAIL * plan.rate }, options);
+  const heard = await ws.runtime.renderOffline(plan, { from: 0, to: plan.length + TAIL * plan.rate }, { sources: ws.mediaOf, ...options }); // the runtime knows the files only after the first playback
   return loop ? foldLoop(heard, plan.length) : trimEnd(heard, plan.length);
 }
 

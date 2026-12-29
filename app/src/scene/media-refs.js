@@ -37,6 +37,12 @@ export async function fingerprint(bytes) {
   return "fp1:" + Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** A video or sound that came with a path (desktop) stays in its file: the item gets path, size and fingerprint. */
+export async function referTo(item, file) {
+  if (!file.path || item.kind === "image") return item;
+  return Object.assign(item, { path: file.path, size: file.bytes.length, hash: await fingerprint(file.bytes) });
+}
+
 export const isReferenced = (md) => typeof md?.path === "string" && md.path.length > 0;
 export const isOffline = (md) => isReferenced(md) && !(md.bytes?.length > 0);
 

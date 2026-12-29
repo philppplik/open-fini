@@ -12927,5 +12927,17 @@
   "34 templates and 27 single assets for wide, vertical and square videos, with moving text, drawn paths and charts. Change words, colors and pictures, the rest moves by itself.": "34 Vorlagen und 27 einzelne Elemente für breite, hochkante und quadratische Videos, mit bewegter Schrift, gezeichneten Pfaden und Diagrammen. Du änderst Wörter, Farben und Bilder, der Rest bewegt sich von selbst.",
   "It goes to the tool it uses and then to the object, and keeps up with quick work. Several helpers have a pointer each.": "Er geht zum Werkzeug, das er benutzt, dann zum Objekt, und hält mit schneller Arbeit Schritt. Mehrere Helfer haben je einen eigenen Zeiger.",
   "Eraser, clone, healing and many more take the picture under the pointer and no longer paint on an empty layer.": "Radierer, Klonen, Reparieren und viele weitere nehmen das Bild unter dem Zeiger und malen nicht mehr auf einer leeren Ebene.",
-  "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit.": "Zettel in Rahmen lassen sich auswählen, Pfeile bleiben, wo du sie zeichnest, und Folien flackern beim Bearbeiten nicht mehr."
+  "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit.": "Zettel in Rahmen lassen sich auswählen, Pfeile bleiben, wo du sie zeichnest, und Folien flackern beim Bearbeiten nicht mehr.",
+  "“{name}” is longer than {n} minutes. The Sound Studio cannot open files of that length yet.": "„{name}“ ist länger als {n} Minuten. So lange Dateien kann das Sound Studio noch nicht öffnen.",
+  "Add Recording": "Aufnahme hinzufügen",
+  "Its sound format is not supported here, or the file is damaged. Save it as MP3 or WAV with the program it comes from and open it again.": "Das Tonformat wird hier nicht unterstützt, oder die Datei ist beschädigt. Speichere sie in dem Programm, aus dem sie stammt, als MP3 oder WAV und öffne sie dann noch einmal.",
+  "Its video format is not supported here, or the file is damaged. Save it as MP4 (H.264) with the program it comes from and open it again.": "Das Videoformat wird hier nicht unterstützt, oder die Datei ist beschädigt. Speichere sie in dem Programm, aus dem sie stammt, als MP4 (H.264) und öffne sie dann noch einmal.",
+  "Music and recordings": "Musik und Aufnahmen",
+  "Open “{name}”": "„{name}“ öffnen",
+  "Open in Scene Studio": "Im Scene Studio öffnen",
+  "Opens as a film in the Scene Studio.": "Öffnet sich als Film im Scene Studio.",
+  "Opens as a song in the Sound Studio.": "Öffnet sich als Song im Sound Studio.",
+  "The Sound Studio opens music and recordings. It is a preview and is switched off.": "Musik und Aufnahmen öffnet das Sound Studio. Es ist eine Vorschau und ausgeschaltet.",
+  "This computer cannot play “{name}”": "Dieser Computer kann „{name}“ nicht abspielen",
+  "Videos": "Videos"
 }

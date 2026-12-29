@@ -24,7 +24,7 @@ import { sourceTime } from "./evaluate.js";
 import { createCompositor, contentGeom } from "./render.js";
 import { resizeSeq } from "./format.js";
 import { createMediaStore, probeMedia, mediaKind } from "./media.js";
-import { fingerprint, isOffline, isReferenced, resolveMedia, matchFolder, sameFile, baseName, joinPath } from "./media-refs.js";
+import { isOffline, isReferenced, referTo, resolveMedia, matchFolder, sameFile, baseName, joinPath } from "./media-refs.js";
 import { createAudioEngine } from "./audio.js";
 import { createTimeline } from "./timeline.js";
 import { createInspector } from "./inspector.js";
@@ -109,10 +109,6 @@ export function mountScene(host, doc, app) {
   // the project stores their paths; their bytes are read when the scene opens. `refs.busy` while that runs,
   // `refs.changed` = items whose file exists but is not the same file any more.
   const refs = { busy: false, changed: new Set() };
-  async function referTo(item, f) {
-    if (!f.path || !platform.isDesktop || !platform.readFile || item.kind === "image") return item;
-    return Object.assign(item, { path: f.path, size: f.bytes.length, hash: await fingerprint(f.bytes) });
-  }
   function mediaFound() {
     peaks.clear();
     binKey = "";

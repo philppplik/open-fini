@@ -101,7 +101,7 @@ export async function openDroppedFiles(app, list) {
   }
   for (const { file } of rest) {
     try {
-      await app.openFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type });
+      await app.openFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type, dropped: true });
     } catch (err) {
       app.toast(err.message, "danger", 6000);
     }

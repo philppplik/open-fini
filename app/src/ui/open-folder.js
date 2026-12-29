@@ -234,7 +234,7 @@ export function installDropToOpen(app) {
         if (list.some((e) => /\.(zip|html?)$/i.test(e.path))) return await (await import("./open-drop.js")).openDroppedFiles(app, list);
         for (const { file } of list) {
           const bytes = new Uint8Array(await file.arrayBuffer());
-          await app.openFile({ name: file.name, bytes, mime: file.type });
+          await app.openFile({ name: file.name, bytes, mime: file.type, dropped: true });
         }
       } catch (err) {
         app.toast(err.message, "danger", 6000);
