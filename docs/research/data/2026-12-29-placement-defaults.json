@@ -1,0 +1,382 @@
+[
+ {
+  "studio": "vector",
+  "probe": "three",
+  "what": "shape",
+  "tool": "add_shape",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "vector",
+  "probe": "three",
+  "what": "text",
+  "tool": "add_text",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "vector",
+  "probe": "long",
+  "tool": "add_text",
+  "box": {
+   "x": 0,
+   "y": 0,
+   "w": 2081.25,
+   "h": 60
+  },
+  "words": {
+   "x": 0,
+   "y": 0,
+   "w": 2081.25,
+   "h": 60
+  },
+  "sticksOutOfBox": 0,
+  "sticksOutOfPage": 161.3,
+  "answerWarns": false
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "centered on the page",
+  "how": "one plan",
+  "error": 405.2
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "centered on the page",
+  "how": "single calls",
+  "error": 0
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "box 24 px below a text",
+  "how": "one plan",
+  "error": -150
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "box 24 px below a text",
+  "how": "single calls",
+  "error": 0
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "centered again after a new font size",
+  "how": "one plan",
+  "error": 405.2
+ },
+ {
+  "studio": "vector",
+  "probe": "plan",
+  "what": "centered again after a new font size",
+  "how": "single calls",
+  "error": 0
+ },
+ {
+  "studio": "layout",
+  "probe": "three",
+  "what": "table",
+  "tool": "add_table",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    1100,
+    1720
+   ],
+   [
+    1100,
+    1720
+   ],
+   [
+    1100,
+    1720
+   ]
+  ],
+  "answerSaysWhere": true
+ },
+ {
+  "studio": "slides",
+  "probe": "three",
+  "what": "shape",
+  "tool": "slides_add_shape",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    380,
+    210
+   ],
+   [
+    380,
+    210
+   ],
+   [
+    380,
+    210
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "slides",
+  "probe": "three",
+  "what": "text",
+  "tool": "slides_add_shape",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    380,
+    210
+   ],
+   [
+    380,
+    210
+   ],
+   [
+    380,
+    210
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "slides",
+  "probe": "long",
+  "tool": "slides_add_shape",
+  "box": {
+   "x": 380,
+   "y": 210,
+   "w": 200,
+   "h": 120
+  },
+  "words": {
+   "x": 389.6,
+   "y": 214.8,
+   "w": 178.19,
+   "h": 403.2
+  },
+  "sticksOutOfBox": 288,
+  "sticksOutOfPage": 78,
+  "answerWarns": false
+ },
+ {
+  "studio": "board",
+  "probe": "three",
+  "what": "diagram",
+  "tool": "board_add_diagram",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    -25,
+    30
+   ],
+   [
+    -25,
+    30
+   ],
+   [
+    -25,
+    30
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "board",
+  "probe": "long",
+  "tool": "board_add_sticky",
+  "box": {
+   "x": 0,
+   "y": 0,
+   "w": 200,
+   "h": 200
+  },
+  "words": {
+   "x": 15.8,
+   "y": 25,
+   "w": 168.4,
+   "h": 150
+  },
+  "sticksOutOfBox": 0,
+  "sticksOutOfPage": 0,
+  "answerWarns": false
+ },
+ {
+  "studio": "board",
+  "probe": "long",
+  "error": "EBUSY: resource busy or locked, open 'C:\\Users\\p\\AppData\\Local\\Temp\\ofini-shots-VcAbbS\\DevToolsActivePort'"
+ },
+ {
+  "studio": "proto",
+  "probe": "three",
+  "what": "shape",
+  "tool": "proto_create",
+  "pairsOnEachOther": 0,
+  "of": 3,
+  "at": [
+   [
+    490,
+    0
+   ],
+   [
+    690,
+    0
+   ],
+   [
+    890,
+    0
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "proto",
+  "probe": "three",
+  "what": "shape in the phone",
+  "tool": "proto_create",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "proto",
+  "probe": "long",
+  "tool": "proto_create",
+  "box": {
+   "x": 0,
+   "y": 0,
+   "w": 693.75,
+   "h": 24
+  },
+  "words": {
+   "x": 0,
+   "y": 0,
+   "w": 693.75,
+   "h": 24
+  },
+  "sticksOutOfBox": 0,
+  "sticksOutOfPage": 303.8,
+  "answerWarns": false
+ },
+ {
+  "studio": "scene",
+  "probe": "three",
+  "what": "title",
+  "tool": "scene_title",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    829.43,
+    422.05
+   ],
+   [
+    824.51,
+    422.05
+   ],
+   [
+    771.15,
+    422.05
+   ]
+  ],
+  "answerSaysWhere": false
+ },
+ {
+  "studio": "scene",
+  "probe": "long",
+  "tool": "scene_title",
+  "box": {
+   "x": -1968.64,
+   "y": 422.05,
+   "w": 5857.28,
+   "h": 149.5
+  },
+  "words": {
+   "x": -1968.64,
+   "y": 422.05,
+   "w": 5857.28,
+   "h": 149.5
+  },
+  "sticksOutOfBox": 0,
+  "sticksOutOfPage": 1968.6,
+  "answerWarns": false
+ },
+ {
+  "studio": "world",
+  "probe": "three",
+  "what": "object",
+  "tool": "world_create",
+  "pairsOnEachOther": 3,
+  "of": 3,
+  "at": [
+   [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   [
+    -0.5,
+    -0.5,
+    -0.5
+   ]
+  ],
+  "answerSaysWhere": true
+ }
+]

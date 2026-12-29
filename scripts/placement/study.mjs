@@ -65,7 +65,7 @@ async function measureAll(root, out) {
   }
   for (const r of results) {
     const bad = r.wanted.filter((w) => w.error == null || w.error > 1);
-    console.log(`${r.job.padEnd(16)} ${r.wanted.length - bad.length}/${r.wanted.length} relations, ${r.steps} steps, overlaps ${r.overlaps ?? "-"}, spill ${r.spill?.length ?? "-"}, outside ${r.outside?.length ?? "-"}, aligned ${r.aligned ?? "-"} %, near ${r.nearMiss ?? "-"}, uneven ${r.uneven ?? "-"}${bad.length ? `\n    ${bad.map((w) => `${w.relation}: ${w.error ?? "missing"} ${w.error == null ? "" : w.unit}`).join("\n    ")}` : ""}`);
+    console.log(`${r.job.padEnd(16)} ${r.wanted.length - bad.length}/${r.wanted.length} relations, ${r.steps} steps, overlaps ${r.overlaps ?? "-"}, spill ${r.spill?.length ?? "-"}, outside ${r.outside?.length ?? "-"}, aligned ${r.aligned ?? "-"} %, near ${r.nearMiss ?? "-"}, arrows through ${r.through?.length ?? "-"}, uneven ${r.uneven ?? "-"}${bad.length ? `\n    ${bad.map((w) => `${w.relation}: ${w.error ?? "missing"} ${w.error == null ? "" : w.unit}`).join("\n    ")}` : ""}`);
   }
   if (out) writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`);
 }

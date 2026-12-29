@@ -4,6 +4,7 @@
 //   outside    elements that leave the page, px beyond the edge
 //   aligned    share of elements with an edge or middle on the same line as another one (or the middle of the page)
 //   nearMiss   elements that miss such a line by 0.5 to 4 px and are on no other line
+//   through    arrows that run across a shape they do not belong to, and arrow labels that lie on other words
 //   uneven     rows and columns of three or more like elements: largest gap minus smallest gap, px
 const LINES = ["line", "arrow", "pen", "highlighter"];
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -62,6 +63,28 @@ export function measure({ space, items, screens }, { allow = () => false } = {})
     else if (best <= 4) (near++, misses.push({ what: i.text?.slice(0, 30) || i.name || i.type, px: r1(best) }));
   }
 
+  const hits = (p, q, b) => { // does the line from p to q cross the box, a little inside its edge?
+    let [t0, t1] = [0, 1];
+    for (const [k, lo, hi] of [[0, b.x + 4, right(b) - 4], [1, b.y + 4, bottom(b) - 4]]) {
+      const d = q[k] - p[k];
+      if (Math.abs(d) < 1e-9) {
+        if (p[k] < lo || p[k] > hi) return false;
+        continue;
+      }
+      const [u, v] = [(lo - p[k]) / d, (hi - p[k]) / d].sort((x, y) => x - y);
+      [t0, t1] = [Math.max(t0, u), Math.min(t1, v)];
+    }
+    return t0 < t1;
+  };
+  const arrows = items.filter((i) => i.link && i.points);
+  const through = [];
+  for (const a of arrows) {
+    const name = a.text || "arrow";
+    const others = list.filter((i) => i.type !== "frame" && (i.page ?? 0) === (a.page ?? 0));
+    for (const i of others) if (!a.link.includes(i.id) && a.points.slice(1).some((q, k) => hits(a.points[k], q, i.box))) through.push({ arrow: name, across: i.text || i.name || i.type });
+    if (a.ink) for (const i of [...others, ...arrows]) if (i !== a && i.ink && ((c) => c.w > 1 && c.h > 1)(cut(a.ink, i.ink)) && !(arrows.includes(i) && i.id < a.id)) through.push({ label: name, on: i.text });
+  }
+
   const uneven = [];
   for (const [pos, size, cross, other] of [["x", "w", "y", "h"], ["y", "h", "x", "w"]]) {
     const rows = [];
@@ -73,9 +96,12 @@ export function measure({ space, items, screens }, { allow = () => false } = {})
     }
     for (const row of rows.filter((r) => r.length >= 3)) {
       const s = row.map(seen).sort((a, b) => a[pos] - b[pos]);
+      // something else stands between two of them: it is not a row of three like things
+      const between = (a, b) => parts.some((i) => !row.includes(i) && i.text && seen(i)[pos] >= a[pos] + a[size] - 1 && seen(i)[pos] + seen(i)[size] <= b[pos] + 1 && cut({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(right(a), right(b)) - Math.min(a.x, b.x), h: Math.max(bottom(a), bottom(b)) - Math.min(a.y, b.y) }, seen(i)).w > 0);
+      if (s.slice(1).some((b, k) => between(s[k], b))) continue;
       const gaps = s.slice(1).map((b, k) => r1(b[pos] - s[k][pos] - s[k][size]));
       if (gaps.every((g) => g > -1)) uneven.push(r1(Math.max(...gaps) - Math.min(...gaps)));
     }
   }
-  return { elements: parts.length, overlaps: pairs.length, overlapArea: r1(pairs.reduce((s, p) => s + p.area, 0)), pairs, spill, outside, aligned: parts.length ? r1((exact / parts.length) * 100) : null, nearMiss: near, misses, rows: uneven.length, uneven: uneven.length ? Math.max(...uneven) : null };
+  return { elements: parts.length, overlaps: pairs.length, overlapArea: r1(pairs.reduce((s, p) => s + p.area, 0)), pairs, spill, outside, aligned: parts.length ? r1((exact / parts.length) * 100) : null, nearMiss: near, misses, through, rows: uneven.length, uneven: uneven.length ? Math.max(...uneven) : null };
 }

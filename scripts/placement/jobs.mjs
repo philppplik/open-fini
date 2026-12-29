@@ -26,7 +26,6 @@ const gapsOf = (list, axis) => {
   const l = [...list].sort((a, b) => a[p] - b[p]);
   return l.slice(1).map((b, i) => b[p] - l[i][p] - l[i][s]);
 };
-const inkOf = (i) => i?.ink || i?.box;
 
 export const JOBS = [
   {
@@ -160,5 +159,20 @@ export const JOBS = [
       return [["plate in the middle of the table", p && t ? cm(Math.max(off(m(p, 0), m(t, 0)), off(m(p, 2), m(t, 2)))) : null, "cm"], ["plate stands on the table", p && t ? cm(off(p[0][1], t[1][1])) : null, "cm"], ["cup stands on the table", c && t ? cm(off(c[0][1], t[1][1])) : null, "cm"], ["book stands on the table", b && t ? cm(off(b[0][1], t[1][1])) : null, "cm"], ["5 cm between plate and cup", c && p ? cm(off(c[0][0] - p[1][0], 0.05)) : null, "cm"], ["5 cm between book and plate", b && p ? cm(off(p[0][0] - b[1][0], 0.05)) : null, "cm"], ["in one line", p && c && b ? cm(spread([m(p, 2), m(c, 2), m(b, 2)])) : null, "cm"]];
     },
   },
+  // Open requests, the way people really ask: no numbers, more things on the page. Only the general numbers of measure.mjs count.
+  {
+    id: "open-festival", studio: "vector", start: { kind: "vector", args: ["--size", "1080x1350"] },
+    request: "Make a poster for our street festival “Lindenfest” on Saturday, June 20. Program: 2 pm Children’s circus (Meadow), 3 pm Brass band Rhine Brass (Main stage), 4 pm Pottery workshop (Courtyard), 5 pm Poetry slam (Library), 6 pm Folk dance for everyone (Main stage), 7 pm Dinner at the long table (Lime Street), 9 pm The Night Owls live (Main stage), 11 pm Fire show (Meadow). Three sponsors: City Bakery, Lind Bicycles, Rhine Bank. Address: Lime Street 4 to 20, and lindenfest.example. It should look like a designer made it.",
+    wanted: () => [],
+  },
+  {
+    id: "open-plans", studio: "slides", start: { kind: "slides" },
+    request: "Turn the slide of this presentation into an overview of our three plans. Basic, 9 euros a month: 1 person, 10 projects, help by email, 5 GB of storage. Team, 29 euros a month, our recommendation: up to 10 people, unlimited projects, help by chat within one working day, 200 GB of storage, shared libraries. Company, 99 euros a month: unlimited people, a contact person of your own, single sign-on, 2 TB of storage, contract and invoice once a year. Below them a note: All plans can be canceled every month, prices without value-added tax. It should look like a designer made it.",
+    wanted: () => [],
+  },
+  {
+    id: "open-returns", studio: "board", start: { kind: "board" },
+    request: "Draw on this whiteboard how a return works in our shop, so that new people understand it: the customer fills in the return form, the shop checks whether the 30 days are over. If yes, the customer gets a friendly refusal. If no, the shop sends a label, the customer sends the parcel, the warehouse checks the goods. If they are damaged, the shop asks the customer for photos and decides about a part of the money. If they are fine, the warehouse puts them back on the shelf and the shop pays the money back within three working days. At the end the customer gets an email with a voucher. Show who does what: customer, shop, warehouse.",
+    wanted: () => [],
+  },
 ];
-void inkOf;
