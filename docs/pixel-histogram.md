@@ -94,7 +94,7 @@ with a line for the result.
 * **Hue / Saturation / Lightness** has a graph with a point for each of eight color ranges and tabs for the three values.
   Drag a point, choose a range by its color, or click a color in the picture and drag up or down. The first swatch
   changes all colors. Ranges are stored as `ranges`, for example `{ "blue": [0, 40, -10] }`, only when used. Versions
-  before 1.4.0-beta.4 show the layer without its ranges but keep them when they save; *Reset* there removes them.
+  before 1.4.0-beta.5 show the layer without its ranges but keep them when they save; *Reset* there removes them.
 
 ## Other adjustments
 

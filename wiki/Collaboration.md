@@ -6,12 +6,14 @@ OpenFini rooms let people work together without an account and without an OpenFi
 
 | Live in a room | Not live (by design in this release) |
 | --- | --- |
-| Chat: messages, @mentions, replies, threads, reactions, edit and delete, typing indicator, links that jump to a layer, page or code line | Simultaneous editing of the **same** document: there is no merge. Members share **snapshots** ("Share this document", "Send to room") and choose *Open*, *Open as copy* or *Update my copy* (a version of the old copy is saved first) |
-| Files: encrypted, chunked, up to 25 MB, allow-listed types, never opened automatically | Edits of another member do not appear in your copy until they share a new snapshot |
+| Chat: messages, @mentions, replies, threads, reactions, edit and delete, typing indicator, links that jump to a layer, page or code line | **Edit together** (beta) covers documents shared *live*, not every kind: a World scene, for example, cannot be edited together, and the room says so. Other documents are shared as **snapshots** ("Share this document", "Send to room") and choose *Open*, *Open as copy* or *Update my copy* (a version of the old copy is saved first) |
+| Files: encrypted, chunked, up to 25 MB, allow-listed types, never opened automatically | In a snapshot, edits of another member do not appear in your copy until they share a new one |
 | Activity feed generated from each member's own edits (can be turned off) | |
 | Comments on layers, pages, text and code lines, synced between members who have the same document open | Comments written before you joined are only in documents you share |
 | Presence: pointer with name and tool, selection halos, carets in the Code and Office editors, studio, document and page | Presence inside the Vibe studio (it shows the studio only) |
 | Follow a member's studio, document, page and viewport (`Esc` or moving the canvas stops) | Following inside the Office editor |
+
+**When the connection is gone** you can go on working in a live document: your work is sent when the connection is back, and a message says what came together. If two people changed the same thing and only one change can stay, both versions are kept under *Versions*. The Code Studio does not have this yet. Undo takes back only your own changes.
 
 Comments and versions also work **without** a room: comments are saved in the document, versions are snapshots on this device.
 
