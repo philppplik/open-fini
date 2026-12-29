@@ -31,6 +31,7 @@ export function mountLibrary(ws) {
     return h("div.of-library__row", b, listen);
   };
   function heard() {
+    again.style.visibility = preview.playing ? "" : "hidden"; // only with something to hear; it keeps its place
     again.setAttribute("aria-pressed", String(preview.loop));
     again.classList.toggle("active", preview.loop);
     for (const i of items) {

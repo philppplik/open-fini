@@ -6,6 +6,8 @@ Make beats and songs with pads, a step grid, a timeline and a mixing desk. The s
 - **Start** from a song that already plays, from a beat, or by opening an MP3 or WAV file.
 - **Listen first:** the small play button next to a pattern or drum kit plays it in the tempo of your song.
 - **Beat to song:** *Make a Song from This* builds intro, verses, choruses and an end.
+- **Loop:** one button repeats the whole song or a part without end and without a gap (**L**). It is saved with the song.
+- **Restart Audio:** when the sound is gone, for example after unplugging headphones, OpenFini starts it again or offers one button.
 - **Timeline:** move, trim, split, fade, crossfade, loop and automate, by mouse, touch or keyboard.
 - **Mixing desk:** faders, levels, mute, solo, effects, sends, buses and a limiter on the master.
 - **Recordings:** drop audio files where they should start.

@@ -137,7 +137,7 @@ export function mountTransport(ws) {
     if (now - spoken > 250) {
       spoken = now;
       const { lufs } = ws.runtime.meters().master;
-      loud.textContent = lufs === null || lufs === undefined || lufs < -60 ? "– LUFS" : `${lufs.toFixed(1).replace("-", "−")} LUFS`;
+      loud.textContent = lufs === null || lufs === undefined || lufs < -60 ? "– LUFS" : [lufs.toFixed(1).replace("-", "−"), "LUFS"].join(" ");
     }
     const { state, problem, active } = ws.transport;
     const key = `${state}/${problem}`;
