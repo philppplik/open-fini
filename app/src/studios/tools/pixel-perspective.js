@@ -6,7 +6,7 @@ import { Tool } from "../../core/tool.js";
 import { createCanvas, ctx2d } from "../../core/doc.js";
 import { createNode } from "../../core/nodes.js";
 import { rasterizeNodes } from "../../core/raster.js";
-import { button } from "../../ui/controls.js";
+import { button, withoutPill } from "../../ui/controls.js";
 import { N_, t } from "../../i18n/index.js";
 import { h } from "../../core/util.js";
 
@@ -84,7 +84,7 @@ export class PerspectiveCropTool extends Tool {
     app.setTool("move");
   }
   contextBar() {
-    return h("div.of-row.of-inline", button(N_("Apply crop"), () => this.apply(), { variant: "primary" }), button(N_("Cancel"), () => this.app.setTool("move")));
+    return h("div.of-row.of-inline", ...withoutPill(this.app, () => [button(N_("Apply crop"), () => this.apply(), { variant: "primary" }), button(N_("Cancel"), () => this.app.setTool("move"))]));
   }
   pillState() {
     return this.quad ? { key: N_("Perspective crop"), actions: [{ id: "apply", label: "Apply", key: "Enter", primary: true }, { id: "cancel", label: "Cancel", key: "Escape" }] } : null;

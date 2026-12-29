@@ -46,7 +46,7 @@ Rules that explain most of the code:
 | Extensions + SDK | `app/src/extensions/`, `app/src/ui/extensions/`, `sdk/`, `extensions/` (bundled) | [extensions.md](extensions.md), [bundled-extensions.md](bundled-extensions.md) |
 | VS Code extensions (Open VSX, `.vsix`, `vscode` API shim) | pure `app/src/vscode/`, UI `app/src/ui/extensions/vscode*.js` | [vscode-extensions.md](vscode-extensions.md), [ADR 0012](adr/0012-vscode-extensions.md) |
 | Figma plugins in Proto (`figma.*` API, sandbox, manifests) | pure `app/src/engine/proto/plugins/`, app `app/src/proto/plugins/host.js` | [figma-plugins.md](figma-plugins.md), [ADR 0034 amendment B](adr/0034-proto-studio.md#amendment-b-2026-11-26-figma-plugin-compatibility-layer) |
-| Themes, onboarding, command palette | `app/src/ui/themes.js`, `tour*.js`, `command-palette.js` | [themes.md](themes.md), [design-system.md](design-system.md) |
+| Themes, onboarding, command palette | `app/src/ui/themes.js`, `tour*.js`, `guide/` ([show-me.md](show-me.md)), `command-palette.js` | [themes.md](themes.md), [design-system.md](design-system.md) |
 | Settings and customization | `app/src/ui/settings-dialog.js`, `app/src/customize/` | [settings.md](settings.md), [customization.md](customization.md) |
 | Context menus | `app/src/ui/context-menu/` | [context-menus.md](context-menus.md) |
 | i18n | `app/src/i18n/` | [i18n.md](i18n.md), [i18n-glossary.md](i18n-glossary.md) |

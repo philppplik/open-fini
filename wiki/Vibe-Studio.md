@@ -38,6 +38,8 @@ Chats keep running when you switch away. The chat list shows a spinner (working)
 
 For bigger jobs the assistant can start **sub-agents** (`spawn_agent`): parallel child runs with their own context and only the tools they were given. Limits: three at a time per chat, 12 steps each, 80 steps per request, depth 2. Stopping the chat stops its agents.
 
+The assistant gets a short list of tools that fits what is open and looks up the rest. If it says that something is done but nothing changed, it is asked once to do the work, and otherwise the chat says that nothing was changed.
+
 An *AI is ...* **progress pill** in every other studio shows what the AI is doing, with Stop and a click to open the chat.
 
 ## Right-click AI

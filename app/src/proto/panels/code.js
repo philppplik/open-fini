@@ -8,7 +8,7 @@
 //   downloadCode(ws, { format, ids }) → Promise     exports and saves a ZIP
 //   downloadPrototype(ws) → Promise                 exports the prototype as one offline HTML file and saves it
 import { h } from "../../core/util.js";
-import { t, tm } from "../../i18n/index.js";
+import { t, tm, N_ } from "../../i18n/index.js";
 import { createLinkSection } from "./link.js";
 
 const codegen = () => import("../../engine/proto/codegen/index.js");
@@ -43,30 +43,43 @@ function scopeOf(ws, ids) {
   return sel.length ? { ids: sel } : { page: ws.page };
 }
 
-/** Exports and saves a ZIP of every file (assets included). */
+/** Asks for the format and the name, then saves a ZIP of every file (assets included). */
 export async function downloadCode(ws, { format, ids = null } = {}) {
-  const [{ exportCode, zipEntries }, { zipSync }, { platform }, { downloadName }] = await Promise.all([codegen(), import("../../../vendor/fflate/fflate.js"), import("../../platform/index.js"), import("../../core/util.js")]);
+  const { askExport } = await import("../../ui/export-ask.js");
   const m = ws.model();
-  const res = await exportCode(m, { format, ...scopeOf(ws, ids) });
-  const bytes = zipSync(zipEntries(res), { level: 6 });
   const sel = scopeOf(ws, ids);
   const name = sel.ids?.length === 1 ? m.nodes[sel.ids[0]]?.name : m.pages[ws.page]?.name || m.meta?.title;
-  return platform.saveFile({ suggestedName: downloadName(`${name || "design"} ${format}`, "zip"), bytes, mime: "application/zip", filters: [{ name: "ZIP", extensions: ["zip"] }] });
+  return askExport(ws.app, {
+    title: N_("Export code"),
+    name: name || "design",
+    formats: FORMATS.map((id) => ({ id, label: LABELS[id], ext: "zip", mime: "application/zip", filter: "ZIP", hint: N_("Exports the selected layers, or the page, as code with their components, variables and images.") })),
+    format,
+    async make(st) {
+      const [{ exportCode, zipEntries }, { zipSync }] = await Promise.all([codegen(), import("../../../vendor/fflate/fflate.js")]);
+      return { bytes: zipSync(zipEntries(await exportCode(m, { format: st.format, ...sel })), { level: 6 }) };
+    },
+  });
 }
 
 /**
- * Exports the prototype as one offline HTML file (engine/proto/prototype-html.js) and saves it. It starts with the
- * current page's first flow (every flow of the design is in the file's flow picker).
+ * Asks for the name, then saves the prototype as one offline HTML file (engine/proto/prototype-html.js). It starts with
+ * the current page's first flow (every flow of the design is in the file's flow picker).
  */
 export async function downloadPrototype(ws) {
-  const [{ exportPrototype }, { platform }, { downloadName }] = await Promise.all([import("../../engine/proto/prototype-html.js"), import("../../platform/index.js"), import("../../core/util.js")]);
+  const { askExport } = await import("../../ui/export-ask.js");
   const m = ws.model();
-  const flow = (m.pages[ws.page]?.flows || []).find((f) => f && m.nodes[f.start]) || null;
-  const labels = { flow: t("proto.flow", "Flow"), back: t("Back"), restart: t("Restart"), current: t("Current frame"), prototype: t("Prototype"), empty: t("There is no frame to play."), noscript: t("This prototype needs JavaScript to play.") };
-  const res = await exportPrototype(m, { flow: flow?.id, title: m.meta?.title || undefined, labels });
-  for (const w of res.warnings.slice(0, 3)) ws.app?.toast?.(w.message, "warning", 5000);
-  const bytes = new TextEncoder().encode(res.files[0].text);
-  return platform.saveFile({ suggestedName: downloadName(`${m.meta?.title || "design"} prototype`, "html"), bytes, mime: "text/html", filters: [{ name: "HTML", extensions: ["html"] }] });
+  return askExport(ws.app, {
+    title: N_("Export prototype"),
+    name: `${m.meta?.title || "design"} prototype`,
+    formats: [{ id: "html", label: "HTML", ext: "html", mime: "text/html", hint: N_("One file that plays in every browser, also without the internet.") }],
+    async make() {
+      const { exportPrototype } = await import("../../engine/proto/prototype-html.js");
+      const flow = (m.pages[ws.page]?.flows || []).find((f) => f && m.nodes[f.start]) || null;
+      const labels = { flow: t("proto.flow", "Flow"), back: t("Back"), restart: t("Restart"), current: t("Current frame"), prototype: t("Prototype"), empty: t("There is no frame to play."), noscript: t("This prototype needs JavaScript to play.") };
+      const res = await exportPrototype(m, { flow: flow?.id, title: m.meta?.title || undefined, labels });
+      return { bytes: new TextEncoder().encode(res.files[0].text), notes: res.warnings.slice(0, 3).map((w) => w.message) };
+    },
+  });
 }
 
 async function copyText(ws, text) {

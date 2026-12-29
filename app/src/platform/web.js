@@ -130,6 +130,7 @@ export const platform = {
     // `bytesFor(name)` produces the content after the user picked the file name (the type decides the format)
     let blob = bytes == null ? null : toBlob(bytes, mime || mimeFromName(suggestedName));
     const make = async (name) => (bytesFor ? toBlob(await bytesFor(name), mimeFromName(name)) : blob);
+    let failed = null;
     if (typeof window.showSaveFilePicker === "function") {
       try {
         const types = pickerTypes(filters);
@@ -137,12 +138,20 @@ export const platform = {
           suggestedName,
           ...(types.length > 0 ? { types } : {}),
         });
+        let content;
+        try {
+          content = await make(handle.name);
+        } catch (err) {
+          failed = err;
+          throw err;
+        }
         const writable = await handle.createWritable();
-        await writable.write(await make(handle.name));
+        await writable.write(content);
         await writable.close();
         return { name: handle.name, handle };
       } catch (err) {
         if (isAbort(err)) return null;
+        if (failed) throw failed; // the content could not be made: a download would not help
         if (err?.name === "QuotaExceededError") throw new Error("There is not enough space on the disk.", { cause: err }); // a download would fail too
         // No user activation, sandboxed frame, ...: fall through to a download.
       }

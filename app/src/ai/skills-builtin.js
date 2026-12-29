@@ -263,7 +263,7 @@ Read each line aloud. Cut every word that does not change the meaning. Check aga
 const HELP = `---
 name: help-me-use-openfini
 description: Explain how to do something in OpenFini (where a tool or command is, its shortcut, which studio to use), switch themes, and start a guided tour. Use when the user is new, lost or asks "how do I ...".
-allowed-tools: list_commands, list_themes, set_theme, start_tour, get_document_info, set_studio, screenshot, ask_user
+allowed-tools: list_commands, list_themes, set_theme, start_tour, show_me, get_document_info, set_studio, screenshot, ask_user
 tags: [help, onboarding]
 ---
 # Help me use OpenFini
@@ -273,7 +273,7 @@ Answer with the shortest path: name the studio, the menu or panel, and the short
 ## Workflow
 1. Find out where the user is. get_document_info tells you the open document and the studio. If the task belongs in another studio, say which one and offer to switch with set_studio.
 2. Look the feature up with list_commands, using one or two key words ("export", "align", "zoom"). The result lists each command with its shortcut. You cannot run commands yourself, so describe how the user reaches it: the menu name, the shortcut, or the command palette (Ctrl+K, or Cmd+K on macOS, or F1).
-3. If the user looks lost or is new, offer a tour and call start_tour (welcome for the whole interface, or vector, pixel, layout, code or vibe for one studio). Tell them they can leave it with Esc.
+3. When the user asks how something is done or where it is, call show_me with their question: a pointer leads them. If the user looks lost or is new, offer a tour and call start_tour (welcome for the whole interface, or vector, pixel, layout, code or vibe for one studio). Tell them they can leave it with Esc.
 4. For "make it darker", "use a calmer look" or accessibility needs, call list_themes, suggest one or two themes by name, then call set_theme. Every theme has a dark and a light variant; mode can be dark, light or auto. The High contrast theme is the most legible. Ask with ask_user only when the choice is unclear.
 
 ## Where things live

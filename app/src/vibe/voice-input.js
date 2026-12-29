@@ -16,11 +16,17 @@ export const PROBLEMS = {
   none: N_("This browser cannot turn speech into text. Type what to do, or use Chrome, Edge or Safari for voice."),
   off: N_("Speech input is switched off in the settings."),
   offline: N_("Speech recognition did not answer. It needs the internet in this browser. Check the connection, or type what to do."),
+  refused: N_("The online speech service did not accept the request, although you are online. This is a known fault of some versions of Edge and of the Windows web view, not of your microphone. Type what to do, or try again."),
   offlineMode: N_("Offline mode is on, and this browser needs an online service to understand speech. Type what to do, or switch offline mode off."),
   failed: N_("Listening did not work. Try again, or type what to do."),
   silence: N_("I heard nothing. Press the microphone and speak, or type what to do."),
 };
 const CODES = { "not-allowed": "denied", "service-not-allowed": "offline", "audio-capture": "nomic", network: "offline", "language-not-supported": "none" };
+/** The entry of PROBLEMS for an error of the recognizer. */
+export function problemOf(err, online = globalThis.navigator?.onLine !== false) {
+  if (err?.code === "network" && online) return "refused";
+  return CODES[err?.code] || (/denied/i.test(err?.message) ? "denied" : "failed");
+}
 const QUIET_MS = 120_000; // an open microphone nobody speaks into goes off
 
 export function createVoiceInput({ settings, lang, onHear, onState, onProblem }) {
@@ -73,7 +79,7 @@ export function createVoiceInput({ settings, lang, onHear, onState, onProblem })
           if (my !== run) return;
           if (err.code === "no-speech" || err.code === "aborted") return; // the end follows
           stop();
-          onProblem(CODES[err.code] || (/denied/i.test(err.message) ? "denied" : "failed"));
+          onProblem(problemOf(err));
         },
         onEnd: () => {
           ended = true;

@@ -6,7 +6,7 @@ import { createCanvas, ctx2d } from "../../core/doc.js";
 import { homography, applyH } from "../../engine/pixel/transform3d.js";
 import { transformSource, meshForParams, transformLayer3d } from "./transform3d-ops.js";
 import { toolTarget } from "./pixel-target.js";
-import { N_ } from "../../i18n/index.js";
+import { t as tr, N_ } from "../../i18n/index.js";
 
 const PARAM_KEYS = ["rotateX", "rotateY", "rotateZ", "distance", "skewX", "skewY", "grid"];
 
@@ -42,10 +42,23 @@ export class Transform3DImpl {
       g.drawImage(sel, -rect.x, -rect.y);
     }
     this.piece = piece;
+    // on screen the layer shows only what stays where it is, so that the preview has nothing behind it
+    const rest = createCanvas(t.canvas.width, t.canvas.height);
+    if (sel) {
+      const r = ctx2d(rest);
+      r.drawImage(t.canvas, 0, 0);
+      r.globalCompositeOperation = "destination-out";
+      r.drawImage(sel, 0, 0);
+    }
+    this.state = this.app.state;
+    this.state.swap = { source: t.canvas, shown: rest };
+    this.app.requestRender();
     this.#rebuild();
   }
   deactivate() {
     this.src = this.points = this.piece = null;
+    if (this.state) this.state.swap = null;
+    this.app.requestRender();
     this.app.requestOverlay();
   }
   #paramKey() {
@@ -107,12 +120,16 @@ export class Transform3DImpl {
   async apply() {
     if (!this.src || this.busy) return;
     this.busy = true;
+    this.app.status(tr("Applying the transform…"));
+    this.app.emit("contextbar"); // the pill shows it too
     const r = await transformLayer3d(this.app, { points: this.points, n: this.n, filter: this.opts.filter, source: this.src });
     this.busy = false;
+    this.app.status("");
     if (r !== true) return this.app.toast(r, "warning");
     this.app.setTool("move");
   }
   pillState() {
+    if (this.busy) return { key: N_("Applying the transform…"), actions: [] };
     return this.src ? { key: N_("3D Transform"), actions: [{ id: "apply", label: "Apply", key: "Enter", primary: true }, { id: "reset", label: "Reset" }, { id: "cancel", label: "Cancel", key: "Escape" }] } : null;
   }
   pillAction(id) {
@@ -171,9 +188,14 @@ export class Transform3DImpl {
     const d = ((d2[1] - d0[1]) * (s1[0] - s0[0]) - (d1[1] - d0[1]) * (s2[0] - s0[0])) / den;
     ctx.save();
     ctx.beginPath();
-    // grow the clip a little so neighboring triangles do not leave hairline seams
-    const cx = (d0[0] + d1[0] + d2[0]) / 3, cy = (d0[1] + d1[1] + d2[1]) / 3;
-    const grow = (p) => [p[0] + Math.sign(p[0] - cx) * 0.6, p[1] + Math.sign(p[1] - cy) * 0.6];
+    // every edge moves out by the same 0.8 px (seen from the center of the inscribed circle): no seams between triangles
+    const la = Math.hypot(d1[0] - d2[0], d1[1] - d2[1]), lb = Math.hypot(d0[0] - d2[0], d0[1] - d2[1]), lc = Math.hypot(d0[0] - d1[0], d0[1] - d1[1]);
+    const sum = la + lb + lc;
+    const area = Math.abs((d1[0] - d0[0]) * (d2[1] - d0[1]) - (d2[0] - d0[0]) * (d1[1] - d0[1]));
+    if (area < 1e-6) return ctx.restore();
+    const cx = (la * d0[0] + lb * d1[0] + lc * d2[0]) / sum, cy = (la * d0[1] + lb * d1[1] + lc * d2[1]) / sum;
+    const k = 1 + Math.min(3, (0.8 * sum) / area);
+    const grow = (p) => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k];
     ctx.moveTo(...grow(d0));
     ctx.lineTo(...grow(d1));
     ctx.lineTo(...grow(d2));

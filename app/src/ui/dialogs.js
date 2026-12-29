@@ -309,8 +309,10 @@ export function createDocument(app, o) {
 
 // ------------------------------------------------------------------ preferences / shortcuts
 
+let asked = 0;
 export function preferencesDialog(app, section, opts) {
-  import("./settings-dialog.js").then((m) => m.settingsDialog(app, section, opts));
+  const mine = ++asked; // imports of one module do not finish in the order of the calls: only the newest link counts
+  import("./settings-dialog.js").then((m) => mine === asked && m.settingsDialog(app, section, opts));
 }
 
 export function shortcutsDialog(app) {

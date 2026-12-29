@@ -32,6 +32,7 @@
 
 /* ---- the end of a run */
 .of-vend { margin: 6px 0 4px 38px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--of-border-soft); border-radius: var(--of-radius-card); background: var(--of-bg-panel); font-size: var(--of-fs-md); overflow-wrap: anywhere; }
+.of-vnothing { margin: 2px 0 6px 38px; display: flex; align-items: center; gap: 6px; color: var(--of-text-dim); font-size: var(--of-fs-sm); }
 .of-vend p { margin: 0; color: var(--of-text-dim); }
 .of-vend__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .of-vend__head strong { flex: 0 1 auto; min-width: 0; }
