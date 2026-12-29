@@ -137,3 +137,80 @@ test("the playhead does not step back when the browser corrects the delay of the
   await d.play(0.05);
   assert.ok(rt.position() > at);
 });
+
+/** Watches the playhead while the clock runs: `steps` times back, apart from the jumps that were asked for. */
+async function backwards(d, rt, steps, each = 0.02) {
+  let back = 0;
+  let before = rt.position();
+  for (let i = 0; i < steps; i++) {
+    await d.play(each);
+    const at = rt.position();
+    if (at < before) back++;
+    before = at;
+  }
+  return back;
+}
+
+for (const [what, jump, lowest, highest] of [
+  ["a restart further on", (rt) => rt.start(96000), 96000, 100000],
+  ["a restart further back", (rt) => rt.start(4800), 4800, 9600],
+  ["a jump", (rt) => rt.seek(144000), 144000, 148000],
+])
+  test(`messages from before ${what} that arrive after it do not move the playhead`, async (t) => {
+    const d = fakeDevice(t);
+    const rt = createSoundRuntime();
+    t.after(() => rt.dispose());
+    await rt.load(compilePlan(starterModel("beat")));
+    await rt.start(0);
+    await d.play(1);
+    d.held = [];
+    await d.play(0.2); // these are on their way when the person jumps
+    const late = d.held;
+    assert.ok(late.length > 3 && late.every((m) => m.data.t === "state"));
+    d.held = null;
+    await jump(rt);
+    await d.play(0.01);
+    const at = rt.position();
+    assert.ok(at >= lowest && at < highest, `${at}`);
+    d.deliver(late); // the older ones come last
+    assert.ok(rt.position() >= at && rt.position() < highest, `${at} → ${rt.position()}`);
+    assert.equal(await backwards(d, rt, 30), 0);
+  });
+
+test("messages from before the border of a loop, or from an older loop, do not move the playhead back", async (t) => {
+  const d = fakeDevice(t);
+  const rt = createSoundRuntime();
+  t.after(() => rt.dispose());
+  await rt.load(compilePlan(starterModel("beat")));
+  await rt.start(0, { loop: [0, 48000] });
+  await d.play(0.9);
+  d.held = []; // from here on nothing arrives while the song turns
+  await d.play(0.2);
+  const inside = rt.position();
+  assert.ok(inside > 3000 && inside < 5400, `past the border by the clock alone: ${inside}`);
+  const [before, after] = [d.held.filter((m) => m.data.turns === 0), d.held.filter((m) => m.data.turns === 1)];
+  assert.ok(before.length && after.length);
+  d.deliver([...before, ...after]);
+  assert.ok(Math.abs(rt.position() - inside) <= 1, "the messages say the same as the clock");
+  d.held = [];
+  await d.play(0.1);
+  const old = d.held;
+  d.held = null;
+  await rt.loop([0, 96000]);
+  await d.play(0.01);
+  const at = rt.position();
+  d.deliver(old);
+  assert.ok(rt.position() >= at && rt.position() - at < 2400, `${at} → ${rt.position()}`);
+});
+
+test("a drop-out of the device holds the playhead for a moment and never turns it back", async (t) => {
+  const d = fakeDevice(t);
+  const rt = createSoundRuntime();
+  t.after(() => rt.dispose());
+  await rt.load(compilePlan(starterModel("beat")));
+  await rt.start(0);
+  await d.play(0.5);
+  assert.equal(await backwards(d, rt, 5), 0);
+  d.skip = 1024;
+  assert.equal(await backwards(d, rt, 20), 0);
+});

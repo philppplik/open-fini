@@ -139,7 +139,9 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     if (m.t === "done") return waiting.get(m.seq)?.(m.error);
     if (m.t === "load") return void (m.load > 0.85 && playing && problem("too-slow", "This device is too slow for all parts of the song. Freeze a track or switch effects off."));
     if (m.t !== "state") return;
-    last = { ...m, at: performance.now() };
+    // one that comes late, from before a jump or another loop, says nothing about now: only the newest is the clock
+    const late = !!last && (m.run < last.run || (m.run === last.run && m.frame < last.frame));
+    if (!late) last = { ...m, at: performance.now() };
     for (const [what, index] of m.problems) {
       const n = plan?.nodes[index];
       if (!n) continue;
@@ -152,7 +154,7 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
       resting = 1;
       ctx.suspend().finally(() => (resting = 0));
     }
-    if (!playing || m.run !== run) return;
+    if (late || !playing || m.run !== run) return;
     if (m.playing && m.position >= plan.length && !(loop && m.position <= loop[1]) && position() >= plan.length) return ended();
     feed(Math.max(0, m.position)).catch(() => {});
   }
