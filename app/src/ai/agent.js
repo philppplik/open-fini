@@ -4,6 +4,7 @@
 import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
+import { refusedForAssistant } from "../platform/native-door.js";
 import { closestTool, explain, repairInput } from "./tool-args.js";
 
 export { validateSchema };
@@ -494,7 +495,7 @@ export async function runAgent(o) {
           }
         } catch (e) {
           if (isAbortError(e) || aborted()) fail("Aborted by the user.");
-          else fail(e?.forAssistant || `Error: ${e && e.message ? e.message : String(e)}`);
+          else fail(e?.forAssistant || refusedForAssistant(e) || `Error: ${e && e.message ? e.message : String(e)}`);
         }
       }
     }

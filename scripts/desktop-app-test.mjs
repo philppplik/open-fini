@@ -730,21 +730,20 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
       const said = await w.eval(async () => {
         const T = window.__TAURI__;
-        const from = T.window.getCurrentWindow().label;
-        const door = new BroadcastChannel("openfini-native");
         const out = { own: await T.core.invoke("computer_status").then(() => "allowed", String) };
         for (const [cmd, args] of [["computer_status", {}], ["computer_screenshot", { maxPx: 640 }], ["computer_policy_set", { deny: [], allow: [] }], ["mcp_server_start", { clients: [] }]]) {
-          const id = `${from}:test-${cmd}`;
           out[cmd] = await new Promise((done) => {
-            door.addEventListener("message", ({ data: m }) => m.id === id && m.type !== "heard" && done(m.type === "done" ? "done" : m.error));
-            door.postMessage({ type: "call", id, from, cmd, args });
+            const answers = new T.core.Channel();
+            answers.onmessage = (m) => m.type !== "heard" && done(m.type === "done" ? "done" : m.error || m.type);
+            T.core.invoke("native_door_ask", { message: { type: "call", cmd, args }, answers }).catch((e) => done(String(e)));
             setTimeout(() => done("no answer"), 8000);
           });
         }
-        door.close();
+        out.answer = await T.core.invoke("native_door_answer", { key: 1, answer: {}, last: true }).then(() => "allowed", String);
         return out;
       });
       ok(/not allowed/.test(said.own), `the second window has the permission itself: ${said.own}`);
+      ok(/not allowed/.test(said.answer), `the second window may answer for the main one: ${said.answer}`);
       ok(said.computer_status === "done", `the main window does not help: ${said.computer_status}`);
       ok(/no computer use session/.test(said.computer_screenshot), `a picture without a session: ${said.computer_screenshot}`);
       ok(/not allowed/.test(said.computer_policy_set) && /not allowed/.test(said.mcp_server_start), `too much passes: ${JSON.stringify(said)}`);

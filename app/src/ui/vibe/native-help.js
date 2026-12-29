@@ -12,8 +12,8 @@
 import { h, empty } from "../../core/util.js";
 import { t, tm, locale } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
-import { NativeRefusal, RAW, explain, refusalText } from "../../platform/native-refusal.js";
-import { isMainWindow, nativeCall, openInMain } from "../../platform/native-door.js";
+import { NativeRefusal, RAW, refusalText } from "../../platform/native-refusal.js";
+import { isMainWindow, nativeCall, openInMain, showMain, technical, explainHere } from "../../platform/native-door.js";
 import { computerAvailable, whileTesting } from "../../vibe/tools/computer.js";
 import { normalizeComputerUse } from "../../vibe/computer-policy.js";
 import { vibeStore } from "../../vibe/store.js";
@@ -23,6 +23,7 @@ const PANES = { "mac-screen": "screen", "mac-accessibility": "accessibility" };
 async function fix(app, id) {
   try {
     if (id === "update") return app.run("help.checkUpdates");
+    if (id === "show-main") return await showMain();
     if (PANES[id] && isMainWindow()) return await nativeCall("computer_open_settings", { pane: PANES[id] });
     const tab = id === "mcp" || id === "files" ? id : "computer";
     if (isMainWindow() || tab === "files") app.emit("dialog", { id: "preferences", section: "ai", tab });
@@ -37,16 +38,29 @@ export function refusalCard(app, refusal) {
   return h("div.of-refusal", { role: "note", "data-code": refusal.code },
     h("div.of-refusal__title", iconEl("shield-lock"), h("strong", r.title), h("span.of-refusal__by", r.by)),
     h("p", r.text),
-    r.fix ? h("button.of-btn.of-btn--sm", { type: "button", onclick: () => fix(app, r.fix) }, r.fixLabel) : null);
+    refusal.cmd ? h("small.of-refusal__step", t("Step: {step}", { step: refusal.cmd })) : null,
+    h("div.of-vmem__row", r.fix ? h("button.of-btn.of-btn--sm", { type: "button", onclick: () => fix(app, r.fix) }, r.fixLabel) : null, copyButton(app, () => technical(refusal))));
+}
+
+/** For a report: only facts about the app and the step (platform/native-door.js ▸ technical). */
+function copyButton(app, read) {
+  return h("button.of-btn.of-btn--sm", { type: "button", onclick: async () => {
+    try {
+      await navigator.clipboard.writeText(await read());
+      app.toast("Copied.", "success", 1500);
+    } catch {
+      app.toast("Copying failed.", "warning", 3000);
+    }
+  } }, iconEl("clipboard"), t("Copy technical details"));
 }
 
 const OS_ERROR = /\s*\(os error \d+\)/i;
 export function refusalToast(app, message) {
-  const refusal = explain(message, { main: isMainWindow() });
+  const refusal = explainHere(message);
   if (!refusal) return null;
   const r = refusalText(refusal);
   const action = r.fix && { label: r.fixLabel, run: () => fix(app, r.fix) };
-  return { message: RAW.test(message) ? `${r.title}. ${r.text}` : `${message.replace(OS_ERROR, "").trim()} ${r.text}`, action };
+  return { message: RAW.test(message) ? `${r.title}. ${r.text}${refusal.cmd ? ` ${t("Step: {step}", { step: refusal.cmd })}` : ""}` : `${message.replace(OS_ERROR, "").trim()} ${r.text}`, action };
 }
 
 export function sideWindowCard(app, tab) {
@@ -65,7 +79,7 @@ export async function runCheck(app, onRow = () => {}) {
       const detail = await run();
       return add({ label, state: "ok", detail: typeof detail === "string" ? detail : "" });
     } catch (err) {
-      const refusal = err instanceof NativeRefusal ? err.refusal : explain(err, { main: isMainWindow() });
+      const refusal = err instanceof NativeRefusal ? err.refusal : explainHere(err);
       return add({ label, state: "refused", detail: refusal ? "" : tm(err?.message || String(err)), refusal });
     }
   };
@@ -135,13 +149,16 @@ const ICON = { ok: "check-circle", refused: "exclamation-triangle", skipped: "da
 export function checkCard(app) {
   const list = h("div.of-vmem__list", { role: "list" });
   const sum = h("p", { role: "status" });
+  let rows = [];
+  const copy = copyButton(app, async () => `${await technical()}\n${rows.map((r) => `${r.state} · ${r.label}${r.refusal ? ` · ${r.refusal.cmd} · ${r.refusal.code} · ${r.refusal.raw}` : ""}`).join("\n")}`);
+  copy.hidden = true;
   const run = h("button.of-btn", { type: "button" }, iconEl("check2-circle"), t("Test computer use and MCP"));
   run.addEventListener("click", async () => {
     run.disabled = true;
     empty(list);
     sum.textContent = t("Testing…");
     try {
-      const rows = await runCheck(app, (r) => list.append(h("div.of-vmem__item", { role: "listitem", "data-state": r.state }, iconEl(ICON[r.state]),
+      rows = await runCheck(app, (r) => list.append(h("div.of-vmem__item", { role: "listitem", "data-state": r.state }, iconEl(ICON[r.state]),
         h("div.of-vmem__text", h("span", r.label), r.detail ? h("small", r.detail) : null, r.refusal ? refusalCard(app, r.refusal) : null))));
       const missing = rows.filter((r) => r.state === "refused").length;
       sum.textContent = missing ? t("{n, plural, one {# thing is missing.} other {# things are missing.}}", { n: missing }) : t("Everything that was tested works.");
@@ -149,8 +166,9 @@ export function checkCard(app) {
       sum.textContent = tm(err?.message || String(err));
     }
     run.disabled = false;
+    copy.hidden = !list.childElementCount;
   });
   return h("div.of-vcard", { "data-native-check": "" }, h("strong", t("Test")),
     h("p.of-hint", t("Tries every step and says what is missing. A system dialog asks for your permission; one small picture of the screen is taken and thrown away, and nothing is clicked or typed.")),
-    h("div.of-vmem__row", run), sum, list);
+    h("div.of-vmem__row", run, copy), sum, list);
 }

@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "native-door-ask",
+  "description": "A second window (popout-<n>) may ask the main window for computer use and for its settings, and open the main window when it was closed, nothing more: the main window decides what passes, and the native side adds the label of the asking window. A second window has no permission for computer use or the MCP server itself.",
+  "windows": [
+    "popout-*"
+  ],
+  "permissions": [
+    "allow-native-door-ask",
+    "allow-native-door-main-window"
+  ]
+}

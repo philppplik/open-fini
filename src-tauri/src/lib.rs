@@ -28,6 +28,7 @@ mod inference;
 mod latex;
 mod linked;
 mod mcp_server;
+mod native_door;
 mod netio;
 mod oauth;
 mod ollama;
@@ -109,7 +110,7 @@ fn close_panel_windows(app: &AppHandle) {
 /// for panel windows: a native window that keeps the opener relationship, so the main window moves a panel's live
 /// element into the empty same-origin page and keeps running it (no second copy of the document, no sync protocol).
 /// Panel windows need no permissions of their own: all code runs in the main window.
-fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
+fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
     let Some(config) = app
         .config()
         .app
@@ -120,8 +121,8 @@ fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
     else {
         return Ok(());
     };
-    let handle = app.handle().clone();
-    tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+    let handle = app.clone();
+    tauri::WebviewWindowBuilder::from_config(app, &config)?
         .on_new_window(move |url, features| {
             let Some(label) = panel_window_of_url(&url) else {
                 return tauri::webview::NewWindowResponse::Allow;
@@ -197,6 +198,28 @@ fn launch_ready(app: AppHandle) {
     reveal_main_window(&app);
 }
 
+/// Closing the main window leaves its pop-out windows open. They look like it, but computer use and the MCP server
+/// belong to the main window alone: starting OpenFini again, or a pop-out that needs it (`native_door.rs`), opens a new
+/// one. In a thread of its own: a window cannot be built inside the event that asks for it (Windows).
+fn reopen_main_window(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if build_main_window(&handle).is_ok() {
+            std::thread::sleep(LAUNCH_TIMEOUT);
+            reveal_main_window(&handle);
+        }
+    });
+}
+
+/// Shows the main window, or opens it again when it was closed.
+fn show_main_window(app: &AppHandle) {
+    if app.get_webview_window(MAIN_WINDOW).is_some() {
+        focus_main_window(app);
+    } else {
+        reopen_main_window(app);
+    }
+}
+
 /// Brings the main window to the front. While the app is still starting (main window hidden behind the splash
 /// window) it stays hidden: `reveal_main_window` shows and focuses it when the app is ready.
 fn focus_main_window(app: &AppHandle) {
@@ -245,7 +268,7 @@ fn deliver_paths(app: &AppHandle, paths: Vec<PathBuf>) {
     if emit_now {
         let _ = app.emit(OPEN_FILES_EVENT, accepted);
     }
-    focus_main_window(app);
+    show_main_window(app);
 }
 
 /// Called by the frontend once it listens for [`OPEN_FILES_EVENT`]. Returns the
@@ -303,7 +326,7 @@ pub fn run() {
             let cwd = PathBuf::from(cwd);
             let paths = paths_from_args(args.into_iter().skip(1), Some(cwd.as_path()));
             if paths.is_empty() {
-                focus_main_window(app);
+                show_main_window(app);
             } else {
                 deliver_paths(app, paths);
             }
@@ -338,6 +361,7 @@ pub fn run() {
         .manage(inference::LocalAi::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
+        .manage(native_door::Door::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -441,6 +465,10 @@ pub fn run() {
             computer::computer_input,
             computer::computer_audit,
             computer::computer_audit_clear,
+            native_door::native_door_open,
+            native_door::native_door_ask,
+            native_door::native_door_answer,
+            native_door::native_door_main_window,
         ])
         // The Collaboration window is a remote view of the main window's room and a panel window shows a panel the
         // main window runs: neither outlives it.
@@ -480,13 +508,18 @@ pub fn run() {
                     let _ = collab.destroy();
                 }
                 close_panel_windows(window.app_handle());
+                // the next main window starts like the first: hidden until it is ready, files wait for it
+                let app = window.app_handle();
+                app.state::<Launch>().revealed.store(false, Ordering::SeqCst);
+                app.state::<OpenQueue>().lock().ready = false;
+                app.state::<native_door::Door>().close();
                 if let Some(splash) = window.app_handle().get_webview_window(SPLASH_WINDOW) {
                     let _ = splash.destroy();
                 }
             }
         })
         .setup(|app| {
-            build_main_window(app)?;
+            build_main_window(app.handle())?;
             // Fallback for the launch screen: whatever happens in the frontend, the main window shows.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
