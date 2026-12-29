@@ -41,6 +41,7 @@ export function elementLabel(el) {
   if (el.name) return clip(el.name, 80);
   if (el.type === "frame") return clip(el.name || "Frame", 80);
   if (typeof el.text === "string" && el.text.trim()) return clip(el.text, 80);
+  if (typeof el.alt === "string" && el.alt.trim()) return clip(el.alt, 80);
   if (typeof el.title === "string" && el.title.trim()) return clip(el.title, 80);
   return "";
 }

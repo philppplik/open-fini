@@ -45,6 +45,7 @@ const SENTENCES = [
   [/comment/, N_("Working on the comments")],
   [/^(post_chat_message|share_document)$/, N_("Working with your team")],
   [/^(create_markdown_document|find_replace)$|^office_(insert_blocks|rewrite_section|replace_text)$/, N_("Writing the text")],
+  [/^board_explain$/, N_("Preparing the explanation")],
   [/_to_(slides|sheet|document|scene)$/, N_("Setting up the document")],
   [/^(calculate|convert_units|date_calc|evaluate|run_code)$/, N_("Calculating")],
   [/^(read|list|get|find|search|describe|query|inspect|measure|analyze|extract|preview|rag|recall|select|checkpoint$|make_palette|type_scale|column_grid|encode|decode|clipboard|file_search|computer_info|render_|convert_latex|run_doctor|local_(read|list)|latex_(outline|fix)|auto_correct|office_(find|read|list|describe|formats|check|design_info)|layout_page_list|(sheet|slides|board|scene|proto|world)_(describe|materials|read|search|get|transcript|catalog|list|show|detect|sample|index|to_code|chart_data|responsive$))/, LOOKING],

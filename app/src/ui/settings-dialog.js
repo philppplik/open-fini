@@ -308,11 +308,15 @@ export function settingsSections(app) {
       label: "Labs",
       icon: "stars",
       lead: "Previews of features that are still being built. They may change, and files made with them may need a newer version later.",
-      keywords: "labs preview experimental beta world 3d proto prototype interface design figma fig import sound audio music beat podcast",
+      keywords: "labs preview experimental beta world 3d proto prototype interface design figma fig import sound audio music beat podcast whiteboard explain handwriting",
       groups: [
         {
           title: "Studios",
           items: [sw("labsProto", "Proto Studio", "Design application interfaces and prototypes on a canvas that is real HTML and CSS. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsWorld", "World Studio", "Build, light and render 3D scenes. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start."), sw("labsSound", "Sound Studio", "Make beats and songs with drum pads, a step grid, ten kits and sixty patterns. An early look: recording, a mixer and sound file import are still to come. The studio appears in the More menu and in File ▸ New. Turning it off takes effect at the next start.")],
+        },
+        {
+          title: "Whiteboard",
+          items: [sw("labsExplain", "Explain on the Whiteboard", "Vibe explains something on the whiteboard: it writes by hand and draws step by step, and you can pause, go back and play it again. Seven ready explanations play without AI. Choose Explain… in the Insert menu.")],
         },
         {
           title: "World Studio",

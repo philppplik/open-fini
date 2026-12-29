@@ -372,12 +372,67 @@ when-to-use: mind map, org chart, hierarchy, timeline, roadmap, process cycle, 2
 ## Verify
 Take a screenshot of the result and look at it as the reader will. Then: board_describe: every item appears once, connectors link the right parents and children, no overlaps.`;
 
+const EXPLAIN = `---
+name: explain-on-board
+description: Explain something on the Whiteboard like a teacher - a pen writes by hand and draws step by step, with a sentence per step - using board_explain. Lists every word of its script, with examples for geometry, math, processes, graphs and circuits.
+allowed-tools: board_explain, office_new, office_screenshot, board_describe, calculate, ask_user
+tags: [office, whiteboard, explain, teaching, handwriting]
+when-to-use: explain, teach, show me why, how does it work, walk me through, step by step on the whiteboard, write by hand, lesson, erkläre, zeig mir warum
+---
+# Explain on the whiteboard
+
+## Workflow
+1. No whiteboard open: office_new with kind board.
+2. Decide the one thing the person should understand. Write 5 to 9 steps: show the thing, change one thing at a time, say what follows, end with one result.
+3. Be sure of every fact. Sums, axes, right angles, equal sides and areas are checked for you; everything else is not. Unsure about a fact: leave it out or say so.
+4. Send the whole script in ONE board_explain call, in the language of the person (lang de or en).
+5. Read the answer. An error names the step: correct it and send everything again. Warnings: look with office_screenshot, then call again with replace set to the id.
+6. Answer in the chat with one sentence. Do not repeat the explanation there.
+
+## A step
+{ say, pen, do: [actions] } or { say, pen, one action }. say is one short spoken sentence; it is shown while the pen works. pen stays until it is changed: black, red, blue, green, orange, violet, gray. Use one color per idea, black for writing.
+
+## Actions
+- write: "text", as: result (conclusion), note (small) or text. Text inside braces is computed: {axes(r) in words}, {area(r)}, {perimeter(r)}, {side(r, 2)}, {3 * 4}.
+- math: TeX, such as \\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4} or a^2 + b^2 = c^2.
+- draw: rect, square, triangle, right-triangle, circle, axes, circuit. id names it, size [8, 5] is its true size, sides ["a", null, null, "b"] names sides. draw also takes small pictures: sun, cloud, drop, waves, mountain, tree, plant, leaf, house, person, lamp, book, clock, heart, star, with label and size small, medium or large.
+- from, to: an arrow between two ids, with label.
+- axis: vertical, horizontal, diagonal or all, of: id. fold: vertical or horizontal, of: id.
+- split: id, columns, rows, fill (how many parts are hatched). hatch: id.
+- equal: ["r.side 1", "r.side 3"]. rightAngle: "t.corner 1". angle: "t.corner 2", name. measure: "r.side 1".
+- underline, circle, cross, tick: an id or a part of it, such as result.word "two".
+- axes: draw axes with size [10, 8], x and y as names; then graph: [[1, 7], [9, 1]], in, id, label; point: ["graph1", "graph2"] marks where two graphs meet, drop true adds lines to the axes.
+- circuit: draw circuit with parts { left: "battery", top: "switch", right: "lamp" } (also closed-switch, resistor, bottom); flow: id shows the direction of the current.
+- next: true starts a new row.
+
+## Parts
+Corners: 1 bottom left, 2 bottom right, 3 top right or the tip, 4 top left. Sides: 1 bottom, 2 right, 3 top, 4 left; in a triangle 3 is the left one. A right-triangle has its right angle at corner 1.
+
+## Places
+Leave place out: figures go to the left, text to the right, from top to bottom. Otherwise place: { below, above, leftOf, rightOf, beside or in: id }. For a process, put the pictures around with place: { in: "board", corner: "top left" } (also top, top right, left, center, right, bottom left, bottom, bottom right) and join them with from and to.
+
+## Example: a process
+{ "title": "The water cycle", "steps": [
+{ "say": "The sun warms the sea.", "do": [{ "draw": "sun", "label": "sun", "pen": "orange", "place": { "in": "board", "corner": "top left" } }, { "draw": "waves", "label": "sea", "pen": "blue", "place": { "in": "board", "corner": "bottom left" } }, { "from": "sun", "to": "waves", "label": "warms", "pen": "orange" }] },
+{ "say": "Water evaporates and forms clouds.", "do": [{ "draw": "cloud", "label": "cloud", "pen": "gray", "place": { "in": "board", "corner": "top" } }, { "from": "waves", "to": "cloud", "label": "evaporates", "pen": "blue" }] },
+{ "say": "That is only the start.", "pen": "black", "write": "Water goes up as vapor.", "as": "result" }] }
+
+## Watch out
+- Never give coordinates and never draw letters with board_draw.
+- One idea per step, at most two actions that draw. Written text is short: at most ten words.
+- Do not write what say already says; write only what should stay on the board.
+- An id is used once. A thing must be drawn before it is named in of, in, from or to.
+- Never imitate the handwriting or the signature of a real person.
+
+## Verify
+The result has no warnings, checked lists what was computed, and office_screenshot shows no text on top of another.`;
+
 const BOARD_EXPLAINER = `---
 name: whiteboard-visual-explainer
 description: Explain a concept visually on the Whiteboard - an overview page with labeled shapes and arrows, a sub-board per part, tables and formulas where they belong, and a write-up as a document.
 allowed-tools: office_new, board_describe, board_add_shape, board_add_text, board_add_sticky, board_add_connector, board_add_subboard, board_add_table, board_add_math, board_add_chart, board_add_diagram, board_draw, board_page, board_arrange, office_board_to_document, ask_user
 tags: [office, whiteboard, explain, teaching, overview]
-when-to-use: explain how something works, visual explanation, teach a concept, system overview, architecture sketch, study notes
+when-to-use: concept overview, visual summary, system overview, architecture sketch, study notes, board with sub-boards
 ---
 # Whiteboard visual explainer
 
@@ -431,5 +486,5 @@ when-to-use: mail merge, serial letter, form letter, letters to all customers, i
 ## Verify
 Take a screenshot of the new document and look at it as the reader will. Then office_read_document: the first and last letter have the right name and address, no «field» is left.`;
 
-export const OFFICE_SKILLS = [WRITE_REPORT, MAIL_MERGE, POLISH, BUDGET, PITCH, CLEAN_DATA, BRAINSTORM, A11Y_DOC, TRANSLATE, MEETING, ANALYZE_SHEET, BOARD_MATH, BOARD_DATA, BOARD_DIAGRAM, BOARD_EXPLAINER, DESIGN_DOC];
+export const OFFICE_SKILLS = [WRITE_REPORT, MAIL_MERGE, POLISH, BUDGET, PITCH, CLEAN_DATA, BRAINSTORM, A11Y_DOC, TRANSLATE, MEETING, ANALYZE_SHEET, BOARD_MATH, BOARD_DATA, BOARD_DIAGRAM, EXPLAIN, BOARD_EXPLAINER, DESIGN_DOC];
 

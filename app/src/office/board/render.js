@@ -13,7 +13,7 @@
 // ctx: { measure(text, size, font) → px, image(mediaId) → ImageRef | null, board? } — with `board` (the model),
 //      sub-board cards show a preview of their target page (previews inside previews are not drawn)
 import { roughRect, roughEllipse, roughPolygon, roughPolyline, roughLine, hachure } from "../toolkit/rough.js";
-import { pageElements, unionBounds, absPoints, INK, LINEAR, approxWidth } from "./model.js";
+import { pageElements, unionBounds, absPoints, inkStrokes, INK, LINEAR, approxWidth } from "./model.js";
 import { objectItems } from "./objects.js";
 import { t, locale } from "../../i18n/index.js";
 
@@ -269,6 +269,10 @@ function build(el, ctx) {
       const pts = absPoints(el).map((p, i) => [p[0], p[1], el.type === "highlighter" ? 0.5 : (el.points[i][2] ?? 0.5)]);
       if (el.type === "highlighter") items.push(path(pts.length > 2 ? smoothPath(pts) : polyD(pts), null, { ...stroke(el.stroke, sw), cap: "round" }, IDENT));
       else items.push(path(smoothPath(inkOutline(pts, sw), true), solid(el.stroke), null, IDENT));
+      break;
+    }
+    case "ink": {
+      for (const s of inkStrokes(el)) items.push(path(smoothPath(inkOutline(s.points, s.width), true), solid(el.stroke), null, m));
       break;
     }
     case "text": {

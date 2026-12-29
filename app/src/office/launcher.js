@@ -43,7 +43,7 @@ export function renderLauncher(app, { doc = null, kind = null } = {}) {
         return c;
       }),
     );
-    const list = apps.filter((m) => !filter || m.kind === filter).flatMap((m) => m.templates.filter((x) => x.id !== "blank").map((x) => ({ m, x })));
+    const list = apps.filter((m) => !filter || m.kind === filter).flatMap((m) => m.templates.filter((x) => x.id !== "blank" && (!x.labs || app.prefs?.[x.labs])).map((x) => ({ m, x })));
     tplGrid.replaceChildren(
       ...list.map(({ m, x }) => {
         const b = h("button.of-launch__tpl", { type: "button", role: "listitem", title: t(x.description || x.label) },

@@ -18,11 +18,11 @@ import { boardOutline, moveInZOrder } from "./outline.js";
 import { filterBoardThreads, isUnread, anchorLabel, threadLastActivity } from "./comments.js";
 
 export const TYPE_LABELS = {
-  rect: N_("Rectangle"), ellipse: N_("Ellipse"), diamond: N_("Diamond"), line: N_("Line"), arrow: N_("Arrow"), pen: N_("Drawing"),
+  rect: N_("Rectangle"), ellipse: N_("Ellipse"), diamond: N_("Diamond"), line: N_("Line"), arrow: N_("Arrow"), pen: N_("Drawing"), ink: N_("Handwriting"),
   highlighter: N_("Highlight"), text: N_("Text"), sticky: N_("Sticky note"), image: N_("Image"), frame: N_("Frame"), table: N_("Table"),
   chart: N_("Chart"), plot: N_("Graph"), math: N_("Formula"), portal: N_("Sub-board"),
 };
-const TYPE_ICONS = { rect: "square", ellipse: "circle", diamond: "diamond", line: "slash-lg", arrow: "arrow-right", pen: "pen", highlighter: "brush", text: "fonts", sticky: "sticky", image: "image", frame: "bounding-box", table: "table", chart: "bar-chart", plot: "graph-up", math: "calculator", portal: "window-stack" };
+const TYPE_ICONS = { rect: "square", ellipse: "circle", diamond: "diamond", line: "slash-lg", arrow: "arrow-right", pen: "pen", ink: "vector-pen", highlighter: "brush", text: "fonts", sticky: "sticky", image: "image", frame: "bounding-box", table: "table", chart: "bar-chart", plot: "graph-up", math: "calculator", portal: "window-stack" };
 const TABS = [["comments", N_("Comments"), "chat-quote"], ["outline", N_("Outline"), "layers"], ["properties", N_("Properties"), "sliders"], ["library", N_("Library"), "grid"]];
 const typeLabel = (type) => t(TYPE_LABELS[type] || type);
 const icon = (name) => h("sl-icon", { name, "aria-hidden": "true" });
@@ -319,10 +319,11 @@ export function createBoardSidebar(ctx) {
     if (hasFill) kids.push(field(t("Fill"), color(el.fill, (v) => commitAll("Change Style", (e) => (e.type === "sticky" ? { fill: v || M.STICKY_COLORS[0] } : { fill: v })), t("Fill color"), true)));
     if (els.some((e) => M.SHAPES.includes(e.type))) kids.push(field(t("Fill style"), select(el.fillStyle || "solid", [["solid", t("Solid fill")], ["hachure", t("Hatched")], ["cross", t("Cross-hatched")]], (v) => commitAll("Change Style", () => ({ fillStyle: v })), t("Fill style"))));
     if (hasStroke) {
+      const drawn = els.some((e) => e.type !== "ink"); // the pen has no dashes and no second style
       kids.push(h("div.of-bside__grid",
         field(t("Width"), numIn(el.width ?? 2, (v) => commitAll("Change Style", () => ({ width: Math.max(0, Math.min(64, v)) })), { min: 0, max: 64, label: t("Stroke width") })),
-        field(t("Line"), select(el.dash || "solid", [["solid", t("Solid")], ["dashed", t("Dashed")], ["dotted", t("Dotted")]], (v) => commitAll("Change Style", () => ({ dash: v })), t("Line style")))));
-      kids.push(field(t("Style"), select(String(el.rough ? 1 : 0), [["1", t("Hand-drawn")], ["0", t("Clean")]], (v) => commitAll("Change Style", () => ({ rough: +v })), t("Drawing style"))));
+        drawn && field(t("Line"), select(el.dash || "solid", [["solid", t("Solid")], ["dashed", t("Dashed")], ["dotted", t("Dotted")]], (v) => commitAll("Change Style", () => ({ dash: v })), t("Line style")))));
+      if (drawn) kids.push(field(t("Style"), select(String(el.rough ? 1 : 0), [["1", t("Hand-drawn")], ["0", t("Clean")]], (v) => commitAll("Change Style", () => ({ rough: +v })), t("Drawing style"))));
     }
     kids.push(field(t("Opacity"), numIn(Math.round((el.opacity ?? 1) * 100), (v) => commitAll("Change Style", () => ({ opacity: Math.max(0, Math.min(100, v)) / 100 })), { min: 0, max: 100, step: 5, label: t("Opacity in percent") })));
     // text

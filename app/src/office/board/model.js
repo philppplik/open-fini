@@ -20,13 +20,14 @@
 // re-routed by layoutConnectors() after every change that moves or resizes elements (the ops below call it).
 import { initialKey, keyBetween, isKey } from "../../collab/fractional.js";
 import { OBJECT_TYPES, normalizeObject, objectText } from "./objects.js";
+import { cleanInk, unpackInk } from "../../engine/pen/ink.js";
 import { t } from "../../i18n/index.js";
 
 export const BOARD_VERSION = 1;
 export const SHAPES = ["rect", "ellipse", "diamond"];
 export const LINEAR = ["line", "arrow"];
 export const INK = ["pen", "highlighter"];
-export const TYPES = [...SHAPES, ...LINEAR, ...INK, "text", "sticky", "image", "frame", ...OBJECT_TYPES];
+export const TYPES = [...SHAPES, ...LINEAR, ...INK, "ink", "text", "sticky", "image", "frame", ...OBJECT_TYPES];
 export { OBJECT_TYPES };
 export const PAPERS = ["plain", "dots", "grid", "lines", "iso"];
 export const FONTS = ["hand", "sans", "serif", "mono"];
@@ -72,10 +73,46 @@ export function makeElement(type, props = {}) {
   if (type === "line") el.heads = { start: "none", end: "none", ...(props.heads || {}) };
   if (type === "highlighter") Object.assign(el, { stroke: props.stroke || "#ffd43b", width: props.width || 18, opacity: props.opacity ?? 0.45, rough: 0 });
   if (type === "pen") el.rough = 0;
+  if (type === "ink") Object.assign(el, normalizeInk(el), { rough: 0 });
   if (type === "frame") Object.assign(el, { name: props.name || t("Frame"), stroke: props.stroke || "#868e96", width: 1, rough: 0 });
   if (OBJECT_TYPES.includes(type)) return normalizeObject({ ...el, rough: 0, stroke: props.stroke ?? (type === "portal" ? "#495057" : "#1e1e1e") });
   if (LINEAR.includes(type) || INK.includes(type)) return normalizePoints(el);
   return el;
+}
+
+/**
+ * Handwriting and drawings of the pen (engine/pen): `strokes` as packInk stores them, `iw` × `ih` the size they were
+ * written at (the element may be larger or smaller), `text` what is written or `alt` what is drawn. Written by an
+ * explanation: `at` (seconds after its start) and `step`. An arrow and its name keep `start` and `end` ({ id, at: [x, y]
+ * share of that element's box }) and `tips` (where the arrow began and ended, from the corner of this ink).
+ */
+export function normalizeInk(el) {
+  const out = { ...el, strokes: cleanInk(el.strokes), iw: Math.max(0.1, num(el.iw, el.w || 1)), ih: Math.max(0.1, num(el.ih, el.h || 1)) };
+  if (el.at !== undefined) Object.assign(out, { at: Math.max(0, num(el.at)), step: Math.max(0, Math.round(num(el.step))) });
+  for (const k of ["text", "alt"]) if (el[k] !== undefined) out[k] = String(el[k]).slice(0, 2000);
+  const pair = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  if (!(pair(el.start?.at) && pair(el.end?.at) && isId(el.start.id) && isId(el.end.id) && Array.isArray(el.tips) && el.tips.length === 2 && el.tips.every(pair))) for (const k of ["start", "end", "tips"]) delete out[k];
+  return out;
+}
+
+const inkCache = new WeakMap();
+/** The strokes of an ink element at its size, from its own corner: [{ width, points: [[x, y, pressure, seconds]] }]. */
+export function inkStrokes(el) {
+  let s = inkCache.get(el);
+  if (!s) {
+    const thick = (el.width ?? 2) / 2;
+    s = unpackInk(el.strokes, el.w / el.iw || 1, el.h / el.ih || 1).map((q) => ({ ...q, width: q.width * thick }));
+    inkCache.set(el, s);
+  }
+  return s;
+}
+
+/** An explanation on a frame: how long it takes and what is said when. Null when the data cannot be played. */
+export function normalizeExplain(raw) {
+  if (!raw || !Array.isArray(raw.steps) || !raw.steps.length) return null;
+  const steps = raw.steps.slice(0, 100).map((s) => ({ say: String(s?.say || "").slice(0, 400), start: Math.max(0, num(s?.start)), end: Math.max(0, num(s?.end)) }));
+  for (let i = 0; i < steps.length; i++) if (steps[i].end < steps[i].start || (i && steps[i].start < steps[i - 1].end - 0.01)) return null;
+  return { v: 1, lang: raw.lang === "de" ? "de" : "en", duration: steps[steps.length - 1].end, steps };
 }
 
 /** Elements of a page in paint order (z, then id: identical on every collaborator). */
@@ -131,7 +168,7 @@ export function rotate([x, y], [cx, cy], a) {
 
 /** Axis-aligned bounds of an element including rotation and stroke: { x, y, w, h }. */
 export function bounds(el) {
-  const pad = INK.includes(el.type) ? el.width / 2 : 0;
+  const pad = INK.includes(el.type) ? el.width / 2 : el.type === "ink" ? 3 : 0;
   const c = center(el);
   const pts = [[el.x, el.y], [el.x + el.w, el.y], [el.x + el.w, el.y + el.h], [el.x, el.y + el.h]].map((p) => rotate(p, c, el.angle || 0));
   const xs = pts.map((p) => p[0]);
@@ -188,6 +225,7 @@ export function hitTest(el, px, py, tol = 6) {
   if (LINEAR.includes(el.type) || INK.includes(el.type)) return distToPolyline(lx, ly, absPoints(el)) <= tol + el.width / 2;
   const inBox = lx >= el.x - tol && lx <= el.x + el.w + tol && ly >= el.y - tol && ly <= el.y + el.h + tol;
   if (!inBox) return el.type === "frame" && lx >= el.x && lx <= el.x + el.w && ly >= el.y - 24 && ly <= el.y; // frame title
+  if (el.type === "ink" && !el.text) return inkStrokes(el).some((s) => distToPolyline(lx - el.x, ly - el.y, s.points) <= tol + s.width / 2);
   const solid = el.type === "text" || el.type === "sticky" || el.type === "image" || !!el.fill || !!el.text;
   const a = el.w / 2;
   const b = el.h / 2;
@@ -265,6 +303,11 @@ export function bindTargetAt(model, page, x, y, { pad = 12, except = null } = {}
 export function layoutConnectors(model) {
   let elements = null;
   for (const el of Object.values(model.elements)) {
+    if (el.type === "ink" && el.tips) {
+      const next = followInk(el, model.elements[el.start.id], model.elements[el.end.id]);
+      if (next !== el) (elements ||= { ...model.elements })[el.id] = next;
+      continue;
+    }
     if (!LINEAR.includes(el.type) || (!el.start && !el.end)) continue;
     const s = el.start && model.elements[el.start.id];
     const e = el.end && model.elements[el.end.id];
@@ -281,6 +324,29 @@ export function layoutConnectors(model) {
     elements[el.id] = withAbsPoints({ ...el, start: s ? el.start : null, end: e ? el.end : null }, next);
   }
   return elements ? { ...model, elements } : model;
+}
+
+/** A drawn arrow turns and stretches so that it still joins its two elements; its name moves along with the middle. */
+function followInk(el, a, b) {
+  if (!a || !b) {
+    const { start: _s, end: _e, tips: _t, ...free } = el;
+    return free;
+  }
+  const on = (t, [u, v]) => rotate([t.x + t.w * u, t.y + t.h * v], center(t), t.angle || 0);
+  const [q0, q1] = [on(a, el.start.at), on(b, el.end.at)];
+  const [p0, p1] = el.tips;
+  const named = !!el.text; // writing stays level and keeps its size
+  const [vx, vy] = [p1[0] - p0[0], p1[1] - p0[1]];
+  const [wx, wy] = [q1[0] - q0[0], q1[1] - q0[1]];
+  const s = named ? el.w / el.iw : Math.hypot(wx, wy) / (Math.hypot(vx, vy) || 1);
+  const turn = named ? 0 : Math.atan2(wy, wx) - Math.atan2(vy, vx);
+  const m = [(p0[0] + p1[0]) / 2 - el.iw / 2, (p0[1] + p1[1]) / 2 - el.ih / 2];
+  const r = rotate([m[0] * s, m[1] * s], [0, 0], turn);
+  const c = [(q0[0] + q1[0]) / 2 - r[0], (q0[1] + q1[1]) / 2 - r[1]];
+  const [w, h] = [r2(el.iw * s), r2(el.ih * s)];
+  const next = { x: r2(c[0] - w / 2), y: r2(c[1] - h / 2), w, h, angle: normAngle(turn) };
+  const same = ["x", "y", "w", "h"].every((k) => Math.abs(next[k] - el[k]) < 0.6) && Math.abs(Math.sin((next.angle - (el.angle || 0)) / 2)) < 1e-3;
+  return same ? el : { ...el, ...next };
 }
 
 // ---------------------------------------------------------------------------------------------- operations
@@ -660,7 +726,9 @@ export function normalizeBoard(raw) {
     if (el.points) el.points = Array.isArray(el.points) ? el.points.filter((p) => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1])).map((p) => p.slice(0, 3).map(Number)) : [[0, 0]];
     if ((LINEAR.includes(el.type) || INK.includes(el.type)) && !el.points?.length) continue;
     if (typeof el.text === "string") el.text = el.text.slice(0, 20000);
-    elements[id] = OBJECT_TYPES.includes(el.type) ? normalizeObject(el) : el;
+    elements[id] = OBJECT_TYPES.includes(el.type) ? normalizeObject(el) : el.type === "ink" ? normalizeInk(el) : el;
+    if (el.type === "ink" && !elements[id].strokes.length) delete elements[id];
+    if (el.type === "frame" && el.explain !== undefined) el.explain = normalizeExplain(el.explain) || undefined;
   }
   // keys for elements without one, in their stored order
   const missing = Object.values(elements).filter((e) => !e.z);
@@ -680,7 +748,7 @@ export function textBox(text, fontSize, measure = approxWidth) {
 }
 
 /** Plain text of an element (labels, notes, frame names) for describe, find and comments. */
-export const elementText = (el) => (el.type === "frame" ? el.name || "" : OBJECT_TYPES.includes(el.type) ? objectText(el) : el.text || "");
+export const elementText = (el) => (el.type === "frame" ? el.name || "" : OBJECT_TYPES.includes(el.type) ? objectText(el) : el.text || el.alt || "");
 
 // ---------------------------------------------------------------------------------------------- describe
 
@@ -729,7 +797,7 @@ export function boardToMarkdown(model, { title = "", connections = true } = {}) 
     const els = pageElements(model, p.id);
     const frames = els.filter((e) => e.type === "frame").sort(reading);
     const inFrame = (e, f) => e.frame === f.id || (!e.frame && e.type !== "frame" && center(e)[0] >= f.x && center(e)[0] <= f.x + f.w && center(e)[1] >= f.y && center(e)[1] <= f.y + f.h);
-    const texts = els.filter((e) => ["sticky", "text", "math", "portal", ...SHAPES].includes(e.type) && label(e));
+    const texts = els.filter((e) => ["sticky", "text", "math", "portal", ...SHAPES].includes(e.type) && label(e) || (e.type === "ink" && e.text));
     const tables = els.filter((e) => e.type === "table");
     const charts = els.filter((e) => e.type === "chart" || e.type === "plot");
 
@@ -884,7 +952,7 @@ export function applyBoardRecords(model, changes) {
       pages = pages.filter((p) => p.id !== id);
       if (v) pages.push({ id, name: String(v.name || "Page"), z: isKey(v.z) ? v.z : keyBetween(null, null), paper: PAPERS.includes(v.paper) ? v.paper : "plain" });
     } else if (kind === "el" && isId(id)) {
-      if (v && TYPES.includes(v.type)) elements[id] = { ...v, id };
+      if (v && TYPES.includes(v.type)) elements[id] = v.type === "ink" ? normalizeInk({ ...v, id }) : v.type === "frame" && v.explain !== undefined ? { ...v, id, explain: normalizeExplain(v.explain) || undefined } : { ...v, id };
       else delete elements[id];
     } else if (kind === "media" && isId(id)) {
       if (!v) delete media[id];
