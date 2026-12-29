@@ -44,7 +44,7 @@ import { isContainer } from "../engine/proto/schema.js";
 import { indexOf, pageKey, roots as rootIds } from "../engine/proto/tree.js";
 import { OfficeProject } from "../core/office.js";
 import { createView } from "./view.js";
-import { createController } from "./controller.js";
+import { createController, redone, undone } from "./controller.js";
 import { pickAt as pick, unionRect } from "./geometry.js";
 import { toWorld, toScreen, zoomAt, panBy, stepZoom, wheelZoom, clampZoom } from "./camera.js";
 import { createTools } from "./tools/index.js";
@@ -134,8 +134,8 @@ export function mountProto(host, doc, app) {
       const name = label || t("Edit design");
       doc.tx(name, () =>
         doc._do({
-          redo: () => prj.set(step.redo(prj.model), { origin: "redo", label: name }),
-          undo: () => prj.set(step.undo(prj.model), { origin: "undo", label: name }),
+          redo: () => prj.set(redone(prj, step), { origin: "redo", label: name }),
+          undo: () => prj.set(undone(prj, step), { origin: "undo", label: name }),
           meta: true,
           bytes: 256,
         }),

@@ -95,7 +95,7 @@ export function createLocalTransport({ BroadcastChannelImpl = globalThis.Broadca
 
 // ------------------------------------------------------------------ relay (WebSocket)
 
-export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebSocket, maxRetries = 6, setTimer = (f, ms) => setTimeout(f, ms), urls = [firstUrl] } = {}) {
+export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebSocket, maxRetries = 240, setTimer = (f, ms) => setTimeout(f, ms), urls = [firstUrl] } = {}) {
   if (typeof WebSocketImpl !== "function") throw new Error("WebSockets are not available here.");
   const ev = emitterBits();
   let url = urls[0];
@@ -103,6 +103,8 @@ export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebS
   let ws = null;
   let closed = false;
   let joinArgs = null;
+  let everJoined = false; // a drop after this is tried again until it works (about an hour)
+  let retryTimer = null;
   let retries = 0;
   let peers = null;
   let host = "?";
@@ -128,7 +130,7 @@ export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebS
           return;
         }
         if (m.t === "joined") {
-          joined = true;
+          joined = everJoined = true;
           retries = 0;
           peers = Number.isInteger(m.peers) ? m.peers : null;
           ev.status({ state: "open", peers });
@@ -143,6 +145,7 @@ export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebS
           ev.status({ state: "error", error: err });
           if (!joined) {
             closed = closed || ["forbidden", "room_full", "too_many_rooms", "origin"].includes(m.code);
+            if (closed && everJoined) ev.status({ state: "closed", error: err });
             reject(err);
           }
         }
@@ -151,14 +154,25 @@ export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebS
       sock.onclose = () => {
         if (ws === sock) ws = null;
         if (!joined) reject(new Error(`Could not reach the relay at ${host}.`));
-        if (closed) return;
-        if (joined && retries < maxRetries) {
+        if (closed || !everJoined) return;
+        if (retries < maxRetries) {
           retries++;
-          setTimer(() => !closed && open().catch(() => {}), Math.min(15000, 500 * 2 ** retries));
+          retryTimer = setTimer(again, Math.min(15000, 500 * 2 ** retries));
           ev.status({ state: "reconnecting" });
-        } else if (joined) ev.status({ state: "closed", error: new Error("The connection to the relay was lost.") });
+        } else {
+          closed = true;
+          ev.status({ state: "closed", error: new Error("The connection to the relay was lost.") });
+        }
       };
     });
+
+  // also when one of the tries fails: its own onclose plans the next one
+  const again = () => {
+    clearTimeout(retryTimer);
+    if (!closed && !ws) open().catch(() => {});
+  };
+  // the computer is online again: do not sit out the wait
+  globalThis.window?.addEventListener?.("online", again);
 
   return {
     kind: "relay",
@@ -190,6 +204,8 @@ export function createRelayTransport(firstUrl, { WebSocketImpl = globalThis.WebS
     },
     close() {
       closed = true;
+      clearTimeout(retryTimer);
+      globalThis.window?.removeEventListener?.("online", again);
       try {
         ws?.close(1000);
       } catch {

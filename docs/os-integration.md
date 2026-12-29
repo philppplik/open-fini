@@ -14,6 +14,8 @@ JavaScript, so their lists are written out by hand and `tests/packaging/os-integ
 | Owned (default handler) | `.ofini`, `.ofext` | OpenFini document; `.ofext` is an extension package (installing from a file works only when the extension system provides `app.installExtensionFile`, otherwise a message explains it) |
 | Import | `.psd`, `.psb`, `.idml`, `.pdf` | Converted on open by the importers (PDF only where the PDF importer is present) |
 | Images | `.svg`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.avif` | New image document |
+| Videos | `.mp4`, `.m4v`, `.mov`, `.webm`, `.mkv`, `.ogv` | A new film in the Scene Studio with the video in it |
+| Music and recordings | `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.oga`, `.opus`, `.flac` | A new song in the Sound Studio (Labs) with the file on an audio track; while the studio is off, a question offers to turn it on or to use the Scene Studio |
 | Code studio | `.md`, `.markdown`, `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.json`, `.txt`, `.csv`, `.tex`, `.latex` | Opens like a one-file website project when no other importer claims the type |
 | Other tools' files | `.ai`, `.afdesign`, `.afphoto`, `.afpub` | OpenFini explains how to export to an open format (it cannot read them) |
 

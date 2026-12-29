@@ -14,30 +14,7 @@ import { addImportedText } from "./text-ops.js";
 import { canvasToBytes } from "./ofini.js";
 import { ImportReport, attachReport } from "./import-report.js";
 
-import { TEXT_DOC_EXTS } from "./text-docs.js";
-
 export const IMAGE_EXTS = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif"];
-export const MORE_IMAGE_EXTS = ["tif", "tiff", "tga", "ora", "kra", "ico", "cur"];
-export const PALETTE_EXTS = ["gpl", "ase", "aco"];
-/** Word processor files the Office Studio opens (plus the files it explains: Google Docs shortcuts, .doc, .pages). */
-export const OFFICE_DOC_EXTS = ["docx", "odt", "rtf", "dotx", "ott", "fodt", "doc", "pages", "gdoc"];
-/** Spreadsheets, presentations, whiteboards and their cloud shortcuts (opened by the Office Suite registry). */
-export const OFFICE_SUITE_EXTS = ["xlsx", "xlsm", "xltx", "ods", "ots", "csv", "tsv", "pptx", "potx", "odp", "otp", "excalidraw", "tldraw", "gsheet", "gslides"];
-export const OPEN_FILTERS = [
-  { name: N_("All supported files"), extensions: ["ofini", "pdf", "ai", "psd", "psb", "idml", "sketch", "svg", ...IMAGE_EXTS, ...MORE_IMAGE_EXTS, ...PALETTE_EXTS, ...TEXT_DOC_EXTS, ...OFFICE_DOC_EXTS, ...OFFICE_SUITE_EXTS, "zip"] },
-  { name: N_("Word and text documents (DOCX, ODT, RTF)"), extensions: OFFICE_DOC_EXTS },
-  { name: N_("Spreadsheets, presentations, whiteboards"), extensions: OFFICE_SUITE_EXTS },
-  { name: N_("Text and code (Markdown, LaTeX, JSON, YAML, …)"), extensions: TEXT_DOC_EXTS },
-  { name: "OpenFini documents", extensions: ["ofini"] },
-  { name: N_("Photoshop (PSD, PSB)"), extensions: ["psd", "psb"] },
-  { name: "InDesign (IDML)", extensions: ["idml"] },
-  { name: N_("PDF and Illustrator (PDF, AI)"), extensions: ["pdf", "ai"] },
-  { name: "Sketch", extensions: ["sketch"] },
-  { name: "Images", extensions: IMAGE_EXTS },
-  { name: N_("TIFF, TGA, OpenRaster, Krita, ICO"), extensions: MORE_IMAGE_EXTS },
-  { name: N_("Color palettes (GPL, ASE, ACO)"), extensions: PALETTE_EXTS },
-  { name: "SVG graphics", extensions: ["svg"] },
-];
 export const PLACE_FILTERS = [{ name: N_("Images and SVG"), extensions: ["svg", ...IMAGE_EXTS] }];
 
 export function sniffMime(bytes, name = "") {

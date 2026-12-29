@@ -2,7 +2,7 @@
 //
 // Uses the File System Access API where it exists (Chromium) and falls back to
 // <input type="file"> and download links everywhere else (Safari, Firefox).
-import { isSafeExternalUrl, mimeFromName, normalizeFilters, toBlob, toPngBlob } from "./common.js";
+import { isSafeExternalUrl, isTooLarge, mimeFromName, normalizeFilters, toBlob, toPngBlob } from "./common.js";
 import { createOpenBuffer } from "./open-paths.js";
 import { takeSharedFiles } from "./pwa.js";
 
@@ -30,7 +30,8 @@ function pickerTypes(filters) {
 }
 
 /** @param {File} file @returns {Promise<PlatformFile>} */
-async function readFile(file) {
+async function readFile(file, limit = false) {
+  if (limit && isTooLarge(file.name, file.size)) return { name: file.name, size: file.size, mime: file.type };
   return {
     name: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
@@ -107,7 +108,7 @@ export const platform = {
   isDesktop: false,
   os: "web",
 
-  async openFiles({ accept = [], multiple = false } = {}) {
+  async openFiles({ accept = [], multiple = false, limit = false } = {}) {
     if (typeof window.showOpenFilePicker === "function") {
       try {
         const types = pickerTypes(accept);
@@ -116,14 +117,14 @@ export const platform = {
           ...(types.length > 0 ? { types } : {}),
         });
         // the handle travels with the file so a document opened here can be saved back to the same file (core/source-format.js)
-        return await Promise.all(handles.map(async (handle) => ({ ...(await readFile(await handle.getFile())), handle })));
+        return await Promise.all(handles.map(async (handle) => ({ ...(await readFile(await handle.getFile(), limit)), handle })));
       } catch (err) {
         if (isAbort(err)) return [];
         // Anything else (SecurityError in iframes, ...): use the classic chooser.
       }
     }
     const files = await chooseWithInput(accept, multiple);
-    return Promise.all(files.map(readFile));
+    return Promise.all(files.map((f) => readFile(f, limit)));
   },
 
   async saveFile({ suggestedName = "Untitled", bytes, bytesFor, mime, filters = [] } = {}) {

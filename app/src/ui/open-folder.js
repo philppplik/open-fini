@@ -5,6 +5,7 @@ import { h } from "../core/util.js";
 import { markUntrusted } from "../core/security.js";
 import { pickDocumentEntry } from "../core/text-docs.js";
 import { Doc } from "../core/doc.js";
+import { isTooLarge } from "../platform/common.js";
 import { addRecent } from "../core/storage.js";
 import { t } from "../i18n/index.js";
 import { ensureWeb } from "../core/web.js";
@@ -233,8 +234,8 @@ export function installDropToOpen(app) {
         // .zip archives, and HTML pages with the files they load, get a smarter treatment (ui/open-drop.js)
         if (list.some((e) => /\.(zip|html?)$/i.test(e.path))) return await (await import("./open-drop.js")).openDroppedFiles(app, list);
         for (const { file } of list) {
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          await app.openFile({ name: file.name, bytes, mime: file.type });
+          const bytes = isTooLarge(file.name, file.size) ? null : new Uint8Array(await file.arrayBuffer());
+          await app.openFile({ name: file.name, size: file.size, bytes, mime: file.type, dropped: true });
         }
       } catch (err) {
         app.toast(err.message, "danger", 6000);

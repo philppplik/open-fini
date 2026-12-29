@@ -101,5 +101,5 @@ export default {
 
   describe,
   aiAdapter: { describe },
-  collabAdapter: { records: (m) => toRecords(ensureModel({ model: m })), applyRecords: (m, ch) => applyRecords(normalizeWorkbook(m), ch) },
+  collabAdapter: { mergeRecords: false, records: (m) => toRecords(ensureModel({ model: m })), applyRecords: (m, ch) => applyRecords(normalizeWorkbook(m), ch) },
 };

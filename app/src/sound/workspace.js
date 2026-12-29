@@ -72,6 +72,8 @@ export function mountSound(host, doc, app) {
     problems: opened.problems,
     session: (prj.view.sound ||= { tracks: [], clips: [], solo: [], rows: {}, snap: 240, loop: null, view: {} }),
     model: () => prj.model,
+    /** The file of a source, for the engine and for exports. */
+    mediaOf: (id) => mediaOf(id),
     on: (event, fn) => events.on(event, fn),
     run(op, label, { coalesce = null } = {}) {
       if (ws.readOnly) throw new Error(t("This song is read-only."));
