@@ -18,6 +18,9 @@
 //   await settle()                                          waits for the disk; throws what went wrong since the last call
 //   edits(fn)                                               runs fn (tool call, undo) and writes the clean files it changed
 //   await embed()                                         everything into memory, for a copy without the folder
+//   hold(who, fn)                                         what fn creates, renames and deletes waits for save(), like typing
+//   guests: Map(path → Set(names)) ; gone: Map(path → { who }) ; byGuest(path, who)   what others changed and nobody saved
+//   keptHere: Set(path)                                     deletions of others that failed because there is no recycle bin
 //   live                                                    file source for the preview: missing contents are loaded
 // Events besides WebProject: "load" { paths }, "state" (unsaved, conflicts), "diskerror" { message, paths, trash? }
 //
@@ -25,6 +28,9 @@
 //   * Every write and delete names the version it replaces (content hash, or time and size); the backend refuses when the file
 //     is another one now. So nothing written outside is ever overwritten without a question.
 //   * A change from outside replaces a text only when it has no unsaved edits; else it becomes a conflict.
+//   * What people in a room change (ui/collab/live-text.js) reaches the disk only through save(): new files are `fresh`,
+//     renamed ones know their old name (`from`), deleted ones wait in `gone`. While any of that waits, renames and deletions
+//     of the person at the same place wait too, so the order on disk is right.
 //   * Events of changes from outside carry `by: "disk"`: they are nobody's edit (vibe/file-journal.js).
 import { WebProject } from "./web.js";
 import { debounce } from "./util.js";
@@ -37,6 +43,9 @@ export const LIMITS = { text: 5 * 1048576, file: 50 * 1048576, total: 200 * 1048
 const PARALLEL = 6;
 const collator = new Intl.Collator("en-US", { numeric: true });
 const loaded = (f) => f.text !== undefined || f.bytes !== undefined;
+const unsaved = (f) => !!(f.fresh || f.from || (f.text !== undefined && f.text !== f.base));
+const onDisk = (f) => f.from || f.path;
+const within = (p, dir) => p === dir || p.startsWith(`${dir}/`);
 
 export class DiskProject extends WebProject {
   constructor(disk, opts) {
@@ -55,6 +64,11 @@ export class DiskProject extends WebProject {
     this.wanted = new Set();
     this.asked = new Set(); // what the preview waits for
     this.dirtySet = new Set();
+    this.holding = null; // name of the person whose changes wait for save()
+    this.gone = new Map();
+    this.guests = new Map();
+    this.newDirs = new Set();
+    this.keptHere = new Set();
     this.link = {}; // how the next start finds the folder again (ui/code/disk-folder.js)
     this.session = false; // set by core/ofini.js: what the next manifest() and entries() are for
     this._dirtySoon = debounce(() => this.#state(), 60);
@@ -149,7 +163,7 @@ export class DiskProject extends WebProject {
     }
     let r;
     try {
-      r = await this.disk.read(path, LIMITS.file);
+      r = await this.disk.read(onDisk(f), LIMITS.file);
     } catch (err) {
       f.failed = String(err?.message || err);
       return false;
@@ -189,7 +203,7 @@ export class DiskProject extends WebProject {
     if (!f) return null;
     if (loaded(f)) return f.text ?? null;
     if (!sniffable(f.path) || f.size > LIMITS.text) return null;
-    return this.disk.read(f.path, LIMITS.text).then((r) => decodeFile(f.path, r.bytes)?.text ?? null, () => null);
+    return this.disk.read(onDisk(f), LIMITS.text).then((r) => decodeFile(f.path, r.bytes)?.text ?? null, () => null);
   }
 
   /** The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early. */
@@ -216,11 +230,11 @@ export class DiskProject extends WebProject {
 
   isDirty(path) {
     const f = this.disk && this.get(path);
-    return !!f && f.text !== undefined && f.text !== f.base;
+    return !!f && unsaved(f);
   }
   dirtyPaths() {
     const out = [];
-    if (this.disk) for (const [p, f] of this.files) if (f.text !== undefined && f.text !== f.base) out.push(p);
+    if (this.disk) for (const [p, f] of this.files) if (unsaved(f)) out.push(p);
     return out.sort(collator.compare);
   }
   /** Tells about unsaved files and conflicts (`onState`: the document's own flag). */
@@ -229,6 +243,46 @@ export class DiskProject extends WebProject {
     this.dirtySet = new Set(this.dirtyPaths());
     this.onState?.();
     this.emit("state");
+  }
+
+  // ------------------------------------------------------------ changes of others in a room
+
+  /** Nothing is unsaved: no text, no new or deleted file, no question left. */
+  get clean() {
+    return !this.dirtySet.size && !this.conflicts.size && !this.gone.size && !this.newDirs.size;
+  }
+  hold(who, fn) {
+    const before = this.holding;
+    this.holding = who || "?";
+    try {
+      return fn();
+    } finally {
+      this.holding = before;
+      this.#state();
+    }
+  }
+  byGuest(path, who) {
+    if (this.disk) (this.guests.get(path) || this.guests.set(path, new Set()).get(path)).add(who);
+  }
+  /** Does this operation have to wait for save()? */
+  #waits(...paths) {
+    if (this.holding) return true;
+    const near = (p) => paths.some((x) => within(p, x) || within(x, p));
+    if ([...this.gone.keys()].some(near)) return true;
+    for (const f of this.files.values()) if ((f.from || (f.fresh && !f.stamp)) && (near(f.path) || (f.from && near(f.from)))) return true;
+    return false;
+  }
+  #later(f) {
+    const old = this.gone.get(f.path);
+    if (old) {
+      // back at the place of a file that was not deleted on disk yet
+      this.gone.delete(f.path);
+      Object.assign(f, { hash: old.hash, stamp: old.stamp });
+      if (f.text !== undefined && old.base !== undefined) f.base = old.base;
+      else f.fresh = true;
+    } else f.fresh = true;
+    if (this.holding) this.byGuest(f.path, this.holding);
+    this.#state();
   }
 
   setText(path, text, origin, by) {
@@ -276,18 +330,25 @@ export class DiskProject extends WebProject {
     const f = super.create(path, content, opts);
     if (f.text !== undefined && this.forms.has(f.path)) f.enc = this.forms.get(f.path); // deleted before, and back by an undo
     else if (f.eol === "crlf") f.enc = { encoding: "utf-8", bom: false, eol: "\r\n" };
-    if (this.disk) this.#put(f);
+    if (this.disk) this.#waits(f.path) ? this.#later(f) : this.#put(f);
     return f;
   }
 
   put(path, bytes, opts) {
     if (!this.disk) return super.put(path, bytes, opts);
     let f = this.get(path);
+    if (this.holding) {
+      if (!f) return this.create(path, bytes, opts);
+      super.put(f.path, bytes, opts);
+      if (f.text === undefined) f.fresh = true;
+      this.byGuest(f.path, this.holding);
+      return f;
+    }
     const d = decodeFile(normalizePath(path), bytes);
     if (!f) {
       f = super.create(path, d ? d.text : bytes, opts);
       if (d) f.enc = d.enc;
-      this.#put(f);
+      this.#waits(f.path) ? this.#later(f) : this.#put(f);
       return f;
     }
     if (!loaded(f) || (f.text !== undefined) !== !!d) {
@@ -327,6 +388,7 @@ export class DiskProject extends WebProject {
       f.base = text;
       if (f.enc?.mixed) f.enc = decodeFile(path, bytes)?.enc || f.enc;
     }
+    if (text !== undefined || f.bytes === bytes) f.fresh = undefined;
     Object.assign(f, { hash: r.hash, stamp: r.stamp, size: bytes.length });
     return r;
   }
@@ -336,8 +398,16 @@ export class DiskProject extends WebProject {
     const one = this.files.get(p);
     const folder = !one && (this.extraFolders.has(p) || this.paths.some((x) => x.startsWith(`${p}/`)));
     for (const f of this.files.values()) if (f.enc && (f.path === p || f.path.startsWith(`${p}/`))) this.forms.set(f.path, f.enc);
+    const wait = this.disk && this.#waits(p);
+    const old = wait && [...this.files.values()].filter((f) => within(f.path, p));
     const gone = super.remove(p);
-    for (const x of gone) this.conflicts.delete(x);
+    for (const x of gone) this.conflicts.delete(x), this.guests.delete(x);
+    if (wait) {
+      for (const f of old) if (f.hash || f.stamp) this.gone.set(onDisk(f), { hash: f.hash, stamp: f.stamp, base: f.base, who: this.holding });
+      for (const d of [...this.newDirs]) if (within(d, p)) this.newDirs.delete(d);
+      this.#state();
+      return gone;
+    }
     if (!this.disk || (!one && !folder)) return gone;
     for (const d of [...this.extraFolders]) if (d === p || d.startsWith(`${p}/`)) this.extraFolders.delete(d);
     if (!gone.length) this.#folders();
@@ -357,6 +427,7 @@ export class DiskProject extends WebProject {
       return [];
     }
     const old = new Map(this.files);
+    const wait = this.disk && this.#waits(a, b);
     const pairs = super.rename(a, b);
     if (pairs.length && this.disk) {
       for (const [x, y] of pairs) {
@@ -364,6 +435,16 @@ export class DiskProject extends WebProject {
         this.files.set(y, Object.assign(old.get(x), { path: y, mime: this.files.get(y).mime }));
         const c = this.conflicts.get(x);
         if (c) this.conflicts.delete(x), this.conflicts.set(y, c);
+        const who = this.guests.get(x);
+        if (who) this.guests.delete(x), this.guests.set(y, who);
+        if (!wait) continue;
+        const f = this.files.get(y);
+        if (f.hash || f.stamp) f.from = f.from === y ? undefined : f.from || (x === y ? undefined : x);
+        if (this.holding) this.byGuest(y, this.holding);
+      }
+      if (wait) {
+        this.#state();
+        return pairs;
       }
       this.#op([a, b], () => this.disk.rename(a, b));
     }
@@ -388,30 +469,38 @@ export class DiskProject extends WebProject {
     const p = normalizePath(path);
     this.extraFolders.add(p);
     this.#folders();
-    if (this.disk) this.#op([p], () => this.disk.mkdir(p));
+    if (this.disk && this.holding) this.newDirs.add(p), this.#state();
+    else if (this.disk) this.#op([p], () => this.disk.mkdir(p));
   }
 
   // ------------------------------------------------------------ saving
 
   save(paths) {
-    const out = { saved: [], conflicts: [], errors: [] };
+    const out = { saved: [], conflicts: [], errors: [], guests: [] }; // guests: files with changes of others that are on disk now
     // the paths of now: a rename that comes later is behind us in the queue
     const list = (paths || this.dirtyPaths()).map((p) => [p, this.get(p)]);
     const job = this.queue.then(async () => {
+      if (!paths) for (const d of [...this.newDirs]) await this.disk.mkdir(d).then(() => this.newDirs.delete(d), (err) => out.errors.push({ path: d, message: String(err?.message || err) }));
+      for (const p of paths ? list.filter(([, f]) => !f).map(([p]) => p) : [...this.gone.keys()]) await this.#bury(p, out);
+      for (const [, f] of list) if (f) await this.#place(f, out);
       for (const [p, f] of list) {
-        if (!f || f.text === undefined || f.text === f.base) continue;
+        if (!f || !unsaved(f) || f.from) continue;
         if (this.conflicts.has(f.path)) {
           out.conflicts.push(p);
           continue;
         }
         try {
-          const r = await this.#write(f, p);
+          const r = await this.#write(f, f.path);
           if (r.conflict) {
             await this.#look(f);
             // the same text was written from outside: nothing is left to save
             if (this.conflicts.has(f.path)) out.conflicts.push(p);
             else if (this.isDirty(f.path)) out.errors.push({ path: p, message: t("“{path}” was changed or deleted on disk.", { path: p }) });
-          } else out.saved.push(p);
+          } else {
+            out.saved.push(p);
+            if (this.guests.has(f.path)) out.guests.push({ path: f.path, who: [...this.guests.get(f.path)] });
+            this.guests.delete(f.path);
+          }
         } catch (err) {
           out.errors.push({ path: p, code: err?.code, message: String(err?.message || err) });
         }
@@ -420,6 +509,57 @@ export class DiskProject extends WebProject {
     });
     this.queue = job.catch(() => {});
     return job.then(() => out);
+  }
+
+  /** A deletion that waited. Without a recycle bin the file stays, and the person is told. */
+  async #bury(path, out) {
+    const g = this.gone.get(path);
+    if (!g) return;
+    this.gone.delete(path);
+    try {
+      if (this.disk.trash === false) throw new Error("trash: none"); // a browser deletes for good
+      const r = await this.disk.remove(path, g.hash || g.stamp, false);
+      if (r?.conflict) {
+        const [stamp] = await this.disk.stat([path]);
+        if (stamp != null) out.errors.push({ path, message: t("“{path}” was changed on disk meanwhile, so it was not deleted.", { path }) });
+      } else {
+        out.saved.push(path);
+        if (g.who) out.guests.push({ path, who: [g.who] });
+        return;
+      }
+    } catch (err) {
+      const message = String(err?.message || err);
+      if (/^trash: /.test(message)) this.keptHere.add(path);
+      out.errors.push({ path, message: /^trash: /.test(message) ? t("“{path}” was deleted by {who}, but this place has no recycle bin. The file stays in your folder.", { path, who: g.who || t("Someone") }) : message });
+    }
+    this.again = true;
+    this.sync();
+  }
+  /** A rename that waited. Files in its way go first; two that swap their names take a detour. */
+  async #place(f, out, busy = new Set()) {
+    if (!f.from || busy.has(f)) return;
+    busy.add(f);
+    const to = f.path;
+    try {
+      await this.#bury(to, out);
+      const other = [...this.files.values()].find((x) => x !== f && x.from === to);
+      if (other && busy.has(other)) {
+        const aside = `${to}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+        const r = await this.disk.rename(to, aside);
+        if (r?.conflict) throw new Error(t("“{path}” exists on disk already.", { path: aside }));
+        other.from = aside;
+      } else if (other) await this.#place(other, out, busy);
+      const r = await this.disk.rename(f.from, to);
+      if (r?.conflict) throw new Error(t("“{path}” exists on disk already.", { path: to }));
+      f.from = undefined;
+      if (!unsaved(f)) {
+        out.saved.push(to);
+        if (this.guests.has(to)) out.guests.push({ path: to, who: [...this.guests.get(to)] });
+        this.guests.delete(to);
+      }
+    } catch (err) {
+      out.errors.push({ path: to, message: String(err?.message || err) });
+    }
   }
 
   /** The text cannot be written in the encoding the file has: from now on it is UTF-8. */
@@ -475,11 +615,18 @@ export class DiskProject extends WebProject {
     if (ahead()) return;
     this.again = false;
     const listed = new Set();
+    const moved = new Map([...this.files.values()].filter((f) => f.from).map((f) => [f.from, f]));
     const again = [];
     const added = [];
     for (const [path, size, stamp] of l.files) {
       listed.add(path);
-      const f = this.files.get(path);
+      const waits = this.gone.get(path);
+      if (waits) {
+        if (waits.stamp === stamp) continue;
+        this.gone.delete(path); // it was changed on disk after somebody deleted it: it stays
+      }
+      const f = moved.get(path) || this.files.get(path);
+      if (f?.from && f.from !== path) continue; // the name is taken here and on disk: save() tells
       if (!f) {
         this.files.set(path, { path, mime: mimeOf(path), size, stamp });
         added.push(path);
@@ -489,16 +636,17 @@ export class DiskProject extends WebProject {
       }
     }
     // not listed any more: deleted, or now left out by a rule
-    const missing = [...this.files.values()].filter((f) => !listed.has(f.path) && f.stamp);
-    const stamps = missing.length ? await this.disk.stat(missing.map((f) => f.path)) : [];
+    const missing = [...this.files.values()].filter((f) => !listed.has(onDisk(f)) && f.stamp);
+    const stamps = missing.length ? await this.disk.stat(missing.map(onDisk)) : [];
+    for (const p of this.gone.keys()) if (!listed.has(p) && !l.truncated) this.gone.delete(p);
     if (ahead()) return;
     const gone = [];
     missing.forEach((f, i) => {
       if (stamps[i] == null) gone.push(f);
       else if (stamps[i] !== f.stamp && loaded(f)) again.push(f);
     });
-    const folders = new Set(l.empty);
-    const same = folders.size === this.extraFolders.size && l.empty.every((d) => this.extraFolders.has(d));
+    const folders = new Set([...l.empty, ...this.newDirs]);
+    const same = folders.size === this.extraFolders.size && [...folders].every((d) => this.extraFolders.has(d));
     this.extraFolders = folders;
     this.info = { skipped: l.skipped, truncated: l.truncated };
     if (added.length || !same) this.#tree({ kind: "add", path: added[0] || "", paths: added });
@@ -518,9 +666,9 @@ export class DiskProject extends WebProject {
   async #look(f) {
     let r;
     try {
-      r = await this.disk.read(f.path, LIMITS.file);
+      r = await this.disk.read(onDisk(f), LIMITS.file);
     } catch (err) {
-      const [stamp] = await this.disk.stat([f.path]).catch(() => [f.stamp]);
+      const [stamp] = await this.disk.stat([onDisk(f)]).catch(() => [f.stamp]);
       if (stamp != null) return void console.warn("OpenFini:", err); // locked or too large now: the next look
       if (this.isDirty(f.path)) this.#clash(f, { kind: "deleted" });
       else this.#drop([f.path]);
@@ -555,6 +703,8 @@ export class DiskProject extends WebProject {
   }
 
   #take(f, { text, enc, hash, stamp, size }) {
+    f.fresh = undefined;
+    this.guests.delete(f.path);
     Object.assign(f, { base: text, enc, hash, stamp, size });
     super.setText(f.path, text, "disk", "disk");
   }
@@ -571,6 +721,7 @@ export class DiskProject extends WebProject {
       if (loaded(f)) this.held -= f.size || 0;
       this.files.delete(p);
       this.conflicts.delete(p);
+      this.guests.delete(p);
     }
     if (paths.includes(this.entry)) this.entry = this.pages()[0] || this.entry;
     this.#tree({ kind: "remove", path: paths[0], paths });
@@ -608,6 +759,8 @@ export class DiskProject extends WebProject {
     else if (c.text == null) {
       delete f.text;
       delete f.base;
+      delete f.bytes;
+      delete f.fresh;
       this.#tree({ kind: "replace", path: f.path });
       await this.load([f.path]);
     } else this.#take(f, { text: c.text, enc: c.enc, hash: c.hash, stamp: f.stamp, size: f.size });
@@ -658,12 +811,19 @@ export class DiskProject extends WebProject {
     return out;
   }
 
-  /** Puts unsaved texts of an earlier session back: { path: text }, with the versions they were based on. */
+  /** Puts unsaved files of an earlier session back: { path: text or bytes }, with the versions they were based on. */
   async restore(texts, versions = {}) {
     await this.load(Object.keys(texts));
     for (const [p, text] of Object.entries(texts)) {
       const f = this.files.get(p);
       const base = versions[p] || null;
+      if (typeof text !== "string") {
+        // a picture or font of somebody in a room, not saved yet
+        if (!f) this.files.set(p, { path: p, mime: mimeOf(p), bytes: text, size: text.length, fresh: true });
+        else if (f.hash !== base) this.conflicts.set(p, { kind: "changed", text: null, hash: f.hash }), Object.assign(f, { bytes: text, hash: base, fresh: true });
+        else Object.assign(f, { bytes: text, fresh: true });
+        continue;
+      }
       if (!f) {
         const n = { path: p, mime: mimeOf(p), text, base: undefined, size: text.length };
         this.files.set(p, n);

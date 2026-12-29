@@ -114,6 +114,11 @@ export class CollabSession extends Emitter {
   get fingerprint() {
     return this.keys?.fingerprint || [];
   }
+  /** `app` of a hello: the version and what it understands ("files1": files of a Code project, file-tree.js). */
+  #app() {
+    return this.app ? { app: `${this.app.slice(0, 16)};files1` } : {};
+  }
+
   get members() {
     return this.room.online();
   }
@@ -136,7 +141,7 @@ export class CollabSession extends Emitter {
   async start() {
     this.keys = await deriveRoom({ secret: this.invite.secret, room: this.invite.room, host: this.invite.host, epoch: this.keys?.epoch ?? 0 });
     await this.#connect();
-    await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true });
+    await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true, ...this.#app() });
     this.#expiry = setInterval(() => this.#tick(), 5000);
     this.#expiry.unref?.();
     this.#heartbeat = 0;
@@ -165,7 +170,7 @@ export class CollabSession extends Emitter {
         const back = this.state === "reconnecting";
         this.#setState("open", { peers: s.peers ?? null });
         // back after a drop: ask who is here, get the room's state, and let the documents catch up (ui/collab/live.js)
-        if (back) this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true }).catch(() => {}).then(() => this.emit("back", {}));
+        if (back) this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true, ...this.#app() }).catch(() => {}).then(() => this.emit("back", {}));
       }
       else if (s.state === "reconnecting") this.#setState("reconnecting");
       else if (s.state === "closed" && this.state !== "left") this.#setState("closed", { error: s.error });
@@ -339,7 +344,7 @@ export class CollabSession extends Emitter {
     this.keys = await deriveRoom({ secret, room, host: this.invite.host, epoch });
     this.guard = new ReplayGuard();
     await this.#connect();
-    await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true });
+    await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: true, ...this.#app() });
     this.chatStore.addSystem("The room key was changed. Compare the new verification words.", this.now());
     this.emit("rotated", { epoch });
     this.emit("chat", {});
@@ -393,7 +398,7 @@ export class CollabSession extends Emitter {
       case "hello": {
         // a newcomer asks (`want`) for everyone's hello (profile + key-agreement key) and, from the host, the room state
         if (msg.want) {
-          await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: false }).catch(() => {});
+          await this.send("hello", { profile: this.profile, dh: this.me.dhPub, want: false, ...this.#app() }).catch(() => {});
           if (this.isHost) await this.send("state", { ...this.room.snapshot(), chat: this.chatStore.recent() }).catch(() => {});
         }
         if (r.event === "join") {

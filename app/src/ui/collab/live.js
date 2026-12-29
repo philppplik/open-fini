@@ -7,8 +7,9 @@
 //                remote ops are applied with collab/tree-apply.js, never through the undo history, so Undo only reverts
 //                the user's own steps. Pixel layers' bitmaps travel as 128 px tiles (collab/pixel-sync.js, op kind
 //                "pixel"), last writer wins per tile.
-//   TextBinding  Code studio projects and one-file text documents: one RGA (collab/text-crdt.js) per text file, bound
-//                to the project text and to CodeMirror (remote changes are not added to the editor's history).
+//   TextBinding  (live-text.js) Code studio projects and one-file text documents: the list of files (collab/file-tree.js)
+//                and one RGA (collab/text-crdt.js) per text file, bound to the project and to CodeMirror (remote changes
+//                are not added to the editor's history).
 //   OfficeBinding  Office Suite apps that declare a `collabAdapter` (office/apps.js: Document, Spreadsheet, Presentation,
 //                Whiteboard), Scene Studio documents (scene/collab.js) and Proto designs (proto/collab.js): their model is flattened into keyed records
 //                and merged with collab/office-sync.js (last writer wins per record; Undo/Redo rebased on top of
@@ -36,7 +37,6 @@ import { dlState } from "../../engine/dl.js";
 import { Doc, createCanvas, ctx2d } from "../../core/doc.js";
 import { TreeCRDT, flattenDoc, diffOps, validateTreeOp } from "../../collab/tree-crdt.js";
 import { applyView } from "../../collab/tree-apply.js";
-import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/text-crdt.js";
 import { validateRecordOp } from "../../collab/office-records.js";
 import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
 import { RecentWrites, mapOffset, rebaseValue } from "../../collab/merge3.js";
@@ -50,12 +50,11 @@ import { loadedOfficeApp, officeKindOf } from "../../office/apps.js";
 import { canDo, cleanText, LIMITS } from "../../collab/protocol.js";
 import { randomB64u } from "../../collab/crypto.js";
 import { confirmDialog } from "../dialogs.js";
+import { BaseBinding, DROP_UNNOTICED_MS } from "./live-base.js";
+import { TextBinding, learnFiles } from "./live-text.js";
 
-const FLUSH_MS = 60; // local edits are batched for this long (≤ ~16 messages per second)
 const CONFLICT_WINDOW_MS = 6000; // a remote overwrite of a field I changed this recently counts as a conflict
 const CONFLICT_SNAPSHOT_EVERY_MS = 120_000; // at most one automatic pre-merge version per document per 2 minutes
-const PAUSE_GRACE_MS = 3000;
-const MAX_BATCH_CHARS = 180 * 1024;
 // outgoing op messages are paced below the receivers' rate limit (session.js: 120 messages/s, burst 300) and the
 // relay's (150 messages/s, 4 MiB/s): a big step (a filter on a large pixel layer, a pasted image) used to burst past
 // them and the excess was dropped on the way
@@ -63,12 +62,7 @@ const PACE_MSGS_PER_S = 40;
 const PACE_BYTES_PER_S = 1.5 * 1024 * 1024;
 const PACE_BURST = 20;
 const SYNC_FILE = "collab-live.json";
-// what I sent in the last minutes is kept: nobody confirms an edit, so after a drop it is sent again (every edit is
-// idempotent), and everything made without a connection with it
-const KEEP_SENT_MS = 120_000;
-const KEEP_SENT_CHARS = 24 * 1024 * 1024; // while connected; without a connection nothing is given up
 const CATCH_UP_WAIT_MS = 20_000; // then another member is asked
-const DROP_UNNOTICED_MS = 60_000; // a dead connection may look alive this long: what I wrote then may be missing too
 const ASSET_WAIT_MS = 700; // pictures of one step are fetched together
 
 /** "tree" | "text" | "office" */
@@ -126,6 +120,35 @@ class LiveManager {
     this.c.changed("live");
     this.events.dispatchEvent(new Event("change"));
   }
+  /** Does this member's version understand new, renamed and deleted files of a Code project? */
+  knowsFiles(id) {
+    return /;files1\b/.test(this.session?.room.members.get(id)?.app || "");
+  }
+  /** Who in the room does not get new files and deletions of this document, as a sentence; "" when everybody does. */
+  olderText(doc) {
+    if (docKind(doc) !== "text" || !this.bindings.has(doc.id)) return "";
+    const old = this.session.members.filter((m) => m.online !== false && m.profile && !this.knowsFiles(m.id)).map((m) => m.profile.nick);
+    return old.length ? t("{n, plural, one {{names} uses an older version of OpenFini} other {{names} use an older version of OpenFini}}: new files, new names and deletions do not reach them.", { n: old.length, names: old.join(", ") }) : "";
+  }
+  /** The older version cannot say it itself: the person who shared writes it into the chat, once for each member. */
+  #tellOlder() {
+    const s = this.session;
+    if (s?.state !== "open") return;
+    for (const b of this.bindings.values()) {
+      if (b.kind !== "text" || b.owner !== s.id) continue;
+      for (const m of s.members) {
+        if (!m.profile || this.knowsFiles(m.id) || b.told?.has(m.id)) continue;
+        (b.told ||= new Set()).add(m.id);
+        s.chat(t("{name}, you use an older version of OpenFini. In “{doc}” new files, new names and deletions do not reach you. What you write in the files does. Please update.", { name: m.profile.nick, doc: b.doc.name })).catch(() => {});
+      }
+    }
+  }
+  /** Somebody's changes were left out: the current state is fetched, like after a drop of the connection. */
+  fetchAgain(docId) {
+    this.behind.set(docId, new Set());
+    this.#catchUp();
+  }
+  confirm = confirmDialog;
   name(id) {
     return this.session?.member(id)?.profile?.nick || t("Someone");
   }
@@ -181,9 +204,11 @@ class LiveManager {
     if (!canDo(s.myRole, "share")) throw new Error(t("Only editors can share a live document. Ask the host for the Editor role, or share a copy."));
     let b = this.bindings.get(doc.id);
     if (!b) await doc.web?.prepare?.(); // a folder on disk: every file has to be read
+    if (!b && doc.web) await learnFiles(doc.web);
     if (!b) b = this.#bind(doc, { owner: s.id, fresh: true });
     await s.send("share", { doc: doc.id, docName: cleanText(doc.name, LIMITS.docName), kind: b.kind, a: "start", studio: this.app.studio });
     await s.send("live", { doc: doc.id, a: "have" });
+    this.#tellOlder();
     this.app.toast(t("Sharing “{name}” live. Others get a card to open it.", { name: doc.name }), "success", 3500);
     this.changed();
     return b;
@@ -268,6 +293,7 @@ class LiveManager {
         }
       }
       if (this.behind.size) this.#catchUp();
+      this.#tellOlder();
     }
     this.changed();
   }
@@ -384,8 +410,9 @@ class LiveManager {
       const b = this.bindings.get(msg.doc);
       if (!b) return;
       b.flush();
-      const bytes = await packSnapshot(b);
+      const { bytes, left } = await packSnapshot(b, this.knowsFiles(sender));
       await this.session.sendFile(bytes, { name: `${(b.doc.name || "Document").replace(/[\\/:*?"<>|]+/g, "_")}.ofini`, purpose: "live", doc: b.doc.id, to: sender, note: b.doc.name });
+      if (left.length) b.pushLeft(left, sender);
     }
     this.changed();
   }
@@ -401,6 +428,8 @@ class LiveManager {
   }
 
   async #onFile({ transfer, bytes }) {
+    const blob = transfer.purpose === "live" && transfer.name.match(/^([A-Za-z0-9_-]{43})\.zip$/);
+    if (blob) return await this.bindings.get(transfer.doc)?.takeBlob?.(transfer.from, bytes, blob[1]);
     const pend = this.pending.get(transfer.doc);
     if (!pend || transfer.from !== pend.from || transfer.purpose !== "live") return;
     clearTimeout(pend.timer);
@@ -410,12 +439,15 @@ class LiveManager {
     const { doc, state } = await unpackSnapshot(bytes);
     if (doc.id !== transfer.doc) throw new Error("the snapshot is for another document");
     if (doc.office && pend.mode !== "copy") await loadAdapter(doc); // the binding needs the app's adapter
+    if (doc.web) doc.web.gitFiles = null; // the data of version control is never shared
+    if (doc.web && pend.mode !== "copy") await learnFiles(doc.web);
     if (pend.mode === "resync") {
       const b = this.bindings.get(doc.id);
       b?.replaceState(doc, state);
+      b?.settle?.();
     } else if (pend.mode === "assets") {
       const b = this.bindings.get(doc.id);
-      b?.takeAssets(doc);
+      await b?.takeAssets(doc);
       if (b?.missingAssets().length) this.needAssets(doc.id, null);
     } else if (pend.mode === "catch-up") {
       this.behind.delete(doc.id);
@@ -428,6 +460,7 @@ class LiveManager {
         b.downAt = 0;
         if (b.recent()) b.recent().keepFrom = Infinity;
         b.replaySent();
+        b.settle?.();
         if (mine) await this.#tellMerged(b, compareBack({ ...mine, theirs, final: b.places() }), mine.bytes, bytes).catch((e) => log.warn("collab", `Versions after reconnecting: ${e.message}`));
         b.sendAgain();
         for (const m of pend.buffer) b.receive(m.sender, m.msg);
@@ -683,12 +716,15 @@ class LiveManager {
 
 // ==================================================================== snapshot packing
 
-async function packSnapshot(b) {
-  const bytes = await saveOfini(b.doc, { embedMedia: true }); // the others cannot read files on this computer
+/** `files1`: the receiver understands files that come one by one. */
+async function packSnapshot(b, files1 = true) {
+  const shared = b.sharedWeb?.(!files1);
+  const doc = shared ? Object.create(b.doc, { web: { value: shared.web } }) : b.doc;
+  const bytes = await saveOfini(doc, { embedMedia: true }); // the others cannot read files on this computer
   const { unzipSync, zipSync, strToU8 } = await import("../../../vendor/fflate/fflate.js");
   const files = unzipSync(bytes);
   files[SYNC_FILE] = strToU8(JSON.stringify({ v: 1, kind: b.kind, state: b.stateJSON() }));
-  return zipSync(files, { level: 6 });
+  return { bytes: zipSync(files, { level: 6 }), left: shared?.left || [] };
 }
 
 async function unpackSnapshot(bytes) {
@@ -702,163 +738,6 @@ async function unpackSnapshot(bytes) {
 }
 
 // ==================================================================== bindings
-
-class BaseBinding {
-  constructor(mgr, doc, { owner, site }) {
-    this.mgr = mgr;
-    this.app = mgr.app;
-    this.doc = doc;
-    this.owner = owner;
-    this.site = site;
-    this.paused = false;
-    this.pausedAt = 0;
-    this.dropped = 0;
-    this.conflicts = 0;
-    this.applying = false;
-    this.timer = null;
-    this.offs = [];
-    this.sent = []; // { at, base, op, n }: what I sent in the last minutes, or could not send yet
-    this.sentChars = 0;
-  }
-  get session() {
-    return this.mgr.session;
-  }
-  get canEdit() {
-    const s = this.session;
-    return !!s && canDo(s.myRole, "op") && !this.paused; // also without a connection: it is sent later
-  }
-  setPaused(on, by, ts = Date.now()) {
-    this.paused = !!on;
-    this.pausedAt = on ? ts : 0;
-    this.mgr.changed();
-  }
-  schedule() {
-    if (this.timer) return;
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.flush();
-    }, FLUSH_MS);
-  }
-  /** Sends ops, or keeps them until there is a connection. */
-  send(base, ops) {
-    const at = Date.now();
-    for (const op of ops) {
-      const n = JSON.stringify(op).length;
-      this.sent.push({ at, base, op, n });
-      this.sentChars += n;
-    }
-    if (this.session?.state === "open" && !this.mgr.behind.has(this.doc.id)) {
-      let i = 0;
-      for (; i < this.sent.length && (this.sent[i].at < at - KEEP_SENT_MS || this.sentChars > KEEP_SENT_CHARS); i++) this.sentChars -= this.sent[i].n;
-      if (i) this.sent.splice(0, i);
-    }
-    this.#post(base, ops);
-  }
-  /** Runs of kept ops that belong to the same file or kind, in the order they were made. */
-  #runs() {
-    const runs = [];
-    for (const { base, op } of this.sent) {
-      const last = runs.at(-1);
-      if (last && last.base.kind === base.kind && last.base.path === base.path) last.ops.push(op);
-      else runs.push({ base, ops: [op] });
-    }
-    return runs;
-  }
-  sendAgain() {
-    if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
-  }
-  /** What the document holds now: Map(place → Map(field → JSON)), see collab/reconnect.js. */
-  places() {
-    return new Map();
-  }
-  /** Names a person knows for some places; places without one are left out. */
-  names(ids) {
-    return [...new Set(ids.map((id) => this.nameOf(id)).filter(Boolean))];
-  }
-  nameOf(id) {
-    return id;
-  }
-  placeOf(base, op) {
-    return op.id ?? op.k ?? base.path;
-  }
-  /** Before catching up: { base, mine, touched, bytes }, or null when I changed nothing. */
-  async keepMine() {
-    this.flush();
-    const since = (this.downAt || Date.now()) - DROP_UNNOTICED_MS;
-    const touched = new Set(this.sent.filter((e) => e.at >= since).map((e) => this.placeOf(e.base, e.op)));
-    const base = this.downPlaces;
-    this.downPlaces = null;
-    if (!base) return null;
-    const bytes = touched.size ? await saveOfini(this.doc) : null;
-    this.flush();
-    return { base, mine: this.places(), touched, bytes };
-  }
-  /** The connection is gone: what is written from now on is kept until the others have it. */
-  down() {
-    this.flush();
-    this.downPlaces ||= this.places();
-    this.downAt ||= Date.now();
-    if (this.recent()) this.recent().keepFrom = this.downAt - DROP_UNNOTICED_MS;
-  }
-  /** Overridden where the later of two writes wins: what I wrote lately, and putting it on top of a newer state. */
-  recent() {
-    return null;
-  }
-  mergeOnto() {}
-  /** Edits that went into a merged one: the merged one is sent instead. */
-  forgetSent(gone) {
-    this.sent = this.sent.filter((e) => !gone(e.op) || void (this.sentChars -= e.n));
-  }
-  replaySent() {
-    if (!this.canEdit) return;
-    this.replaying = true;
-    try {
-      for (const r of this.#runs()) this.receive(this.site, { ...r.base, ops: r.ops, ts: 0 });
-    } finally {
-      this.replaying = false;
-    }
-  }
-  /** Messages that stay below the frame limit (paced by the manager's queue, in order). */
-  #post(base, ops) {
-    const s = this.session;
-    if (!s || s.state !== "open" || !ops.length) return;
-    let batch = [];
-    let size = 0;
-    const out = () => {
-      if (!batch.length) return;
-      this.mgr.enqueue({ ...base, ops: batch }, size);
-      batch = [];
-      size = 0;
-    };
-    for (const op of ops) {
-      const n = JSON.stringify(op).length;
-      if (batch.length >= LIMITS.ops || size + n > MAX_BATCH_CHARS) out();
-      batch.push(op);
-      size += n;
-    }
-    out();
-  }
-  dropWhilePaused(msg) {
-    if (this.paused && msg.ts > this.pausedAt + PAUSE_GRACE_MS) {
-      this.dropped++;
-      this.mgr.changed();
-      return true;
-    }
-    return false;
-  }
-  denied() {
-    const now = Date.now();
-    if (now - (this.lastDenied || 0) > 4000) {
-      this.lastDenied = now;
-      this.app.toast(this.paused ? t("Editing of this document is paused by the host. Your change was undone.") : t("Your role in this room is view only for live documents. Your change was undone."), "warning", 4000);
-    }
-  }
-  detach() {
-    clearTimeout(this.timer);
-    for (const off of this.offs) off?.();
-    this.offs = [];
-  }
-}
 
 class TreeBinding extends BaseBinding {
   constructor(mgr, doc, opts) {
@@ -1330,131 +1209,4 @@ function remoteSel(app, doc, prev, next) {
     return { ...p, path };
   };
   return { anchor: map(sel.anchor), focus: map(sel.focus) };
-}
-
-export class TextBinding extends BaseBinding {
-  constructor(mgr, doc, opts) {
-    super(mgr, doc, opts);
-    this.kind = "text";
-    this.web = doc.web;
-    this.files = new Map(); // path → TextCRDT
-    this.dirty = new Set();
-    if (opts.state) {
-      for (const [path, st] of Object.entries(opts.state.files || {})) this.files.set(path, TextCRDT.fromJSON(st, opts.site));
-    } else {
-      const hidden = new Set(this.web.secrets); // files with keys of a folder on disk are not shared
-      for (const [path, f] of this.web.files) if (!hidden.has(path) && typeof f.text === "string" && f.text.length <= TEXT_LIMITS.docChars) this.files.set(path, TextCRDT.fromText(f.text, opts.site));
-    }
-    for (const c of this.files.values()) c.site = opts.site;
-    this.offs.push(
-      this.web.on("text", ({ path, origin }) => {
-        if (this.applying || origin === "collab" || this.web.secrets?.includes(path)) return;
-        this.dirty.add(path);
-        this.schedule();
-      }),
-    );
-  }
-
-  places() {
-    return new Map([...this.files].map(([path, c]) => [path, new Map([["text", JSON.stringify(c.text())]])]));
-  }
-
-  stateJSON() {
-    const files = {};
-    for (const [p, c] of this.files) files[p] = c.toJSON();
-    return { files };
-  }
-
-  flush() {
-    clearTimeout(this.timer);
-    this.timer = null;
-    const paths = [...this.dirty];
-    this.dirty.clear();
-    for (const path of paths) {
-      const cur = this.web.has(path) && this.web.isText(path) ? this.web.text(path) : null;
-      if (typeof cur !== "string" || cur.length > TEXT_LIMITS.docChars) continue;
-      let crdt = this.files.get(path);
-      if (!crdt) this.files.set(path, (crdt = new TextCRDT(this.site)));
-      const d = textDiff(crdt.text(), cur);
-      if (!d) continue;
-      if (!this.canEdit) {
-        this.denied();
-        this.#write(path, [{ from: d.from, to: d.from + d.insert.length, insert: crdt.text().slice(d.from, d.to) }], false);
-        continue;
-      }
-      const ops = [];
-      if (d.to > d.from) ops.push(crdt.remove(d.from, d.to - d.from));
-      for (let i = 0; i < d.insert.length; i += TEXT_LIMITS.insertChars) ops.push(crdt.insert(d.from + i, d.insert.slice(i, i + TEXT_LIMITS.insertChars)));
-      this.send({ doc: this.doc.id, kind: "text", path }, ops.filter(Boolean));
-    }
-  }
-
-  receive(sender, msg) {
-    if (msg.kind !== "text" || !msg.path || this.dropWhilePaused(msg)) return;
-    let ops;
-    try {
-      ops = msg.ops.map(validateTextOp);
-    } catch (e) {
-      log.warn("collab", `Rejected a live edit: ${e.message}`);
-      return;
-    }
-    this.flush();
-    const path = msg.path;
-    let crdt = this.files.get(path);
-    if (!crdt) {
-      if (this.files.size >= 2000) return;
-      this.files.set(path, (crdt = new TextCRDT(this.site)));
-    }
-    const changes = [];
-    try {
-      for (const op of ops) changes.push(...crdt.apply(op, sender).changes);
-    } catch (e) {
-      log.warn("collab", `Rejected a live edit: ${e.message}`);
-      return;
-    }
-    if (crdt.length > TEXT_LIMITS.docChars) return log.warn("collab", "A shared file grew past the live-editing limit.");
-    this.#write(path, changes);
-  }
-
-  /** Writes changes into the project and the editor without adding them to the editor's undo history. */
-  #write(path, changes, fromRoom = true) {
-    if (!changes.length) return;
-    const web = this.web;
-    // the room does not say whether a person or their AI agent wrote it. Once: what the person allows then stays allowed.
-    if (fromRoom && !web.settings.agentChanged) markByAgent(web);
-    this.applying = true;
-    try {
-      if (!web.has(path)) {
-        try {
-          web.create(path, "", { by: "collab" });
-        } catch (e) {
-          log.warn("collab", `A shared file could not be created: ${e.message}`);
-          return;
-        }
-        if (!web.isText(path)) {
-          web.remove(path); // only text files are live; others travel as snapshots
-          return;
-        }
-      }
-      const ed = this.app.codeUI?.doc === this.doc ? this.app.codeUI.editors : null;
-      if (!(ed?.applyRemote && ed.applyRemote(path, changes))) web.setText(path, this.files.get(path).text(), "collab", "collab");
-    } finally {
-      this.applying = false;
-    }
-    this.doc.saved = false;
-    this.app.emit("docchange", { remote: true });
-  }
-
-  replaceState(fresh, state) {
-    this.files.clear();
-    for (const [path, st] of Object.entries(state.files || {})) {
-      const c = TextCRDT.fromJSON(st, this.site);
-      this.files.set(path, c);
-      const cur = this.web.has(path) ? this.web.text(path) : null;
-      const d = textDiff(cur ?? "", c.text());
-      if (d) this.#write(path, [d]);
-    }
-    this.dropped = 0;
-    this.mgr.changed();
-  }
 }

@@ -38,7 +38,7 @@ test("a counter far ahead is refused and cannot win for good", () => {
 
 test("create, rename and delete reach the other side in any order, and twice does nothing", () => {
   const [ada, ben] = two();
-  const ops = [ada.add("new.js"), ada.move("src/a.js", "src/b.js"), ada.bin("pic.png", pic), ada.del("index.html", {}), ada.dir("empty", true)];
+  const ops = [ada.add("new.js"), ada.move("src/a.js", "src/b.js"), ada.bin("pic.png", pic), ada.del("index.html"), ada.dir("empty", true)];
   send(ben, "ada", ...[...ops].reverse(), ...ops);
   assert.deepEqual(shown(ben), ["new.js", "pic.png", "src/b.js"]);
   assert.deepEqual(shown(ben), shown(ada));
@@ -48,7 +48,7 @@ test("create, rename and delete reach the other side in any order, and twice doe
 
 test("a file made again with an old name is another file", () => {
   const [ada, ben] = two();
-  const del = ada.del("src/a.js", {});
+  const del = ada.del("src/a.js");
   const add = ada.add("src/a.js");
   assert.notEqual(add.f, "src/a.js");
   send(ben, "ada", add, del);
@@ -57,7 +57,7 @@ test("a file made again with an old name is another file", () => {
 });
 
 test("a file added to a folder that moves or goes at the same moment survives", () => {
-  for (const act of [(t) => [t.move("src/a.js", "lib/a.js")], (t) => [t.del("src/a.js", {})]]) {
+  for (const act of [(t) => [t.move("src/a.js", "lib/a.js")], (t) => [t.del("src/a.js")]]) {
     const [ada, ben] = two();
     const mine = act(ada);
     const theirs = ben.add("src/new.js");
@@ -94,14 +94,46 @@ test("names one system takes for the same: both files stay, on every side with t
   assert.deepEqual(shown(y), shown(x));
 });
 
-test("a deletion knows which edits it saw", () => {
+test("a deletion does not win over an edit it did not see, in any order", () => {
+  const text = { ben: 5, "": 9 };
+  const know = { ben: 4, "": 9 };
+  const list = [{ path: "a.js" }];
+  const ada = FileTree.from(list, [], "ada", () => know);
+  const ben = FileTree.from(list, [], "ben", () => text);
+  const del = ada.del("a.js");
+  assert.deepEqual(shown(ada), []);
+  send(ben, "ada", del);
+  assert.deepEqual(shown(ben), ["a.js"]);
+  know.ben = 5; // the edit arrives
+  assert.ok(ada.contested("a.js"));
+  assert.deepEqual(shown(ada), ["a.js"]);
+  send(ben, "ada", ada.del("a.js")); // "delete anyway"
+  assert.deepEqual([shown(ada), shown(ben)], [[], []]);
+  send(ada, "ben", ben.revive("a.js"));
+  assert.deepEqual([shown(ada), shown(ben)], [["a.js"], ["a.js"]]);
+  assert.deepEqual(shown(FileTree.fromJSON(JSON.parse(JSON.stringify(ada.toJSON())), "x")), ["a.js"]);
+  // a binary file: new content the deletion did not know
+  const [x, y] = two([]);
+  const pic1 = x.bin("p.png", pic);
+  send(y, "ada", pic1);
+  const gone = y.del(pic1.f);
+  const newer = x.bin("p.png", { ...pic, sha: "C".repeat(43) }, pic1.f);
+  send(x, "ben", gone);
+  send(y, "ada", newer);
+  assert.deepEqual([shown(x), shown(y)], [["p.png"], ["p.png"]]);
+});
+
+test("somebody who was away for long, or joins an old room, takes over its clock and is not refused", () => {
   const [ada, ben] = two();
-  const del = ada.del("src/a.js", { ben: 5 });
-  const [r] = send(ben, "ada", del);
-  assert.ok(ben.covered(r.seen, "ben", 5));
-  assert.ok(!ben.covered(r.seen, "ben", 6) && !ben.covered(r.seen, "cleo", 0) && !ben.covered(r.seen, "constructor", 1));
-  send(ada, "ben", ben.revive("src/a.js"));
-  assert.deepEqual(shown(ada), ["index.html", "src/a.js"]);
+  const away = ben.move("index.html", "home.html"); // written offline with a low clock
+  ada.clock = 5_000_000; // the room went on for months
+  const far = ada.add("late.js");
+  assert.throws(() => send(ben, "ada", far), /far ahead/, "an op alone is refused");
+  const back = FileTree.fromJSON(JSON.parse(JSON.stringify(ada.toJSON())), "ben");
+  send(back, "ben", away); // my edit on top of the state
+  send(ada, "ben", away, back.add("mine.js"));
+  assert.deepEqual(shown(ada), ["home.html", "late.js", "mine.js", "src/a.js"]);
+  assert.deepEqual(shown(back), shown(ada));
 });
 
 test("limits: number of files, and a hostile list for people who join", () => {

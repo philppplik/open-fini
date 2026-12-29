@@ -74,6 +74,7 @@ export class RoomState {
         if (!m) return { changed: false };
         m.profile = msg.profile;
         if (msg.dh) m.dh = msg.dh;
+        if (msg.t === "hello") m.app = msg.app || ""; // version, and what it understands
         return { changed: true, event: wasOnline ? "profile" : "join", data: m };
       }
       case "bye": {

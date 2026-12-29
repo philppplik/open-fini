@@ -206,6 +206,7 @@ class CollabController {
   }
 
   async #start(s) {
+    s.app = String(this.app.version || "?");
     this.session = s;
     this.#wireSession(s);
     this.changed("status");

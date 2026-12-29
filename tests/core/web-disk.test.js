@@ -235,3 +235,85 @@ test("new folders are made on disk, and new files keep Windows line ends", async
   assert.equal(web.text("w.txt"), "a\nb\n");
   assert.equal(mem.read("w.txt"), "a\r\nb\r\n");
 });
+
+// ------------------------------------------------------------------ what others change in a room waits for save()
+
+async function shared(trash = true) {
+  const mem = memoryFolder("site", { "a.js": "a", "b.js": "b", "css/c.css": "c", "p.png": new Uint8Array([1, 0, 2]) });
+  const web = await DiskProject.open(Object.assign(handleDisk(mem.root), { trash }));
+  await web.load(web.paths);
+  return { mem, web };
+}
+const has = (mem, p) => {
+  try {
+    return mem.read(p) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+test("changes of others reach the folder only with a save", async () => {
+  const { mem, web } = await shared();
+  const before = mem.writes;
+  web.hold("Ben", () => {
+    web.create("new.js", "n", { by: "collab" });
+    web.create("logo.png", new Uint8Array([9, 0]));
+    web.rename("a.js", "lib/a.js");
+    web.remove("b.js");
+    web.mkdir("empty");
+  });
+  await web.sync();
+  await web.settle();
+  assert.equal(mem.writes, before);
+  assert.deepEqual([...web.files.keys()].sort(), ["css/c.css", "lib/a.js", "logo.png", "new.js", "p.png"]);
+  assert.ok(!web.clean && has(mem, "a.js") === "a" && has(mem, "b.js") === "b" && !has(mem, "new.js"));
+  assert.deepEqual([...web.guests.keys()].sort(), ["lib/a.js", "logo.png", "new.js"]);
+  const r = await web.save();
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.guests.map((g) => g.path).sort(), ["b.js", "lib/a.js", "logo.png", "new.js"]);
+  assert.ok(web.clean);
+  assert.ok(!has(mem, "a.js") && !has(mem, "b.js") && has(mem, "lib/a.js") === "a" && has(mem, "new.js") === "n");
+  await web.sync();
+  assert.deepEqual([...web.files.keys()].sort(), ["css/c.css", "lib/a.js", "logo.png", "new.js", "p.png"]);
+  assert.ok(web.clean);
+});
+
+test("others: two files swap names, one takes the place of a deleted one, and a rename back is nothing", async () => {
+  const { mem, web } = await shared();
+  web.hold("Ben", () => (web.rename("a.js", "t"), web.rename("b.js", "a.js"), web.rename("t", "b.js"), web.remove("css/c.css"), web.create("css/c.css", "c2")));
+  assert.deepEqual((await web.save()).errors, []);
+  assert.deepEqual([has(mem, "a.js"), has(mem, "b.js"), has(mem, "css/c.css")], ["b", "a", "c2"]);
+  web.hold("Ben", () => (web.rename("a.js", "x.js"), web.rename("x.js", "a.js"), web.remove("b.js"), web.create("b.js", "a")));
+  assert.ok(web.clean);
+});
+
+test("my own rename where changes of others wait keeps the order", async () => {
+  const { mem, web } = await shared();
+  web.hold("Ben", () => (web.create("css/new.css", "n"), web.remove("css/c.css")));
+  web.rename("css", "styles");
+  web.remove("a.js");
+  assert.deepEqual((await web.save()).errors, []);
+  await web.settle();
+  assert.ok(has(mem, "styles/new.css") === "n" && !has(mem, "css/c.css") && !has(mem, "css/new.css") && !has(mem, "a.js"));
+});
+
+test("without a recycle bin a file deleted by others stays, and the person is told", async () => {
+  const { mem, web } = await shared(false);
+  web.hold("Ben", () => web.remove("b.js"));
+  const r = await web.save();
+  assert.match(r.errors[0].message, /deleted by Ben.*no recycle bin/);
+  await web.sync();
+  assert.ok(has(mem, "b.js") === "b" && web.has("b.js") && web.keptHere.has("b.js") && web.clean);
+});
+
+test("a file changed on disk is not lost to a deletion or a new file of others", async () => {
+  const { mem, web } = await shared();
+  web.hold("Ben", () => (web.remove("b.js"), web.create("n.js", "ben")));
+  mem.write("b.js", "changed outside");
+  mem.write("n.js", "mine on disk");
+  await web.save();
+  await web.sync();
+  assert.equal(has(mem, "b.js"), "changed outside");
+  assert.equal(has(mem, "n.js"), "mine on disk");
+  assert.ok(web.has("b.js") && web.conflicts.has("n.js"));
+});

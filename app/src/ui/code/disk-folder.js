@@ -125,7 +125,7 @@ async function ready(app, doc) {
   await web.load([web.entry, s.page, s.activeFile, ...s.openFiles.slice(0, 20)].filter(Boolean));
 
   web.onState = () => {
-    const saved = !web.dirtySet.size && !web.conflicts.size;
+    const saved = web.clean;
     if (saved && doc.saved) return;
     doc.saved = saved;
     doc.modifiedAt = Date.now();
@@ -144,7 +144,7 @@ async function ready(app, doc) {
       if (ok) web.remove(paths[0], { forever: true });
     } else app.toast(lost ? t("The folder “{name}” cannot be reached: {message} Unsaved edits are kept.", { name: disk.name, message }) : message, "danger", 7000);
   });
-  const auto = debounce(() => app.prefs.codeAutoSave && web.disk && web.save(web.dirtyPaths().filter((p) => !web.conflicts.has(p))), 1000);
+  const auto = debounce(() => app.prefs.codeAutoSave && web.disk && web.save(web.dirtyPaths().filter((p) => !web.conflicts.has(p) && !web.guests.has(p))), 1000);
   web.on("text", auto);
   if (web.dirtySet.size) auto();
 
@@ -184,7 +184,7 @@ export async function reconnect(app, doc, { ask = false } = {}) {
     if (!disk && ask) disk = await pickFolder();
     if (!disk) return false;
     disk.all = !!app.prefs.codeShowAllFiles;
-    const texts = Object.fromEntries([...old.files].map(([p, f]) => [p, f.text]).filter(([, x]) => x !== undefined));
+    const texts = Object.fromEntries([...old.files].map(([p, f]) => [p, f.text ?? f.bytes]).filter(([, x]) => x !== undefined));
     const { disk: _, ...settings } = old.settings;
     const web = await DiskProject.open(disk, { entry: link.entry, settings });
     await web.restore(texts, link.versions || {});
