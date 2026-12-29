@@ -11,7 +11,7 @@ const TEXT_PROPS = new Set(["textContent", "innerText", "title", "label", "place
 /** The text argument of these is translated (or marked) already. */
 const MARKERS = new Set(["t", "tr", "tm", "N_", "tspan", "ta"]);
 /** Functions that change the document: their capitalized text arguments (and `label`) name the step in the History panel. */
-const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "commitTarget", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
+const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "commitTarget", "editStep", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
 /** Elements whose content is code or keys, not language. */
 const CODE_TAGS = /^(style|code|pre|kbd|samp|script)\b/;
 /** Sinks whose texts are kept in English in the data and translated where they are shown (tm() in app/src/i18n/index.js). */
@@ -62,7 +62,7 @@ export function handling(path, { sink }) {
 }
 
 /** Names, formats and code that are the same in every language. */
-const NAMES = new Set(["OpenFini", "MIT", "README", "AI", "JSON", "Markdown", "Tailwind", "Bootstrap", "Google Fonts", "cdnjs", "Shift", "Alt", "Esc", "Backspace", "JPEG", "JPG", "WebP", "SVG", "GLB", "OBJ", "STL", "PLY", "ZIP", "RGB", "OKLab", "OpenRouter", "Vibe", "Proto", "Aa", "ID", "URL", "TaxRate", "BPM"]);
+const NAMES = new Set(["OpenFini", "MIT", "README", "AI", "JSON", "Markdown", "Tailwind", "Bootstrap", "Google Fonts", "cdnjs", "Shift", "Alt", "Esc", "Backspace", "JPEG", "JPG", "PNG", "HTML", "OpenRaster", "WebP", "SVG", "GLB", "OBJ", "STL", "PLY", "ZIP", "RGB", "OKLab", "OpenRouter", "Vibe", "Proto", "Aa", "ID", "URL", "TaxRate", "BPM"]);
 const FONTS = /, (sans-)?serif$|^(Comic Sans MS|Calibri|Segoe UI|Georgia|Verdana|Arial|Trebuchet MS|Cambria|Garamond|Times New Roman|Consolas|Courier New|Inter|Franklin Gothic[\w ]*|Century Gothic|Palatino Linotype|Candara|Corbel|Constantia|Tahoma|Bookman Old Style|Rockwell|Gill Sans MT|Book Antiqua)$/;
 export const isName = (value) => NAMES.has(value) || /^Mod\+/.test(value) || /^CC BY|^(HTML \+ (CSS|Tailwind)|React \(CSS Modules\)|System Volume Information|The Bootstrap Authors|BSD Zero Clause|MIT No Attribution|Open Font License 1\.1|HEIC \/ HEIF)$|^(RGB|HSL|HSB|Lab) \{/.test(value) || FONTS.test(value);
 

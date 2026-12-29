@@ -200,7 +200,7 @@ export function layoutDataTools(app) {
   const T = [];
 
   T.push(
-    tool("add_table", "Adds a real, editable table object (not shapes) to the page: header row(s), per-column number formats, formulas, merged cells and style presets. Use it for price lists, schedules, comparison grids and report data. It exports as vector (PDF/SVG/PNG). Cell text wraps and rows grow to fit. Returns the table id and the last cell name; then use edit_table to refine, or add_chart with tableId to chart it.", {
+    tool("add_table", "Adds a real, editable table object (not shapes) to the page: header row(s), per-column number formats, formulas, merged cells and style presets. Returns the table id and the last cell name; then use edit_table to refine, or add_chart with tableId to chart it.", {
       data: { ...matrixSchema, description: "All cell contents including the header row(s): [[\"Region\",\"Q1\"],[\"North\",120]]. Numbers or strings; a leading = starts a formula such as =SUM(B2:B4). Omit to create an empty rows x cols table with placeholder headers." },
       rows: S.num("Rows (default: data length or 4)", { minimum: 1, maximum: 500 }), cols: S.num("Columns (default: widest data row or 3)", { minimum: 1, maximum: 60 }),
       headerRows: S.num("Header rows (default 1)", { minimum: 0, maximum: 5 }), headerCols: S.num("Header columns, e.g. 1 when the first column holds labels", { minimum: 0, maximum: 5 }),
@@ -223,9 +223,9 @@ export function layoutDataTools(app) {
         if (typeof res === "string") throw new Error(res);
       }
       return { ok: true, ...tableSummary(app, n), hint: "Use edit_table to change cells, read_table to check values, add_chart with tableId to chart it." };
-    }),
+    }, { keywords: ["price list", "schedule", "comparison grid", "report data"] }),
 
-    tool("edit_table", "Edits an existing table with an ordered list of operations (set cells, add/remove/move rows and columns, merge/split, formatting, number formats, borders, sort, formulas, style). All operations apply as one undo step; if one fails nothing changes. Cell references use spreadsheet A1 notation: A=first column, 1=first row.", {
+    tool("edit_table", "Edits an existing table with an ordered list of operations (set cells, add/remove/move rows and columns, merge/split, formatting, number formats, borders, sort, formulas, style). All operations apply as one undo step; if one fails nothing changes. Cells are named as in a spreadsheet (A1).", {
       id: S.str("Table layer id (from add_table or list_tables)"),
       operations: opsSchema,
       name: S.str("New layer name"), alt: S.str("Alt text"),
@@ -293,7 +293,7 @@ export function layoutDataTools(app) {
       return { ok: true, ...tableSummary(app, n) };
     }),
 
-    tool("add_chart", `Adds a real, editable chart object (vector, re-editable after saving) to the page. Types: ${CHART_TYPE_IDS.join(", ")}. Give data inline (categories + series) or link it to a table with tableId (the chart then updates live when the table changes; first table column = categories, header row = series names, or set seriesIn:"rows"). Without data a sample is used. kpi/progress/ring/sparkline are single-value infographics: use ONE series; the last value is the number (progress/ring: value out of options.target, default 100). Scatter: categories are the numeric X values. A good report page pairs a table (add_table) with a chart linked to it (tableId).`, {
+    tool("add_chart", `Adds a real, editable chart object to the page. Types: ${CHART_TYPE_IDS.join(", ")}. Give data inline (categories + series) or link it to a table with tableId (the chart then updates live when the table changes; first table column = categories, header row = series names, or set seriesIn:"rows"). kpi/progress/ring/sparkline are single-value infographics: use ONE series; the last value is the number (progress/ring: value out of options.target, default 100). Scatter: categories are the numeric X values.`, {
       type: S.str("Chart type", { enum: CHART_TYPE_IDS }),
       preset: S.str(`Gallery preset (sample data and styling): ${CHART_PRESETS.map((p) => p.id).join(", ")}`, { enum: CHART_PRESETS.map((p) => p.id) }),
       title: S.str("Chart title"), subtitle: S.str("Subtitle"),

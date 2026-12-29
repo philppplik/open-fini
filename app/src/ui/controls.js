@@ -112,7 +112,7 @@ export function numField({ label = "", name = "", value = 0, min = -Infinity, ma
   const input = h("input.of-num__input", { type: "text", inputMode: "decimal", value: fmt(value, precision), spellcheck: false, "aria-label": t(title || label || name) });
   const lab = label ? h("span.of-num__label", { "data-tip": title ? t(title) : undefined }, t(label)) : null;
   const un = unit ? h("span.of-num__unit", t(unit)) : null;
-  const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}` }, lab, input, un);
+  const el = h("label.of-num", { class: `${cls}${wide ? " wide" : ""}`, "data-field": label || name || undefined }, lab, input, un);
   const commit = (v, final) => {
     v = clamp(v, min, max);
     cur = v;
@@ -398,6 +398,9 @@ export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size 
 
 // The gradient editor lives in ui/gradient-editor.js (loaded on demand).
 
+/** Apply and Cancel for the option bar: only when the tool pill, which has the same buttons, is switched off. */
+export const withoutPill = (app, make) => (app.prefs.toolPill === false ? make() : []);
+
 // ------------------------------------------------------------------ schema → form
 
 /**
@@ -409,6 +412,7 @@ export function curveEditor({ value = [[0, 0], [1, 1]], onInput, onChange, size 
 export function buildControls(schema, params, { onInput, onChange } = {}) {
   const wrap = h("div.of-form");
   const setters = new Map();
+  wrap.fields = []; // {el, c: the control}
   let lastGroup = null;
   for (const c of schema) {
     if (c.group && c.group !== lastGroup) {
@@ -475,6 +479,7 @@ export function buildControls(schema, params, { onInput, onChange } = {}) {
         continue;
     }
     if (c.hint) field.setAttribute("data-tip", t(c.hint));
+    wrap.fields.push({ el: field, c });
     wrap.append(field);
   }
   wrap.update = (p) => {

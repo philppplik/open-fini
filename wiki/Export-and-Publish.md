@@ -4,7 +4,9 @@ Export is a popup available from every studio, not a studio of its own: images, 
 
 ## The Export popup
 
-Press the **Export** button in the header or `Mod+Shift+E` (*File ▸ Export…*). *File ▸ Quick Export* exports the current page with default settings.
+Press the **Export** button in the header or `Mod+Shift+E` (*File ▸ Export…*). *File ▸ Quick Export* suggests the current page with default settings.
+
+**Every export asks first, in every studio:** a window shows the format, the settings and the file name, and nothing is rendered or saved before you confirm. This also holds for World, code files and websites, tables, whiteboards, and code and variables from Proto. While it works you see the progress and can cancel.
 
 | Tab | What it does |
 | --- | --- |
