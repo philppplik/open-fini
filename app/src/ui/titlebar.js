@@ -39,7 +39,7 @@ export function installTitleBar(app, header) {
   markDraggable();
 
   // closing (the system gesture or our own button) goes through the unsaved-changes confirmation
-  windowControls.installCloseGuard(() => app.confirmQuit());
+  windowControls.installCloseGuard(() => app.confirmQuit(), () => !app.docs.some((d) => !d.saved));
 
   if (!windowControls.hasButtons) return;
   const minimize = controlButton("min", "Minimize", () => windowControls.minimize());

@@ -210,12 +210,24 @@ const closeButton = (win = j) => win.until(() => {
 /** Closes a second window with its own button. */
 async function closeSecond(w, target) {
   await closeButton(w);
-  await lastClick(w, '[data-wc="close"]');
+  // what happens on the way, in case it stays open
+  await w.eval(() => {
+    const log = (window.closing = []);
+    const at = performance.now();
+    const note = (x) => log.push(`${Math.round(performance.now() - at)} ${x}`);
+    const button = document.querySelector('[data-wc="close"]');
+    for (const e of ["pointerdown", "pointerup", "click"]) document.addEventListener(e, (ev) => note(`${e} ${ev.target === button || button.contains(ev.target) ? "on the button" : ev.target.className || ev.target.tagName}`), { capture: true });
+    const ask = window.openfini.confirmQuit;
+    window.openfini.confirmQuit = async () => (note("asked"), await ask().then((r) => (note(`answer ${r}`), r), (e) => { note(`failed ${e}`); throw e; }));
+    const warn = console.warn;
+    console.warn = (...a) => (note(a.join(" ")), warn(...a));
+  });
+  const clicked = await Promise.race([w.click('[data-wc="close"]').then(() => "clicked", (e) => `not clicked: ${e.message}`), sleep(5000).then(() => "no answer")]);
   await poll(async () => !(await pages()).some((t) => t.targetId === target.targetId), "the second window to close").catch(async (err) => {
     await shot("second-window-stays", w).catch(() => {});
-    const state = await Promise.race([w.eval(() => ({ docs: window.openfini.docs.map((d) => [d.name, d.saved]), dialogs: [...document.querySelectorAll("sl-dialog[open]")].map((d) => d.innerText.slice(0, 200)), toasts: [...document.querySelectorAll("sl-alert")].map((d) => d.innerText.slice(0, 120)), focus: document.hasFocus() })), sleep(4000).then(() => "no answer")]).catch(String);
+    const state = await Promise.race([w.eval(() => ({ docs: window.openfini.docs.map((d) => [d.name, d.saved]), dialogs: [...document.querySelectorAll("sl-dialog[open]")].map((d) => d.innerText.slice(0, 200)), toasts: [...document.querySelectorAll("sl-alert")].map((d) => d.innerText.slice(0, 120)), focus: document.hasFocus(), log: window.closing })), sleep(4000).then(() => "no answer")]).catch(String);
     await Promise.race([w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy()).catch(() => {}), sleep(3000)]);
-    throw new Error(`${err.message}: ${JSON.stringify(state)}`);
+    throw new Error(`${err.message} (${clicked}): ${JSON.stringify(state)}`);
   });
 }
 

@@ -256,7 +256,8 @@ export async function bootPopout(app, params) {
       }
     }
     if (!(await normal?.())) return false;
-    await kvDelete(app.sessionKey);
+    // nothing is unsaved here: a storage that does not answer must not keep the window open
+    await Promise.race([kvDelete(app.sessionKey), new Promise((r) => setTimeout(r, 1500))]);
     return true;
   };
   window.addEventListener("beforeunload", (e) => {
