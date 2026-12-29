@@ -10,7 +10,7 @@ export const PRESETS = {
     typography: { right: [["type", "appearance"], ["layers", "history"]] },
   },
   pixel: {
-    photography: { right: [["histogram", "info", "navigator"], ["adjustments", "color"], ["layers", "history"]], shares: { right: [0.3, 0.3, 0.4] } },
+    photography: { right: [["histogram", "info", "navigator"], ["adjustments", "color"], ["layers", "history"]], shares: { right: [0.2, 0.5, 0.3] } },
     painting: { left: [["brush"]], right: [["color"], ["layers", "history"]], sizes: { left: 260 } },
   },
   layout: {
@@ -54,7 +54,7 @@ export const PRESETS = {
  * its `top` and `bottom` panel lists as two stacked groups on the right.
  */
 export function essentialsSpec(studio) {
-  return studio?.essentials || { right: [studio?.top || [], studio?.bottom || []] };
+  return studio?.essentials || { right: [studio?.top || [], studio?.bottom || []], shares: { right: studio?.shares } };
 }
 
 /**

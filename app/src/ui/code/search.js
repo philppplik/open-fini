@@ -58,29 +58,25 @@ export function createSearchPanel(ws) {
     const mine = ++ticket;
     hits = [];
     if (!re) return true;
-    const found = [];
-    const texts = web.disk && (await web.peekAll(() => mine === ticket));
-    if (mine !== ticket) return false;
-    outer: for (const path of web.paths) {
-      const text = texts ? texts.get(path) : web.text(path);
-      if (text == null) continue;
-      re.lastIndex = 0;
-      let m;
-      let lineStarts = null;
-      while ((m = re.exec(text))) {
-        if (!m[0].length) {
-          re.lastIndex++;
-          continue;
-        }
-        lineStarts ||= computeLineStarts(text);
-        const line = lineOf(lineStarts, m.index);
-        const ls = lineStarts[line];
-        const le = text.indexOf("\n", ls);
-        found.push({ path, line: line + 1, col: m.index - ls + 1, from: m.index, to: m.index + m[0].length, text: text.slice(ls, le < 0 ? text.length : le), start: m.index - ls });
-        if (found.length >= MAX_RESULTS) break outer;
-      }
-    }
-    hits = found;
+    const found = new Map(); // path -> its hits
+    let n = 0;
+    const scan = (path, text) => {
+      if (text == null || n >= MAX_RESULTS) return;
+      const list = hitsIn(re, path, text, MAX_RESULTS - n);
+      if (list.length) found.set(path, list), (n += list.length);
+    };
+    const sorted = () => web.paths.flatMap((p) => found.get(p) || []);
+    if (web.disk) {
+      // a folder with thousands of files takes seconds to read: what was found so far is shown meanwhile
+      let shown = performance.now();
+      await web.peekAll(() => mine === ticket && n < MAX_RESULTS, { got: (path, text) => {
+        if (mine !== ticket) return;
+        scan(path, text);
+        if (n && performance.now() - shown > 200) (hits = sorted()), render(), (shown = performance.now());
+      } });
+      if (mine !== ticket) return false;
+    } else for (const path of web.paths) scan(path, web.text(path));
+    hits = sorted();
     return true;
   }
 
@@ -163,6 +159,26 @@ export function createSearchPanel(ws) {
     },
     show() {},
   };
+}
+
+/** The matches of `re` in one file, at most `max`: [{ path, line, col, from, to, text, start }] */
+function hitsIn(re, path, text, max) {
+  const out = [];
+  re.lastIndex = 0;
+  let m;
+  let lineStarts = null;
+  while (out.length < max && (m = re.exec(text))) {
+    if (!m[0].length) {
+      re.lastIndex++;
+      continue;
+    }
+    lineStarts ||= computeLineStarts(text);
+    const line = lineOf(lineStarts, m.index);
+    const ls = lineStarts[line];
+    const le = text.indexOf("\n", ls);
+    out.push({ path, line: line + 1, col: m.index - ls + 1, from: m.index, to: m.index + m[0].length, text: text.slice(ls, le < 0 ? text.length : le), start: m.index - ls });
+  }
+  return out;
 }
 
 function computeLineStarts(text) {

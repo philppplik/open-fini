@@ -2,6 +2,7 @@
 // the sections of every matching provider. See docs/context-menus.md for the priority bands.
 import { t, t as tr, N_ } from "../../i18n/index.js";
 import { registerContextProvider } from "./service.js";
+import { pixelItems, pixelState } from "../menubar-select.js";
 
 const CANVAS_KINDS = new Set(["canvas-empty", "canvas-layers", "canvas-text", "table", "table-cell", "chart"]);
 export const isCanvasKind = (ctx) => CANVAS_KINDS.has(ctx.kind);
@@ -101,8 +102,22 @@ function canvasEditItems(ctx) {
     "arrange.moveTo",
     "-", "shape.convert", "shape.expandStroke", { label: "Path", items: ["shape.offset", "shape.simplify", "shape.smooth", "shape.reverse", "shape.pixelGrid"] }, "text.outlines", "-", "arrange.lock", "arrange.hide",
   ];
-  if (ctx.kind === "layers-row") items.push("-", "layer.addMask", "layer.rasterize", "layer.mergeDown");
-  return items;
+  if (ctx.kind === "layers-row") items.push("-", ...(app.studio === "pixel" ? [] : ["layer.addMask"]), "layer.rasterize", "layer.mergeDown");
+  return app.studio === "pixel" ? pixelItems(items, pixelState(app)) : items;
+}
+
+/** Pixel: what one does with a selection, an adjustment or a picture layer, above the general entries. */
+function pixelLayerItems(ctx) {
+  const { app } = ctx;
+  const n = app.activeNode;
+  const adjust = n?.type === "adjust";
+  const area = app.state?.pixelMask
+    ? ["select.none", "select.invert", { label: "Refine selection", items: ["select.feather", "select.grow", "select.shrink", "select.border", "select.smooth"] }, "pixel.contentAwareFill", "select.toLayer", "select.toMask", "-"]
+    : [];
+  const layer = n
+    ? [adjust ? { label: "Edit adjustment", icon: "sliders", run: () => app.dock?.reveal("adjustments") } : null, "layer.addMask", { label: "New Adjustment", dynamic: "adjustments" }, { label: "New Live Filter", dynamic: "livefilters" }, "-"]
+    : [];
+  return [...area, ...layer].filter(Boolean);
 }
 
 /** Applies a text transform to the runs of the selected text layers (keeps run formatting). */
@@ -174,6 +189,13 @@ export function registerBuiltinProviders() {
   });
 
   registerContextProvider({
+    id: "core.pixel",
+    priority: 70,
+    matches: (c) => c.app.studio === "pixel" && (isCanvasKind(c) || c.kind === "layers-row"),
+    items: pixelLayerItems,
+  });
+
+  registerContextProvider({
     id: "core.layers-row",
     priority: 60,
     matches: (c) => c.kind === "layers-row",
@@ -211,7 +233,7 @@ export function registerBuiltinProviders() {
         "-",
         { label: "Close", icon: "x-lg", shortcut: "Mod+W", run: () => app.run("file.close", doc) },
         { label: "Close others", disabled: !others.length, run: () => closeAll(others) },
-        { label: "Close all", run: () => closeAll(app.docs.slice()) },
+        { label: "Close all", run: () => app.run("file.closeAll") },
         "-",
         { label: "Copy name", icon: "clipboard", run: () => copyText(app, doc.name, "Name copied.") },
       ];

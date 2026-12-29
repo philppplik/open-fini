@@ -197,10 +197,12 @@ export function registerPixelCommands(app) {
   def("layer.flatten", "Flatten Document", (a) => flattenPage(a), { enabled: hasDoc });
 
   // ------------------------------------------------------------------ adjustments, live filters, develop
+  // Pixel opens the controls and takes an effect that stays untouched off again (ui/adjust/session.js)
+  const add = (e) => () => (app.studio === "pixel" ? import("../ui/adjust/session.js").then((m) => m.startEffect(app, e.kind, e.id)) : addEffectLayer(app, e.kind, e.id));
   const items = (kind) => {
     const cats = effectMenu(kind);
-    if (cats.size <= 1) return [...cats.values()].flat().map((e) => ({ label: e.label, run: () => addEffectLayer(app, e.kind, e.id) }));
-    return [...cats].map(([cat, list]) => ({ label: cat, items: list.map((e) => ({ label: e.label, run: () => addEffectLayer(app, e.kind, e.id) })) }));
+    if (cats.size <= 1) return [...cats.values()].flat().map((e) => ({ label: e.label, run: add(e) }));
+    return [...cats].map(([cat, list]) => ({ label: cat, items: list.map((e) => ({ label: e.label, run: add(e) })) }));
   };
   app.menuProviders = app.menuProviders || {};
   app.menuProviders.adjustments = () => items("adjustment");
