@@ -3,6 +3,20 @@
 
 export const WHATS_NEW = [
   {
+    version: "1.4.0-beta.5",
+    title: "Handwritten explanations, a song that keeps playing, small jobs done sooner",
+    items: [
+      { icon: "pencil", title: "Vibe explains on the whiteboard (Labs)", text: "A pen writes and draws step by step, like a teacher at the board. Pause it, play it again, or start with one of seven ready explanations that need no AI." },
+      { icon: "music-note-beamed", title: "Sound Studio: arrange, mix and repeat (Labs)", text: "Move, cut and fade clips in a timeline, mix at a desk, and let the song or a part of it repeat without end. Music files open directly." },
+      { icon: "lightning-charge", title: "Small jobs send far less", text: "To change one headline, the assistant sends about a tenth of what it sent before. Above all, free and local models have less to read. The chat says what went along." },
+      { icon: "signpost-split", title: "Show me how", text: "Ask “How do I cut somebody out?” and a pointer leads you through the real interface. You do every click. Guides for every studio work without AI." },
+      { icon: "sliders", title: "A new Adjust panel in Pixel", text: "Find an adjustment by task or search, and change it right in the histogram, the curve or the color range." },
+      { icon: "film", title: "Videos open as a film", text: "Open an MP4 or drop it into the window, and the Scene Studio starts with its size, frame rate and length." },
+      { icon: "people", title: "Live rooms lose no work", text: "What you do while the connection is gone arrives later, in every studio except Code. Undo takes back only your own changes." },
+      { icon: "box-arrow-up", title: "Export asks first", text: "Every studio shows format, settings and file name before anything is rendered or saved." },
+    ],
+  },
+  {
     version: "1.4.0-beta.4",
     title: "Fewer failed steps, animated templates, tools that hit the right layer",
     items: [

@@ -16,7 +16,7 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | Live rooms lose changes when the connection drops | repaired, except Code | #343 | `npm run audit:live`, journeys `live-`; two computers with the network switched off and on |
 | Live rooms, Code: new, renamed and deleted files do not reach the others | in work | `fix/live-code` | the same comparison for Code |
 | Computer use and MCP need the main window; a second window looks the same | repaired | #339 | `desktop-app.yml`; close the main window, keep the second one, press the button |
-| A second window sometimes does not close with its X, and OpenFini then keeps running (Windows, x64 and ARM64) | open | | `desktop-app.yml` on Windows x64 and ARM64, ten times each |
+| A second window sometimes does not close with its X, and OpenFini then keeps running (Windows, x64 and ARM64) | repaired | #367 | 28 of 28 second windows closed on Windows x64 and on ARM64; still to do: once on the release build |
 | The assistant can read a line of a file with keys through a comment | repaired | #351 | `tests/collab/comment-context.test.js` |
 | The assistant says "done" and changed nothing | repaired | #340 | `tests/vibe/claims.test.js`; five tasks with a free model |
 | A lost "dry run" field makes a trial run real | repaired | #342 | tests of #342; a trial run over MCP leaves the file unchanged |
@@ -24,6 +24,8 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | Scene: a few black frames in MP4 files, without a warning | open | issue #331 | export the same film twenty times and compare every frame |
 | Slides, terminal: a PDF is written without its picture and reported as fine | open | issue #304 | a deck with a picture, `ofini export`, compare with the app |
 | Layout: the contrast check changes text that was readable | open | issue #305 | test with the same color set in each way |
+| Show me, "Round the corners", window 1080 × 675: the field is hidden below the edge of the panel, the ring sits on the Layers tabs, the panel does not scroll to it | open | | the guide in a window of this size: the ring is on the visible field |
+| *Help ▸ OpenFini Website*, the About window and `package.json` name the old github.io address instead of https://ofini.philipp-paulik.de | open | | search the project for `github.io`; open both links in the installed app |
 
 ## Sound Studio (Labs)
 
@@ -37,6 +39,7 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | The assistant has no tools for sound; Sound is missing in the list of studios for MCP | open | issue #308 | `ofini` and MCP name the studio |
 | Large songs take 31 to 39 seconds to export | open | | measure three minutes with 24 tracks |
 | The first pad after a restart can come a quarter of a second late | open | | journey `sound-pad-latency` |
+| The output of the computer does not start: Play turns to Pause, the time stays at 1.1.00, no message | open | seen before #365 (456e96e9), which should answer after 5 seconds | check with #365: a message comes, or the song plays |
 | Length of a repeating row, solo and language of kit names are not kept | open | | save, open, compare |
 
 ## Assistant, terminal and MCP
@@ -58,6 +61,7 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | Films with 3D scenes have no glow, no ambient occlusion and no transparency | open | | |
 | `ofini world` exports take minutes at the full texture size | open | | measure |
 | Scene templates: controls of your own only through the assistant | open | | |
+| World: numbers follow the language of the browser, not of the app | open | | app in German, browser in English, and the other way round |
 | Proto: SVG without inner shadow and background blur; opacity of a picture fill | open | | |
 | German text is read by an English voice, sentences are cut | repaired | #354 | listen to it on Windows with and without a German voice |
 | Speech goes to an online service of the browser's maker | in work | `feat/speech-input`, `feat/speech-engine` | dictate without a connection |

@@ -6,6 +6,131 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0-beta.5] — Handwritten explanations, a song that keeps playing, small jobs done sooner
+
+This preview is for trying things out. Keep a copy of important files before you open them in a beta.
+
+*Check for Updates* in a beta offers the next stable version only, so please download this one from the release page.
+
+**Please try:**
+
+- Turn on *Settings ▸ Labs ▸ Explain on the Whiteboard* and play one of the ready explanations. Then ask Vibe for one of your own.
+- Sound Studio (*Settings ▸ Labs*): start a beat, press **L** and let it run while you work. It must not stop or stumble.
+- Give the assistant a small job with a free model, such as changing a headline. How long does it take?
+- Ask *Show me how* in the Help menu for something you have looked for before.
+- Open an MP4 and an MP3 with *File ▸ Open*.
+
+### Added
+- **Explain on the Whiteboard (Labs).** Ask a question, and Vibe answers on the board like a teacher: a pen writes by hand and draws step by step, in real strokes that never look the same twice. Pause, go back, change the speed or play it again. Seven ready explanations work without AI, from adding fractions to the water cycle, in English and German. Wrong sums and wrong geometry are refused; other facts are not checked. Turn it on under *Settings ▸ Labs*.
+- `ofini board explain` writes an explanation into a whiteboard file, and external agents can use the tool `board_explain`.
+- **Close All** in the OpenFini menu next to *Save All*, and in the *File* menu. One question lists every unsaved document: save all, discard or cancel. *Close all* on a document tab asks only once now, too.
+- **Videos open directly** ([guide](docs/scene-studio.md#open-a-video-directly)): *File ▸ Open*, a drop, the terminal and *Open with* turn MP4, MOV, WebM, MKV and more into a film with the size, frame rate and length of the video. **Music and recordings** (MP3, WAV, M4A, OGG, FLAC and more) open as a song in the Sound Studio; while it is off, OpenFini asks whether to turn it on or to use the Scene Studio. OpenFini never becomes the default player by itself. For now a file may have up to 500 MB.
+- `ofini open holiday.mp4` opens files in the app from the terminal ([docs](docs/cli.md)).
+- **Colors one by one in Hue / Saturation / Lightness**: a graph changes only the blues, the greens or another of eight ranges, also by dragging in the picture.
+  Old files look the same. Older versions of the app show such a layer without the ranges and keep them when they save, but *Reset* there removes them.
+- **18 more guides in Show Me How.** “Where is what?” leads through every studio in a few steps. Two guides compare tools one after another: which drawing tool is for what, and how the gradients differ. Others show how to set keyframes in Scene and World, crop, resize, write text, change colors, align, insert pictures, tables and charts, add music, present, export, save and share.
+- Tours for Office, Scene, World, Proto and Sound. Every studio tour now also shows undo and zoom, where the studio has them.
+- **Show me how.** Ask “How do I cut somebody out?” in the Help menu, in the command search or in Vibe, and a pointer leads you through the real interface step by step. You do the clicks; the next step comes when it has really happened. Five guides are ready and work without AI: cut somebody out, round corners, add a page number, add up a column, cut a clip in two. If there is no guide for a question, OpenFini says so.
+- **Sound Studio (Labs): timeline and mixing desk** ([guide](docs/sound-studio.md)). Move, trim, split, repeat, fade, crossfade, loop and automate clips; faders, levels, mute, solo, effects, sends and buses per track. Everything also works by keyboard and touch.
+- Sound Studio: drop audio files onto the timeline or use *Import Audio Files…*. Several files start together on tracks of their own.
+- Sound Studio: a **Loop** button that shows its state and repeats the whole song or a part without end and without a gap (**L**, **Shift+L** for the selection). It is saved with the song, and previews of patterns can repeat too.
+- Sound Studio: when the sound output is gone, playing goes on by itself as soon as possible; otherwise a message says why, with one button, *Try again*.
+- Sound Studio: a small play button next to every pattern and drum kit lets you hear it first, in the tempo of your song.
+- **The Canvas in the Vibe Studio shows every studio.** World shows the picture through each camera, Scene the frame at a moment, Proto every screen, and Sound the tracks and the pads of each pattern. What moves can be played: songs with sound, films as pictures without sound, and prototypes in their player.
+- When Vibe changes a Proto design, slides or a song, the Canvas puts a frame around what changed. Before / after now works for the documents of all studios.
+- With no document open, the Canvas offers a new one for each studio.
+- **You always see what the assistant is waiting for.** The line above the message box now names it: the model that has not begun to answer yet, a local program that loads the model into memory, an AI service that limits the requests (with the seconds until the next try), or a step that takes longer.
+- **Another model**: when a service refuses twice or makes you wait long, one click shows other models, free ones first, and says which may cost money. The job goes on where it was. OpenFini does not switch by itself (only the fallback chain does, if you set one up).
+- Under each answer: how long it took and what took longest. Open the line for all parts and the tokens.
+
+### Changed
+- **Code Studio answers faster**, most of all in large projects ([numbers](docs/code-studio.md#speed)): opening and changing files, selecting elements, dragging panels and style changes in the preview. Search in a folder on disk shows the first results while it still reads.
+- **Code Studio**: the preview stands on a plain background, and the button for the scrollbar of the page is gone.
+- **Export asks first, in every studio.** Export opens a window with the format, the settings and the file name, and nothing is rendered or saved before you confirm. This is new for World, code files and websites, tables, whiteboards, Proto code and variables, and *Quick Export*. While it works you see the progress and can cancel.
+- A room now says when the open document cannot be edited together, for example a World scene.
+- **The Adjust panel of Pixel Studio is new** ([guide](docs/pixel-histogram.md)): the histogram on top, a search, what is on the picture already, and a short list
+  by task instead of rows of buttons. Curves and Levels are large graphs, Color Balance has three wheels, sliders show their colors and fill from the middle.
+  Everything works with the keyboard, a drag is one undo step, and an adjustment you open and leave with *Back* without a change is gone again.
+- **Shorter menus in Pixel Studio**: page, master page, text frame, table and shape commands show only while the document has pages or such an object is selected. The command palette still has all of them.
+- Sound Studio: pads that have no sound are no longer shown, and every pad is fully visible in a low panel.
+- Voice settings: speech models are offered only when a recognizer that can run them is installed.
+- **Small jobs for the assistant send far less.** For “change this headline and resolve the comment”, the assistant now needs 2 requests instead of 7, and about 7,500 tokens instead of 89,300 (748,000 in 1.4.0-beta.3). It starts with a few tools of the open studio and already knows the open page, the selection and the comments you mention. Free and local models profit most.
+- *Settings ▸ Artificial intelligence ▸ Tools*: choose for each group of tools whether the assistant gets it when needed, always, or never.
+- The chat shows what a small request took along ("Sent along: index.html, 1 comment"), word for word when you open it. You can switch it off there or in the settings of the tools.
+- **The pointer of the assistant** has round corners and a soft light around it. The light breathes while the assistant thinks and tightens when it presses something. A soft frame shows the area it works on, and a short trail follows while it moves. With several helpers each frame has the color of its helper. The arrow no longer floats at rest: its tip stays on the exact point. It is readable on white pages and on pictures. With reduced motion or in energy saving mode it stands still with a second outline and without the trail.
+
+### Fixed
+- Vibe: jobs with several agents no longer stand still. The assistant waited for its agents, and the agents waited for the assistant. The offline demo with agents works again too.
+- **The assistant knows the real size of a text at once.** Until now a text counted as 0 × 0 px while several steps ran as one plan, so a "centered" headline could end up 400 px beside the center and the box "below" it on top of it.
+- New layers, slide shapes and whiteboard diagrams that the assistant adds without a position no longer lie exactly on each other; they go to a free place. The answer names the box, words that leave the page and words that are too high for their box.
+- Vibe no longer asks for an app plan when a quick action on an Office document only mentions words such as "tool" or "written".
+- Code Studio: deleting an element could fail with "Position … is out of range", and after that every edit of the file failed until it was opened again. The mark of the selected element pointed behind the end of a text that had become shorter.
+- **Panels docked at the bottom can be seen in every studio**: in Office, Scene and Vibe they had no height at all. They start
+  tall enough to use, a second one stands beside the first instead of below it in the same height, a low window keeps room
+  for the canvas, and your height is there again next time ([guide](docs/workspaces.md#the-bottom-dock)).
+- **Code Studio, Style panel**: the classes of the selected element are in the panel again instead of across the bottom of the window.
+- **Code Studio, folders on disk**: selecting an element failed while a stylesheet of the folder was not read yet.
+- **Code Studio, preview and code**: a click in the preview marks exactly the code of that element, also in files that are one long
+  line, while the caret stands somewhere else in the code, right after an edit and among equal elements. The selection stays on its
+  element when code before it changes. Elements made by a script lead to the script, or a message says where they come from.
+- **The assistant no longer says "done" when it changed nothing.** It is asked once to do the work, and if nothing changed after all, the chat says so.
+- Edit together: work done while the connection is gone is no longer lost, in every studio except Code (Code follows). It is sent when the connection is back, and a message says what came together.
+- Edit together: when two people changed the same thing without a connection and only one change can stay, both versions are kept under *Versions*.
+- Edit together: two people can write in the same paragraph, text or sticky note, and one can move what the other changes, without losing words or changes. Pictures arrive in Vector and Layout.
+- Edit together: Undo takes back only your own words. It no longer removes what somebody else wrote in the same text.
+- **MCP server and `ofini mcp`: calls that nearly work go through.** Models often send a number, true or false, or a list as text. Until now only the assistant in the app put that right; now programs that are connected over MCP get the same help, before you are asked, so you always see the call that really runs. The answer tells the model what was corrected. A field that names a document is never ignored, and tools that delete, send, publish or run something stay as strict as before.
+- **A field that changes what a call does is never ignored.** When a model sends “dry run”, “only”, “limit”, “except” or “confirm” to a tool that has no such field, the call is refused instead of running without it. This holds for the assistant in the app and over MCP.
+- After the same mistake three times, a model gets one correct example to copy instead of the same error again. This also holds for the assistant in the app.
+- Sound Studio: exporting a song with recordings before playing it gave silence.
+- When a video or sound cannot be played on this computer, OpenFini says so in plain words and what helps.
+- **Pixel Studio, tidied up**: Move moves the selected pixels (Alt leaves a copy), and a selection outline can be dragged or nudged with the arrow keys. Option bars no longer overlap or cut off buttons; what does not fit is under *More options*. 3D Transform hides the untouched photo behind its preview and shows when it is working. Double click on an adjustment opens its controls, the context menu offers selection, mask and adjustment commands, and photo edits have a menu of their own.
+- Computer use and MCP: when the main window was closed and a second window stayed open, the second one looked like the main one but every step was refused. OpenFini now says so, opens the main window again with one button, and starting OpenFini again brings it back. A second window has its number in the taskbar.
+- A document moved to a second window is no longer opened twice when the main window is closed right afterwards, or when the second window is busy while the main one starts.
+- A refusal names the exact step, and *Copy technical details* gives you the facts for a report, without anything from your documents.
+- Two links to the settings in the same moment no longer open two windows on top of each other.
+- In narrow windows, the submenus of the “More” menu open inside the window. Until now they were outside, and their commands could not be reached.
+- In narrow windows, the bar with actions for the selection no longer lies on the buttons of the open panels.
+- Sound Studio: pressing Play and Stop quickly, changing the tempo or the loop while playing, a playhead behind the loop and a hidden window no longer leave the song silent or the button wrong. The playhead no longer steps back.
+- **All studios:** small icon buttons that are switched on, for example *Rulers* in Code or *Snap to Grid* in Sound, use the accent color. A style meant only for the microphone in Vibe had colored them red, like a warning.
+- Voice: German text is no longer read by an English voice. The voice follows the language of the text, and when your computer has no voice for it, OpenFini says so.
+- Voice: sentences are no longer cut inside "1.4.0", "z. B." or "3. Mai", and reading that fails now says why instead of staying silent.
+- Voice: when the online speech service of Edge or Windows refuses the request, the message names the cause instead of blaming your connection.
+- Voice: *Read aloud* under a message respects *Only voices that run on this device*.
+- The Vibe Studio said that your documents, chats and keys stay on this device, whichever model was chosen. It now says where your words go: "What you send goes to OpenRouter", or that they stay on this device.
+- When today's free requests of an AI service are used up, the assistant says so at once and when new ones come, instead of trying again for a long time.
+- With free models, helpers of the assistant work one after the other, so the service refuses fewer requests.
+- **Code Studio**: in a low window the page and the code keep a usable height when the terminal or another panel is docked at the bottom. The panel gets lower first and folds to its icon strip when there is no room; its height comes back with a taller window. The notice of the protected mode and the size controls of the preview take one line each there.
+- Desktop app on Windows and Linux: the window buttons stand at the edge from the first moment. While a window opened, a click on Close could hit Minimize or nothing, and the window stayed open.
+- Desktop app: the main window no longer stays invisible when it is closed right after a second window was opened and then started again.
+
+### Security
+- A second window asks the main window through the desktop side, which adds the name of the asking window.
+- Repair: since 1.0.1, a script the assistant wrote and ran could reach one part of the app's storage, the folder with downloaded speech models. It could read, change or delete those models. Your documents, settings and keys are not stored there. This way is closed.
+- When a comment points at a file that usually holds keys or passwords, the assistant reads the comment but no longer the lines of the file. This follows the same setting as reading such a file.
+- Voice: a spoken "Okay" or "Yes" alone no longer answers a question of the assistant, because speech recognition can mishear another word as "Okay", even "undo". Questions about sending, buying, deleting or publishing need an answer that says so, such as "yes, send it", or a click. "No" counts at once, and "blue or green?" is answered by voice as before. The voice chat in the composer leaves a bare "Yes" in the field instead of sending it.
+- Vibe, level *Work through*: a question about sending, buying, publishing or accepting terms that nobody answered is no longer taken as a yes. Vibe leaves that step out, goes on with the rest and shows the question at the end.
+
+### Known faults
+
+- **Live rooms, Code Studio**: work done without a connection can still be lost there, and new, renamed and deleted files do not reach the
+  others. The other studios are repaired.
+- **Sound Studio (Labs)**: no recording, no MP3 or FLAC export, and the assistant has no tools for sound yet. Long songs with many tracks
+  take a while to export.
+- **Explain on the Whiteboard (Labs)**: sums and shapes are checked, other facts are not. Read an explanation before you teach with it.
+- **Opened videos and sound files** may have up to 500 MB each.
+- **Films (MP4)**: in rare cases a few frames in a row were black, without a warning
+  ([#331](https://github.com/philppplik/open-fini/issues/331)). Look through a film before you publish it.
+- **`ofini`**: a presentation with a picture can become a PDF without it
+  ([#304](https://github.com/philppplik/open-fini/issues/304)). Export from the app instead.
+- **Layout**: the automatic repair of the contrast check can change text that was readable
+  ([#305](https://github.com/philppplik/open-fini/issues/305)). Undo takes it back.
+- **Undo of single steps of the assistant** is gone after a restart.
+- **3D scenes in films** have no glow, no ambient occlusion and no transparency.
+- **Not tested**: small jobs with real free and paid models over a longer time, an update from one signed version to the next, Firefox and
+  Safari, screen readers, a real microphone and MIDI devices.
+
+The full list with the state of every fault: [checklist for 1.4.0](docs/release-1.4.0-checklist.md).
+
 ## [1.4.0-beta.4] — Fewer failed steps, animated templates and tools that hit the right layer
 
 This preview is for trying things out. Keep a copy of important files before you open them in a beta.
