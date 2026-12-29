@@ -1,0 +1,96 @@
+# 1.4.0: known issues and how we prove that they are gone
+
+The work list for the stable version. It holds every known fault from the release pages of 1.4.0-beta.3 and beta.4 and every bug report that
+is open on GitHub (as of December 30, 2026). An item is **gone** only when its proof has run on the release build and somebody other than its author has looked at it.
+Items that stay go to the release page and to [known-limits.md](known-limits.md).
+
+State: **repaired** = in a beta.5 commit, proof on the release build still open · **in work** = a branch exists · **open** = nobody has it yet.
+
+## Must be gone
+
+| Known issue | State | Branch or pull request | Proof |
+| --- | --- | --- | --- |
+| Jobs with several agents stand still | repaired | #346 | journey with the demo agents; one job with two agents and a real model |
+| Code Studio: "Position … is out of range", then the file takes no more edits | repaired | #347, #292 | `tests/ui/code-sync-highlight.test.js`; delete ten elements in a row in the installed app |
+| Code Studio: the page has no height in a low window with the terminal open | repaired | #366 | journeys `low-window`, `dock-bottom`; `desktop-app.yml` |
+| Live rooms lose changes when the connection drops | repaired, except Code | #343 | `npm run audit:live`, journeys `live-`; two computers with the network switched off and on |
+| Live rooms, Code: new, renamed and deleted files do not reach the others | in work | `fix/live-code` | the same comparison for Code |
+| Computer use and MCP need the main window; a second window looks the same | repaired | #339 | `desktop-app.yml`; close the main window, keep the second one, press the button |
+| A second window sometimes does not close with its X, and OpenFini then keeps running (Windows, x64 and ARM64) | open | | `desktop-app.yml` on Windows x64 and ARM64, ten times each |
+| The assistant can read a line of a file with keys through a comment | repaired | #351 | `tests/collab/comment-context.test.js` |
+| The assistant says "done" and changed nothing | repaired | #340 | `tests/vibe/claims.test.js`; five tasks with a free model |
+| A lost "dry run" field makes a trial run real | repaired | #342 | tests of #342; a trial run over MCP leaves the file unchanged |
+| Some exports start without asking (World and others) | repaired | #291 | journey `export-asks`, every studio |
+| Scene: a few black frames in MP4 files, without a warning | open | issue #331 | export the same film twenty times and compare every frame |
+| Slides, terminal: a PDF is written without its picture and reported as fine | open | issue #304 | a deck with a picture, `ofini export`, compare with the app |
+| Layout: the contrast check changes text that was readable | open | issue #305 | test with the same color set in each way |
+
+## Sound Studio (Labs)
+
+| Known issue | State | Branch or pull request | Proof |
+| --- | --- | --- | --- |
+| Clips cannot be moved or cut in the timeline, no mixer | repaired | #360 | journeys `sound-` |
+| Playback must always start, and repeat without an end | repaired | #360 | an hour of repeated playback without a gap; start, stop and jump a hundred times |
+| `sound-engine-worklet` failed once in a full run: the playhead went back | repaired | #360 | `tests/sound/engine/loop.test.js`; twenty runs on a busy computer |
+| No import of sound files | repaired | #352 | open MP3, WAV, M4A, OGG and FLAC in the installed app |
+| No recording, no MP3 or FLAC export | open | | |
+| The assistant has no tools for sound; Sound is missing in the list of studios for MCP | open | issue #308 | `ofini` and MCP name the studio |
+| Large songs take 31 to 39 seconds to export | open | | measure three minutes with 24 tracks |
+| The first pad after a restart can come a quarter of a second late | open | | journey `sound-pad-latency` |
+| Length of a repeating row, solo and language of kit names are not kept | open | | save, open, compare |
+
+## Assistant, terminal and MCP
+
+| Known issue | State | Branch or pull request | Proof |
+| --- | --- | --- | --- |
+| Free and local models are slow for small changes | repaired, not yet measured with real models | #351, #358 | change a headline and settle its comment with a free model: requests, tokens and seconds before and after |
+| Code file mode: preview tools fail with undefined `probe` and `rehearse` | open | issue #306 | call both tools without a window |
+| MCP `list_export_options` loses the open file | open | issue #307 | call it without `document` |
+| Code `write_file` needs a window when it replaces a file of a template | open | issue #309 | replace such a file without a window |
+| Undo of single steps of the assistant is gone after a restart | open | | |
+| The tool search misses whole German sentences | open | | the list of questions in the tests of the tool search, in German |
+| The pointer of the assistant stands still while energy saving is on | by design | | say so in the settings |
+
+## World, Scene, Proto, voice
+
+| Known issue | State | Branch or pull request | Proof |
+| --- | --- | --- | --- |
+| Films with 3D scenes have no glow, no ambient occlusion and no transparency | open | | |
+| `ofini world` exports take minutes at the full texture size | open | | measure |
+| Scene templates: controls of your own only through the assistant | open | | |
+| Proto: SVG without inner shadow and background blur; opacity of a picture fill | open | | |
+| German text is read by an English voice, sentences are cut | repaired | #354 | listen to it on Windows with and without a German voice |
+| Speech goes to an online service of the browser's maker | in work | `feat/speech-input`, `feat/speech-engine` | dictate without a connection |
+| A tone curve in Develop had no name for screen readers | repaired | #290 in part one of beta.5 | journey `pixel-adjust-names` |
+
+## Never checked so far
+
+Each of these needs a real device or a person. What is still unchecked at the release goes to the release page.
+
+- An update from one signed version to the next, and a downgrade after it.
+- Daily use on macOS and Linux; Firefox and Safari.
+- Screen readers, a real microphone, MIDI devices, printing on paper.
+- Real models of paid services, and a run of the assistant over hours.
+- Office files in Excel, PowerPoint and LibreOffice.
+
+## Open: checks that failed without a known cause
+
+These count as open faults until the cause is known. Keep the whole log when one shows up again.
+
+| Check | Seen | What is known |
+| --- | --- | --- |
+| `vibe-status-chat` | several times, passes on the second try | also with the code of `main` |
+| `vibe-pointer-late` | on a busy computer | the pointer is as fast as before when measured alone |
+| `vibe-status-hud` | 2 of 12 runs under full load | "more lines" and "the pointer again"; not measured on `main` |
+| `code-sync-format` | once in a full run | passes alone |
+| `narrow-scene` in `check:layout`: at 600 px the left panels of Scene do not close | only in full layout runs | also with the code of `main` |
+| one of the six `settings` journeys | once in eight runs of the group | which one was not recorded; not seen again |
+
+## Before the tag
+
+- [ ] Every row above says **gone**, or stands on the release page as a known fault.
+- [ ] Whole test suite, all journeys, `check:layout` and sizes on the release commit.
+- [ ] `desktop-app.yml` with the installers of the release on Windows x64 and ARM64.
+- [ ] CodeQL without open results.
+- [ ] Wiki pages that the changes touch are adapted.
+- [ ] [release-process.md](release-process.md) followed to the end.
