@@ -282,6 +282,7 @@ let attempt = 1;
  * app starts again before anything else uses it.
  */
 async function step(name, fn, { fatal = false, limit = 90000, always = false } = {}) {
+  if (process.env.ONLY && !fatal && !always && !name.startsWith("Loop")) return;
   if (!always && Date.now() - t0 > LONGEST) return void rows.push({ name, result: "failed", detail: "no time left", seconds: 0 });
   const began = Date.now();
   let first = null;
@@ -526,6 +527,93 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     await shot("session");
     return `${n}, usable after ${seconds.toFixed(1)} s`;
   }, { limit: 150000 });
+
+  await step("Loop: second windows open and close", async () => {
+    if (attempt === 2) return "one round is enough";
+    const traceFile = join(process.env.TEMP, "ofini-trace.txt");
+    const trace = async (label, from) => (await readFile(traceFile, "utf8").catch(() => "")).split("\n").map((l) => l.split(" ")).filter((l) => l[1] === label && +l[0] >= from).map((l) => `${l[2]} +${l[0] - from}`).join(", ");
+    const isMain = (t) => t.url.includes("tauri.localhost") && !t.url.includes("popout=");
+    const open = async (by = "window.new") => {
+      const known = (await pages()).map((t) => t.targetId);
+      await j.run(by);
+      const target = await poll(async () => (await pages()).find((t) => !known.includes(t.targetId) && t.url.includes("popout=")), "the second window", 30000);
+      const w = await attach(target.targetId);
+      const net = [];
+      await w.s("Network.enable");
+      w.page.on((m, p) => {
+        const at = Date.now();
+        if (m === "Network.requestWillBeSent" && p.request.url.includes("ipc.localhost")) net.push({ id: p.requestId, what: decodeURIComponent(p.request.url.split("/").pop()), method: p.request.method, sent: at });
+        const hit = net.find((n) => n.id === p.requestId);
+        if (hit && m === "Network.responseReceived") hit.status = p.response.status;
+        if (hit && m === "Network.loadingFinished") hit.done = at;
+        if (hit && m === "Network.loadingFailed") hit.failed = `${p.errorText} ${at - hit.sent}`;
+      });
+      await w.until(() => !!window.jt && !!window.openfini?.cv, "the second window to start", 40000);
+      const label = await w.eval(() => {
+        window.seen = [];
+        window.__TAURI__.event.listen("tauri://close-requested", () => window.seen.push(`event ${Date.now()}`));
+        const ask = window.openfini.confirmQuit;
+        window.openfini.confirmQuit = async () => { window.seen.push(`asked ${Date.now()}`); const r = await ask(); window.seen.push(`answer ${r} ${Date.now()}`); return r; };
+        return window.__TAURI__.window.getCurrentWindow().label;
+      });
+      return { w, target, net, label };
+    };
+    const gone = async (s, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (!(await pages()).some((t) => t.targetId === s.target.targetId)) return true; return false; };
+    const ping = (w) => Promise.race([w.eval(async () => { const at = performance.now(); return Promise.race([window.__TAURI__.window.getCurrentWindow().isFocused().then(() => `answers in ${Math.round(performance.now() - at)} ms`, String), new Promise((r) => setTimeout(() => r("no answer in 4 s"), 4000))]); }), sleep(6000).then(() => "the page does not run")]).catch(String);
+    const handleOf = async (label) => (await windows()).find((x) => x.title.includes(`(${+label.split("-")[1] + 1})`))?.handle;
+    const lines = [];
+    let stuck = 0;
+    const shut = async (s, way, name) => {
+      const from = Date.now();
+      s.net.length = 0;
+      if (way === "button") await lastClick(s.w, '[data-wc="close"]');
+      else { const h = await handleOf(s.label); if (h) await answer("-CloseWindow", String(h)); }
+      if (await gone(s, 8000)) return void lines.push(`ok ${name} ${s.label} ${way} ${Date.now() - from} ms | rust: ${await trace(s.label, from)}`);
+      stuck++;
+      const say = [`STUCK ${name} ${s.label} ${way}`, `rust: ${await trace(s.label, from) || "nothing"}`, `seen: ${await Promise.race([s.w.eval(() => window.seen.join(", ")), sleep(3000).then(() => "?")]).catch(String)}`, `net: ${s.net.map((n) => `${n.method} ${n.what} +${n.sent - from} ${n.failed || `${n.status ?? "-"} ${n.done ? n.done - n.sent : "open"}`}`).join("; ") || "none"}`];
+      say.push(`own ping: ${await ping(s.w)}`, `main ping: ${await ping(j)}`);
+      if (stuck === 1) await screen("stuck").catch(() => {});
+      for (const [what, act] of [["button again", () => lastClick(s.w, '[data-wc="close"]')], ["Alt+F4 or taskbar (SC_CLOSE)", async () => { const h = await handleOf(s.label); say.push(`handle ${h}`); if (h) await answer("-CloseWindow", String(h)); }], ["close from main", () => j.eval(async (l) => void (await window.__TAURI__.webviewWindow.WebviewWindow.getByLabel(l))?.close(), s.label)], ["destroy from main", () => j.eval(async (l) => void (await window.__TAURI__.webviewWindow.WebviewWindow.getByLabel(l))?.destroy(), s.label)], ["destroy by itself", () => s.w.eval(() => void window.__TAURI__.window.getCurrentWindow().destroy())]]) {
+        const at = Date.now();
+        await Promise.race([Promise.resolve(act()).catch((e) => say.push(`${what}: ${e.message}`)), sleep(5000)]);
+        const done = await gone(s, 4000);
+        say.push(`${what}: ${done ? "closes" : "stays"} (rust ${await trace(s.label, at) || "nothing"})`);
+        if (done) break;
+      }
+      lines.push(say.join(" | "));
+    };
+    const save = () => writeFile(join(out, "loop.txt"), lines.join("\n"));
+    const round = async (name, n, wait, way) => {
+      for (let i = 0; i < n; i++) {
+        try { const s = await open(); await sleep(wait); await closeButton(s.w); await shut(s, way, name); } catch (e) { lines.push(`ERROR ${name}: ${e.message.slice(0, 300)}`); }
+        await save();
+      }
+    };
+    await round("fresh", 8, 0, "button");
+    await round("fresh after 3 s", 4, 3000, "button");
+    await round("system X", 4, 500, "system");
+    for (let k = 0; k < 6; k++) {
+      try {
+        const old = await open(k % 2 ? "window.new" : "window.new");
+        await closeButton();
+        await lastClick(j, '[data-wc="close"]');
+        await poll(async () => !(await pages()).some(isMain), "the main window to close", 20000);
+        lines.push(`main closed; ${old.label} ping: ${await ping(old.w)}`);
+        await old.w.eval(() => window.__TAURI__.core.invoke("native_door_main_window"));
+        await connectMain();
+        await installState(j);
+        lines.push(`main back; ${old.label} ping: ${await ping(old.w)}`);
+        const s = await open();
+        await closeButton(s.w);
+        await shut(s, "button", `new after main came back ${k}`);
+        await closeButton(old.w);
+        await shut(old, "button", `old after main came back ${k}`);
+      } catch (e) { lines.push(`ERROR main ${k}: ${e.message.slice(0, 300)}`); }
+      await save();
+    }
+    console.log(lines.join("\n"));
+    return `${lines.filter((l) => l.startsWith("ok")).length} closed, ${stuck} stuck`;
+  }, { limit: 780000 });
 
   await step("Open the saved files from Windows", async () => {
     await j.eval(() => [...window.openfini.docs].forEach((d) => window.openfini.closeDoc(d)));

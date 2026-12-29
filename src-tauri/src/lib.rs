@@ -492,6 +492,26 @@ pub fn run() {
             }
         })
         .on_window_event(|window, event| {
+            // diagnosis only, on a test branch
+            let what = match event {
+                tauri::WindowEvent::CloseRequested { .. } => "close-requested",
+                tauri::WindowEvent::Destroyed => "destroyed",
+                _ => "",
+            };
+            if !what.is_empty() {
+                use std::io::Write;
+                let ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or_default();
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(std::env::temp_dir().join("ofini-trace.txt"))
+                {
+                    let _ = writeln!(f, "{ms} {} {what}", window.label());
+                }
+            }
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let label = window.label();
                 window

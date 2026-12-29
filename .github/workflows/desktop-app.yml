@@ -122,6 +122,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(needs.build.result != 'success' && '["x64","arm64"]' || inputs.arch == 'arm64' && '["arm64"]' || '["x64"]') }}
     env:
+      ONLY: loop
       VERSION: ${{ needs.installers.outputs.version || needs.build.outputs.version }}
       ARCH: ${{ matrix.arch }}
     steps:
