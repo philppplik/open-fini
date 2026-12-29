@@ -42,6 +42,14 @@ function cannotPlay(name, video) {
   return explain(t("This computer cannot play “{name}”", { name }), video ? t("Its video format is not supported here, or the file is damaged. Save it as MP4 (H.264) with the program it comes from and open it again.") : t("Its sound format is not supported here, or the file is damaged. Save it as MP3 or WAV with the program it comes from and open it again."));
 }
 
+/** Why a sound file did not get into a song. */
+export function explainMedia(app, file, err) {
+  if (!file.bytes) return tooLarge(file);
+  if (err.code !== "too-long") return cannotPlay(file.name, false);
+  app.toast(err.message, "warning", 8000);
+  return null;
+}
+
 async function newFilm(app, file, video) {
   const [{ probeMedia }, { referTo }, M, { newScene }] = await Promise.all([import("../scene/media.js"), import("../scene/media-refs.js"), import("../scene/model.js"), import("../scene/host.js")]);
   let item;
@@ -62,9 +70,7 @@ async function newSong(app, file) {
   try {
     return await songFromFile(app, file);
   } catch (err) {
-    if (err.code !== "too-long") return cannotPlay(file.name, false);
-    app.toast(err.message, "warning", 8000);
-    return null;
+    return explainMedia(app, file, err);
   }
 }
 
@@ -93,13 +99,7 @@ export async function openMedia(app, file) {
   }
   if (video) return newFilm(app, file, true);
   if (open === "sound" && app.studio === "sound" && app.soundUI && !app.soundUI.readOnly) {
-    const { addToSong } = await import("../sound/import.js");
-    try {
-      await addToSong(app.soundUI, file);
-    } catch (err) {
-      if (err.code === "too-long") app.toast(err.message, "warning", 8000);
-      else cannotPlay(file.name, false);
-    }
+    await (await import("../sound/import.js")).importInto(app.soundUI, [file]);
     return null;
   }
   return app.prefs.labsSound ? newSong(app, file) : askForSound(app, file);

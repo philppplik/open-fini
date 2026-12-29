@@ -13106,5 +13106,6 @@
   "This computer cannot play “{name}”": "Dieser Computer kann „{name}“ nicht abspielen",
   "Videos": "Videos",
   "“{name}” is too large": "„{name}“ ist zu groß",
-  "It has {size} GB. OpenFini opens videos and sound up to {limit} MB for now. Make a smaller copy, or cut it into parts with the program it comes from.": "Die Datei hat {size} GB. OpenFini öffnet Videos und Musik vorerst bis {limit} MB. Mach eine kleinere Kopie oder teile sie in dem Programm, aus dem sie stammt."
+  "It has {size} GB. OpenFini opens videos and sound up to {limit} MB for now. Make a smaller copy, or cut it into parts with the program it comes from.": "Die Datei hat {size} GB. OpenFini öffnet Videos und Musik vorerst bis {limit} MB. Mach eine kleinere Kopie oder teile sie in dem Programm, aus dem sie stammt.",
+  "Import Audio Files…": "Audiodateien importieren…"
 }

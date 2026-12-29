@@ -13,6 +13,9 @@ import { rulerLines } from "../../ui/timeline/scale.js";
 import { peakRange } from "../../engine/sound/peaks.js";
 import { valueAt } from "./automation.js";
 
+/** The curves of a fade, as the engine plays them (engines/crates/of-sound-dsp/src/gain.rs). */
+const FADE = { linear: (x) => x, power: (x) => Math.sin((x * Math.PI) / 2), smooth: (x) => x * x * (3 - 2 * x), sharp: (x) => x ** 3 };
+
 const NAME = 15; // height of the name of a clip
 
 export function drawTimeline(ctx, v) {
@@ -248,7 +251,10 @@ function drawWave(ctx, v, { id, c, from }, x, y, h, left, right) {
   const mid = y + h / 2;
   const file = c.frames / Math.max(1, span.len); // samples of the file per frame of the song
   // fades and the level change the height, so what is seen is what is heard
-  const level = (n) => Math.max(0, Math.min(1, c.fade[0] ? n / c.fade[0] : 1, c.fade[1] ? (c.frames - n) / c.fade[1] : 1)) * 10 ** (Math.min(12, c.gain) / 20);
+  const [curveIn, curveOut] = [0, 1].map((i) => FADE[c.shape?.[i] || "power"]);
+  const part = (n, len) => (len ? Math.max(0, Math.min(1, n / len)) : 1);
+  const faded = (n) => curveIn(part(n, c.fade[0])) * curveOut(part(c.frames - n, c.fade[1]));
+  const level = (n) => faded(n) * 10 ** (Math.min(12, c.gain) / 20);
   const at = (px) => (axis.toFrames(from + (px - x) / zoom) - span.start) * file;
   if (peaks) {
     const half = h / 2 - 1;
@@ -275,8 +281,8 @@ function drawWave(ctx, v, { id, c, from }, x, y, h, left, right) {
   ctx.strokeStyle = theme.text;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  if (c.fade[0]) ctx.moveTo(X(0), y + h), ctx.lineTo(a, y);
-  if (c.fade[1]) ctx.moveTo(b, y), ctx.lineTo(X(c.frames), y + h);
+  for (const [n0, n1] of [[0, c.fade[0]], [c.frames - c.fade[1], c.frames]])
+    if (n1 > n0) for (let i = 0; i <= 16; i++) ctx[i ? "lineTo" : "moveTo"](X(n0 + ((n1 - n0) * i) / 16), y + h * (1 - faded(n0 + ((n1 - n0) * i) / 16)));
   ctx.stroke();
   if (v.hover === id || v.session.clips.includes(id)) {
     ctx.fillStyle = theme.text;

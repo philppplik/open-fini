@@ -179,6 +179,97 @@ export const journeys = [
     },
   },
   {
+    name: "sound-arrange-audio",
+    options: { studio: "vector", lang: "en", view: { width: 1440, height: 900 }, prefs: { labsSound: true } },
+    async run(j) {
+      await open(j);
+      // a voice-like recording of eight bars at 96 bpm: 20 seconds with phrases
+      await j.eval(() => {
+        const n = 20 * 44100;
+        const v = new DataView(new ArrayBuffer(44 + n * 2));
+        const put = (at, text) => [...text].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+        put(0, "RIFF"), v.setUint32(4, 36 + n * 2, true), put(8, "WAVEfmt "), v.setUint32(16, 16, true), v.setUint16(20, 1, true), v.setUint16(22, 1, true);
+        v.setUint32(24, 44100, true), v.setUint32(28, 88200, true), v.setUint16(32, 2, true), v.setUint16(34, 16, true), put(36, "data"), v.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) {
+          const x = i / 44100;
+          const phrase = Math.max(0, Math.sin((x / 2.5) * 2 * Math.PI)) ** 0.6 * (0.55 + 0.45 * Math.sin(x * 23) * Math.sin(x * 7.3));
+          v.setInt16(44 + i * 2, Math.sin(x * 2 * Math.PI * 220) * phrase * 14000, true);
+        }
+        window.voice = new Uint8Array(v.buffer);
+        window.drag = (type, x, y, ...names) => {
+          const data = new DataTransfer();
+          for (const name of names) data.items.add(new File([window.voice], name));
+          document.querySelector(".of-sound-arrange").dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: x, clientY: y }));
+        };
+      });
+      const drag = (type, p, ...names) => j.eval((...a) => window.drag(...a), type, p.x, p.y, ...names);
+      const audio = () => model(j, (m) => Object.values(m.clips).filter((c) => c.type === "audio").map((c) => [m.tracks[c.track].name, c.at]).sort((a, b) => a[1] - b[1]));
+      // on a track with notes: a track of its own, at the bar that the line shows
+      await drag("dragover", await at(j, "t1", BAR * 2 + 60), "Voice.wav");
+      j.equal(await j.eval(() => window.openfini.soundUI.timeline.snapAt), BAR * 2, "the line is on the bar");
+      await drag("drop", await at(j, "t1", BAR * 2 + 60), "Voice.wav");
+      await j.until(() => Object.values(window.openfini.soundUI.model().clips).some((c) => c.type === "audio"), "the recording");
+      j.equal(await audio(), [["Voice", BAR * 2]], "a new track, at bar 3");
+      j.equal(await j.eval(() => window.openfini.soundUI.timeline.snapAt), null, "the line is gone");
+      await j.key("Mod+Z");
+      j.equal(await audio(), [], "one step back");
+      // two files: two tracks that start together
+      await drag("drop", await at(j, "t1", 0), "Voice.wav", "Guitar.wav");
+      await j.until(() => Object.values(window.openfini.soundUI.model().clips).filter((c) => c.type === "audio").length === 2, "both recordings");
+      j.equal((await audio()).map((x) => x[1]), [0, 0], "they start together");
+      const [voice, guitar] = await model(j, (m) => ["Voice", "Guitar"].map((n) => Object.keys(m.tracks).find((id) => m.tracks[id].name === n)));
+      // onto a track with recordings
+      await j.eval((id) => window.openfini.soundUI.timeline.reveal(0, 1, id), guitar);
+      await drag("dragover", await at(j, guitar, BAR * 4), "Solo.wav");
+      j.equal(await j.eval(() => window.openfini.soundUI.timeline.dropRow), guitar, "the track is marked");
+      await drag("drop", await at(j, guitar, BAR * 4), "Solo.wav");
+      await j.until(() => Object.values(window.openfini.soundUI.model().clips).filter((c) => c.type === "audio").length === 3, "the third recording");
+      j.equal(await model(j, (m, ws, id) => Object.values(m.clips).filter((c) => c.track === id).map((c) => c.at).sort((a, b) => a - b), guitar), [0, BAR * 4], "on the same track");
+      await j.key("Mod+Z");
+      // split, crossfade, fades: what is seen is what is heard
+      const clipsOf = (id) => model(j, (m, ws, k) => Object.entries(m.clips).filter(([, c]) => c.track === k).sort((a, b) => a[1].at - b[1].at).map(([id]) => id), id);
+      await j.eval((id) => window.openfini.soundUI.set({ tracks: [], clips: [id] }), (await clipsOf(voice))[0]);
+      await j.eval(() => window.openfini.soundUI.transport.seek(48000 * 5.6));
+      await j.key("S");
+      const parts = await clipsOf(voice);
+      j.equal(parts.length, 2, "split in two");
+      await j.eval((ids) => window.openfini.soundUI.set({ clips: ids }), parts);
+      await j.run("sound.clip.crossfade");
+      j.ok(await model(j, (m, ws, a, b) => m.clips[a].fade[1] > 0 && m.clips[b].fade[0] > 0, ...parts), "both sides fade");
+      const [clip] = await clipsOf(guitar);
+      await j.eval((id) => window.openfini.soundUI.set({ clips: [id] }), clip);
+      const corner = await at(j, guitar, 0, 0.36);
+      await j.drag({ x: corner.x + 4, y: corner.y }, { x: (await at(j, guitar, BAR * 2)).x, y: corner.y });
+      j.ok(await model(j, (m, ws, id) => Math.abs(m.clips[id].fade[0] / m.clips[id].frames - 0.25) < 0.02, clip), "a fade of two bars");
+      const heard = (id, fade) => j.eval(async (track, clip, start) => {
+        const { renderSong } = await import("/src/sound/export/index.js");
+        const ws = window.openfini.soundUI;
+        const m = ws.model();
+        const tracks = Object.fromEntries(Object.entries(m.tracks).map(([k, x]) => [k, k === track || x.type === "master" ? x : { ...x, mute: true }]));
+        const c = m.clips[clip];
+        const alone = { ...m, tracks, clips: { ...m.clips, [clip]: { ...c, fade: start ? c.fade : [0, 0] } } };
+        const [d] = (await renderSong({ model: () => alone, runtime: ws.runtime, mediaOf: ws.mediaOf })).channels;
+        return [0.4, 2.9, 5.4].map((s) => d.subarray(s * 48000, (s + 0.2) * 48000).reduce((n, x) => Math.max(n, Math.abs(x)), 0));
+      }, guitar, id, fade);
+      const [faded, whole] = [await heard(clip, true), await heard(clip, false)];
+      const share = faded.map((x, i) => x / whole[i]);
+      // equal power: the sine of a quarter turn, as the timeline draws it
+      j.ok([0.5, 3, 5].every((s, i) => Math.abs(share[i] - Math.sin((s / 5) * (Math.PI / 2))) < 0.06), `the fade that is drawn is heard: ${share.map((x) => x.toFixed(3))}`);
+      await j.until(() => window.openfini.soundUI.timeline.rows.length >= 6, "all tracks");
+      await j.settle();
+      await j.shot("audio");
+      // docs/concepts/suite-tools-and-skills.md: at most 75 with something selected; library entries are content and the pads an instrument
+      const controls = await j.eval(() => [...document.querySelectorAll("button, input, select, textarea, sl-button, sl-select, sl-range, sl-switch, sl-input, [role=button], [role=slider], [role=tab], a[href]")].filter((e) => !e.closest(".of-library__list, .of-pads__main") && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0).length);
+      j.ok(controls <= 75, `${controls} visible controls`);
+      await j.eval(() => window.openfini.setPref("theme", "dark"));
+      await j.settle();
+      await j.shot("audio-dark");
+      await j.eval(() => window.openfini.dock.showPanel("sound-mixer"));
+      await j.settle();
+      await j.shot("mixer-dark");
+    },
+  },
+  {
     name: "sound-arrange-narrow",
     options: { studio: "vector", view: { width: 390, height: 844 }, prefs: { labsSound: true } },
     async run(j) {

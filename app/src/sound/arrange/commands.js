@@ -18,6 +18,14 @@ const tick = (ws) => framesToTicks(ws.model(), ws.transport.position());
 
 const add = (type, label, name) => ({ id: `sound.track.${type}`, label, icon: ICONS[type], menu: "Track", group: 1, run: (ws) => ws.set({ tracks: ws.run({ op: "track.create", type, fields: { name: t(name) }, ...(chosen(ws).length && { after: chosen(ws).at(-1) }) }, label), clips: [] }) });
 
+/** Files from the disk: onto the chosen audio track, otherwise each on a new one. */
+async function importFiles(ws) {
+  const { platform } = await import("../../platform/index.js");
+  const { AUDIO_FILTER } = await import("../../core/open-filters.js");
+  const files = await platform.openFiles({ accept: [AUDIO_FILTER], multiple: true, limit: true });
+  if (files.length) await (await import("../import.js")).importInto(ws, files, { track: chosen(ws)[0] });
+}
+
 /** Clips under the playhead: the chosen ones, or those of the chosen tracks, or all. */
 function split(ws) {
   const m = ws.model();
@@ -126,6 +134,7 @@ export const COMMANDS = [
   { id: "sound.arm", label: N_("Ready to Record"), icon: "record", menu: "Track", group: 2, enabled: (ws) => hasTracks(ws) && chosen(ws).every((id) => RECORDS.includes(ws.model().tracks[id].type)), run: (ws) => armTracks(ws, chosen(ws)), checked: (ws) => hasTracks(ws) && chosen(ws).every((id) => (ws.session.arm || []).includes(id)) },
   add("pattern", N_("Add Instrument Track"), N_("Instrument")),
   add("audio", N_("Add Audio Track"), N_("Audio")),
+  { id: "sound.import", label: N_("Import Audio Files…"), icon: "folder2-open", menu: "Track", group: 1, run: importFiles },
   add("speech", N_("Add Speech Track"), N_("Voice")),
   add("bus", N_("Add Bus"), N_("Bus")),
   { id: "sound.automation", label: N_("Automation"), icon: "graph-up", shortcut: "A", menu: "Track", group: 5, enabled: hasTracks, run: (ws) => tl(ws).lane(chosen(ws)[0]), checked: (ws) => hasTracks(ws) && !!ws.session.view.lanes?.[chosen(ws)[0]] },

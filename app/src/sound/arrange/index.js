@@ -15,6 +15,8 @@ import { own, trackList } from "../../engine/sound/model.js";
 import { barsToTicks } from "../../engine/sound/time.js";
 import { songLength } from "../../engine/sound/plan.js";
 import { finestStep, gridAt, makeAxis, snap, zoomAt } from "../../ui/timeline/scale.js";
+import { typeOfName } from "../../platform/file-types.js";
+import { isTooLarge } from "../../platform/common.js";
 import { spanOf } from "./edits.js";
 import { drawTimeline } from "./draw.js";
 import { laneControl } from "./automation.js";
@@ -281,6 +283,34 @@ export function mountArrange(ws) {
       tl.rowHeight(view.rowH - Math.sign(e.deltaY) * 8);
     } else if (ws.transport.playing && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) away = true;
   }, { passive: false });
+  // files from the desktop: the line shows where they start, a marked row that they go onto that track
+  const holdsFiles = (e) => !ws.readOnly && [...(e.dataTransfer?.types || [])].includes("Files");
+  const target = (e) => {
+    const p = tl.at(e);
+    const row = tl.rowAt(p.down);
+    return { u: tl.snap(p.u, [], e.altKey).u, track: row?.track.type === "audio" ? row.id : null };
+  };
+  const dropEnd = () => ((tl.snapAt = tl.dropRow = null), tl.draw());
+  // the page says "Drop to open" over everything else; here it would hide the place
+  for (const type of ["dragenter", "dragleave"]) el.addEventListener(type, (e) => holdsFiles(e) && (e.stopPropagation(), type === "dragleave" && !el.contains(e.relatedTarget) && dropEnd()));
+  el.addEventListener("dragover", (e) => {
+    if (!holdsFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    ({ u: tl.snapAt, track: tl.dropRow } = target(e));
+    tl.draw();
+  });
+  el.addEventListener("drop", (e) => {
+    if (!holdsFiles(e)) return;
+    const { u, track } = target(e);
+    dropEnd();
+    const list = [...e.dataTransfer.files];
+    if (!list.length || !list.every((f) => typeOfName(f.name)?.kind === "audio")) return; // opens like anywhere else
+    e.preventDefault();
+    Promise.all(list.map(async (f) => ({ name: f.name, size: f.size, mime: f.type, bytes: isTooLarge(f.name, f.size) ? null : new Uint8Array(await f.arrayBuffer()) })))
+      .then(async (files) => (await import("../import.js")).importInto(ws, files, { at: tl.axis.toTicks(u), track }))
+      .catch((err) => ws.app.toast(err.message, "danger", 6000));
+  });
   tl.rowHeight = (px) => {
     view.rowH = Math.max(28, Math.min(160, px));
     update();

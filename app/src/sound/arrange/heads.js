@@ -32,7 +32,7 @@ export function mountHeads(tl) {
     const r = b.getBoundingClientRect();
     showContextMenu(ws.app, r.left, r.bottom + 2, items, { label });
   };
-  const addMenu = (b) => under(b, ["sound.track.drums", "sound.track.pattern", "sound.track.audio", "sound.track.speech", "sound.track.bus"].filter((id) => ws.app.commands.has(id)), t("Add Track"));
+  const addMenu = (b) => under(b, ["sound.track.drums", "sound.track.pattern", "sound.track.audio", "sound.track.speech", "sound.track.bus", "sound.import"].filter((id) => ws.app.commands.has(id)), t("Add Track"));
 
   function build(r) {
     const { id } = r;
