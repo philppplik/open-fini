@@ -23,7 +23,7 @@ export function createContextBar(app) {
   function syncOptions(id) {
     const values = app.toolOptions(id);
     form.update(values);
-    for (const f of form.fields) if (f.when) f.el.hidden = !Object.entries(f.when).every(([k, v]) => values[k] === v);
+    for (const f of form.fields) if (f.c.when) f.el.hidden = !Object.entries(f.c.when).every(([k, v]) => values[k] === v);
     fit();
   }
 

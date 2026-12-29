@@ -30,7 +30,7 @@ export function seriesFor(a, channel, { log = false, smooth = 0 } = {}) {
 /**
  * Draws the histogram.
  * @param {HTMLCanvasElement} canvas
- * @param {{series:{values:Float32Array,color:string|null}[], style?:'smooth'|'bars', hover?:number|null, marks?:{low?:boolean,high?:boolean}, lines?:{values:Float32Array,color?:string}[], size?:{W:number,H:number,dpr:number,css:CSSStyleDeclaration}, transparent?:boolean, grid?:boolean}} o
+ * @param {{series:{values:Float32Array,color:string|null}[], style?:'smooth'|'bars', hover?:number|null, marks?:{low?:boolean,high?:boolean}, lines?:{values:Float32Array,color?:string}[], size?:{W:number,H:number,dpr:number,css:CSSStyleDeclaration}, transparent?:boolean, grid?:boolean, scale?:number, guides?:number[]}} o
  */
 export function drawHistogram(canvas, o) {
   const { W, H, dpr, css } = o.size || fitCanvas(canvas);
@@ -53,7 +53,7 @@ export function drawHistogram(canvas, o) {
     ctx.stroke();
   }
   const pad = 2 * dpr;
-  const ph = H - pad;
+  const ph = (H - pad) * (o.scale || 1);
   const bars = o.style === "bars";
   for (const s of o.series) {
     const col = s.color || text;
@@ -95,6 +95,15 @@ export function drawHistogram(canvas, o) {
   };
   if (o.marks?.low) mark(0, "#3b82f6");
   if (o.marks?.high) mark(W - 3 * dpr, "#ef4444");
+  if (o.guides) {
+    ctx.strokeStyle = text;
+    ctx.lineWidth = dpr;
+    ctx.setLineDash([3 * dpr, 3 * dpr]);
+    ctx.beginPath();
+    for (const g of o.guides) ctx.moveTo((g / 255) * W, 0), ctx.lineTo((g / 255) * W, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   if (o.hover != null) {
     const x = Math.round((o.hover / 255) * (W - 1)) + 0.5;
     ctx.strokeStyle = v(css, "--of-text", "#fff");
