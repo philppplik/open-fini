@@ -87,7 +87,7 @@ export async function boot(app) {
   if (!app.docs.length && !params.has("fresh") && app.prefs.restoreSession !== false && !app.safeMode) await app.restoreSession?.();
   if (!popout) windowing.recoverPopouts(app).catch(() => {});
 
-  platform.setTitle?.("OpenFini");
+  if (!popout) platform.setTitle?.("OpenFini"); // a second window has a number (ui/popout.js)
   if (!platform.isDesktop && "serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "localhost" && !app.safeMode && app.network.allowed("update")) {
     registerServiceWorker?.({
       onUpdate: async (applyUpdate) => {

@@ -151,7 +151,8 @@
 .of-refusal > p { margin: 0; overflow-wrap: anywhere; }
 .of-refusal__title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .of-refusal__by { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
-.of-refusal > .of-btn { max-width: 100%; height: auto; min-height: 28px; white-space: normal; }
+.of-refusal__step { color: var(--of-text-dim); font-family: var(--of-mono); }
+.of-refusal .of-btn { max-width: 100%; height: auto; min-height: 28px; white-space: normal; }
 .of-approval__title { display: flex; align-items: center; gap: 8px; }
 .of-approval__title sl-icon { color: var(--of-accent); }
 .of-approval__reason { overflow-wrap: anywhere; }

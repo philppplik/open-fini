@@ -25,10 +25,14 @@ test("every Tauri command is in the manifest and the default capability", () => 
   const local = own("local-models.json");
   // and closing torn-off panel windows (docs/adr/0033-docking-layout.md)
   const panels = own("panel-windows.json");
-  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs, ...files, ...local, ...panels].sort();
+  const allowed = [...own("default.json"), ...computer, ...mcp, ...programs, ...files, ...local, ...panels, ...own("native-door-main.json"), ...own("native-door-ask.json")].sort();
   assert.deepEqual(manifest, commands, "build.rs COMMANDS must match generate_handler!");
-  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json, programs.json, project-files.json, local-models.json and panel-windows.json must allow every command, once");
+  assert.deepEqual(allowed, commands, "capabilities/default.json, computer-use.json, mcp-server.json, programs.json, project-files.json, local-models.json, panel-windows.json and native-door-*.json must allow every command, once");
   assert.deepEqual(panels, ["panel_window_close"]);
+  // a second window may only ask, and only the main window answers (docs/vibe-computer-use.md ▸ More than one window)
+  const door = (file) => (({ windows, permissions }) => [windows, permissions])(JSON.parse(read(`src-tauri/capabilities/${file}`)));
+  assert.deepEqual(door("native-door-ask.json"), [["popout-*"], ["allow-native-door-ask", "allow-native-door-main-window"]]);
+  assert.deepEqual(door("native-door-main.json"), [["main"], ["allow-native-door-open", "allow-native-door-answer"]]);
   assert.ok(mcp.every((c) => c.startsWith("mcp_server_")) && commands.filter((c) => c.startsWith("mcp_server_")).every((c) => mcp.includes(c)), "every mcp_server_ command lives in mcp-server.json only");
   assert.ok(computer.every((c) => c.startsWith("computer_")) && commands.filter((c) => c.startsWith("computer_")).every((c) => computer.includes(c)), "every computer_ command lives in computer-use.json only");
   const inFolder = (c) => /^(linked_\w+|workspace_(list|read|stat|write|mkdir|rename|remove|watch|unwatch))$/.test(c);
