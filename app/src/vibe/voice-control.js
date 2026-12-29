@@ -160,10 +160,16 @@ class Voice extends Emitter {
     setTimeout(wait, 100);
   }
   #speak(text) {
-    const p = R.speak(speakableText(text), this.settings, TAGS[this.lang] || this.lang).catch(() => {}); // no voice: the bar shows the text
+    const p = R.speak(text, this.settings, TAGS[this.lang] || this.lang).catch((err) => this.#mute(err));
     if (!this.always || !this.input.listening) return p;
     const off = watchOnset(() => this.session.personSpeaks());
     return p.finally(off);
+  }
+  /** No voice: the bar shows the text, and the reason is said once. */
+  #mute(err) {
+    if (this.muted === err.message) return;
+    this.muted = err.message;
+    this.app.toast(t(err.message), "warning", 6000);
   }
   /** Sound from the app itself: a film, a clip on the timeline, a video on a page. */
   #loud() {
