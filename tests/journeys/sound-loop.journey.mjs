@@ -124,6 +124,7 @@ export const journeys = [
   },
   {
     name: "sound-never-stuck",
+    timeout: 120000, // it waits until the studio gives up on a device
     options: { studio: "vector", lang: "en", prefs: { labsSound: true }, view: { width: 1280, height: 800 } },
     async run(j) {
       await j.eval(() => {
@@ -169,8 +170,8 @@ export const journeys = [
       await loud("the first song");
       // the engine loses its device for good: it says so, and one button repairs it
       await j.eval(() => { window.noDevice = true; for (const c of window.contexts) if (c.state !== "closed") c.close(); });
-      await j.until(() => window.openfini.soundUI.transport.state === "failed", "the failure", 15000);
-      j.equal(await j.eval(() => { const n = document.querySelector(".of-sound-transport__failed"); return [n.checkVisibility(), n.querySelectorAll("button").length, n.querySelector("button").textContent]; }), [true, 1, "Restart Audio"], "one button");
+      await j.until(() => window.openfini.soundUI.transport.state === "failed", "the failure, after three tries", 40000);
+      j.equal(await j.eval(() => { const n = document.querySelector(".of-sound-transport__failed"); return [n.checkVisibility(), n.querySelectorAll("button").length, n.querySelector("button").textContent]; }), [true, 1, "Try again"], "one button");
       await j.shot("failed");
       await j.eval(() => (window.noDevice = false));
       await j.click(".of-sound-transport__failed button");

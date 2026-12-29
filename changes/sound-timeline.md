@@ -2,7 +2,7 @@
 - **Sound Studio (Labs): timeline and mixing desk** ([guide](docs/sound-studio.md)). Move, trim, split, repeat, fade, crossfade, loop and automate clips; faders, levels, mute, solo, effects, sends and buses per track. Everything also works by keyboard and touch.
 - Sound Studio: drop audio files onto the timeline or use *Import Audio Files…*. Several files start together on tracks of their own.
 - Sound Studio: a **Loop** button that shows its state and repeats the whole song or a part without end and without a gap (**L**, **Shift+L** for the selection). It is saved with the song, and previews of patterns can repeat too.
-- Sound Studio: when the sound output is gone, playing goes on by itself as soon as possible; otherwise a message says why, with one button, *Restart Audio*.
+- Sound Studio: when the sound output is gone, playing goes on by itself as soon as possible; otherwise a message says why, with one button, *Try again*.
 - Sound Studio: a small play button next to every pattern and drum kit lets you hear it first, in the tempo of your song.
 
 ### Changed
