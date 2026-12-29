@@ -143,15 +143,25 @@
 .of-aicursor.is-thinking .of-aicursor__label::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%); transform: translateX(-100%); animation: of-aicursor-shimmer 2.2s ease-in-out infinite; }
 @keyframes of-aicursor-shimmer { 60%, 100% { transform: translateX(100%); } }
 .of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-ai-tint, var(--of-accent)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75); opacity: 0; }
-.of-aimarks.has-cursor .of-aimark span { display: none; }
+.of-aimarks.has-cursor .of-aimark { visibility: hidden; } /* its frame says the same: never both */
+/* the area it works on. Outside of the thing, round, without handles, light only outward: not a selection */
+.of-aiframe { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; transition: opacity 0.18s; contain: strict; }
+.of-aiframe.is-in { opacity: 1; }
+.of-aiframe i { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 75%, transparent); border-radius: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 18px 2px color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 45%, transparent); opacity: 0.9; }
+.of-aiframe.is-thinking i { animation: of-aiframe-breathe 2.2s ease-in-out infinite; }
+@keyframes of-aiframe-breathe { 50% { opacity: 0.55; } }
+/* the way it leaves behind while it moves */
+.of-aitrail { position: fixed; inset: 0; z-index: 949; pointer-events: none; contain: strict; }
+.of-aitrail i { position: absolute; left: 0; top: -4px; width: 10px; height: 8px; border-radius: 3px; transform-origin: 0 50%; opacity: 0; background: linear-gradient(transparent, var(--of-ai-tint, var(--of-accent)) 35% 65%, transparent); }
 :is(.of-reduce-motion, .of-low-power) :is(.of-aicursor, .of-aicursor__glow i, .of-aicursor__label::after) { transition: none; animation: none !important; }
+:is(.of-reduce-motion, .of-low-power) :is(.of-aiframe, .of-aiframe i) { transition: none; animation: none; }
 :is(.of-reduce-motion, .of-low-power) .of-aicursor__glow { display: none; }
 :is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow .of-aicursor__calm { display: inline; stroke: var(--of-ai-tint, var(--of-accent)); stroke-width: 7; }
 :is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow .of-aicursor__line { stroke-width: 4; }
 :is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow svg { transform: translate(1.6px, 2px); } /* the outer line ends at the point */
 :is(.of-reduce-motion, .of-low-power) .of-aihud.is-placed { transition: none; }
-@media (prefers-reduced-motion: reduce) { .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor .of-aicursor__label::after { animation: none; } .of-aicursor__glow { display: none; } .of-aicursor__arrow .of-aicursor__calm { display: inline; stroke: var(--of-ai-tint, var(--of-accent)); stroke-width: 7; } .of-aicursor__arrow .of-aicursor__line { stroke-width: 4; } .of-aicursor__arrow svg { transform: translate(1.6px, 2px); } }
-@media (forced-colors: active) { .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
+@media (prefers-reduced-motion: reduce) { .of-aiframe, .of-aiframe.is-thinking i { transition: none; animation: none; } .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor .of-aicursor__label::after { animation: none; } .of-aicursor__glow { display: none; } .of-aicursor__arrow .of-aicursor__calm { display: inline; stroke: var(--of-ai-tint, var(--of-accent)); stroke-width: 7; } .of-aicursor__arrow .of-aicursor__line { stroke-width: 4; } .of-aicursor__arrow svg { transform: translate(1.6px, 2px); } }
+@media (forced-colors: active) { .of-aiframe i { border-color: CanvasText; } .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
 @media (hover: none), (max-width: 640px) { .of-aihud__btn { width: 30px; height: 28px; } }
 
 /* ---- a suggested service, model or extension */

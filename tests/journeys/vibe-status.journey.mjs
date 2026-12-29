@@ -310,6 +310,8 @@ const pointer = [["", { view: WIDE, prefs: MOVES }], ["-dark", { view: WIDE, the
     // every trip of the pointer, noted where it starts: the way itself, not a picture of it
     await j.eval(() => {
       window.trips = [];
+      window.tails = 0;
+      new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => (window.tails += n.className === "of-aitrail")))).observe(document.body, { childList: true });
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (frames, o) {
         if (this.matches?.(".of-aicursor")) window.trips.push({ ms: o.duration, n: frames.length, from: frames[0].transform, to: frames.at(-1).transform, mid: frames[frames.length >> 1].transform, props: Object.keys(frames[0]).join(), words: this.innerText });
@@ -326,12 +328,14 @@ const pointer = [["", { view: WIDE, prefs: MOVES }], ["-dark", { view: WIDE, the
     await rest(j, "the object", ".of-aimark");
     if (still) {
       j.equal(await j.eval(() => window.trips.length), 0, "it does not travel");
+      j.equal(await j.eval(() => window.tails), 0, "and leaves no trail");
       j.equal(await j.eval(() => document.querySelector(".of-aicursor").getAnimations({ subtree: true }).filter((a) => a.playState === "running").length), 0, "and nothing moves");
     } else {
       const [a, b] = await j.eval(() => window.trips);
       const rect = await button("rect");
       j.ok(on(xy(a.to), rect), `first to the rectangle tool ${JSON.stringify([a, rect])}`);
       j.ok(b && !on(xy(b.to), rect), `then on to the object ${JSON.stringify(b)}`);
+      j.ok((await j.eval(() => window.tails)) >= 2, "each trip leaves a trail");
       j.ok(/^transform(,offset)?$/.test(a.props) && a.ms <= 250 && b.ms <= 250, `one short animation of the transform ${JSON.stringify([a, b])}`);
       const [p, q, m] = [b.from, b.to, b.mid].map(xy);
       j.ok(Math.abs((q[0] - p[0]) * (m[1] - p[1]) - (q[1] - p[1]) * (m[0] - p[0])) / Math.hypot(q[0] - p[0], q[1] - p[1]) > 8, "on a curve");
@@ -354,6 +358,13 @@ const pointer = [["", { view: WIDE, prefs: MOVES }], ["-dark", { view: WIDE, the
     const one = await j.eval(mark, outline);
     j.ok(one.tip && !one.beyond, `the tip is the point ${JSON.stringify(one)}`);
     if (!still) j.ok(await j.eval(() => document.querySelector(".of-aicursor__glow i").getAnimations().length === 1), "the light breathes");
+    // the frame: outside of the thing, never together with the other mark, never in the way of a click
+    const frame = await j.eval(() => {
+      const f = document.querySelector(".of-aiframe.is-in");
+      const [a, b] = [f?.firstChild, document.querySelector(".of-aimark")].map((x) => x?.getBoundingClientRect());
+      return f && { events: getComputedStyle(f).pointerEvents, hidden: getComputedStyle(f).display, marks: [...document.querySelectorAll(".of-aimark")].filter((m) => getComputedStyle(m).visibility !== "hidden").length, around: !b || (a.left < b.left && a.top < b.top && a.right > b.right && a.bottom > b.bottom), moves: f.firstChild.getAnimations().length, trails: document.querySelectorAll(".of-aitrail").length };
+    });
+    j.ok(frame && frame.events === "none" && !frame.marks && frame.around && !frame.trails && frame.moves === (still ? 0 : 1), `the frame ${JSON.stringify(frame)}`);
     await j.eval(() => new Promise((r) => setTimeout(r, 500)));
     const two = await j.eval(mark, outline);
     j.ok(two.at === one.at, `the arrow stands still ${one.at} ${two.at}`);
