@@ -1,13 +1,12 @@
 /* OpenFini — Vibe Studio (AI workspace) */
 
 .of-vibearea { display: none; }
-.of-layout[data-studio="vibe"] { --of-tools-w: 0px; }
+.of-layout[data-studio="vibe"] { --of-tools-w: 0px; --of-context-row: 0px; }
 .of-layout[data-studio="vibe"] .of-toolbox,
 .of-layout[data-studio="vibe"] .of-contextbar,
 .of-layout[data-studio="vibe"] .cv,
 .of-layout[data-studio="vibe"] .of-codearea,
 .of-layout[data-studio="vibe"] .of-codeside-host { display: none !important; }
-.of-layout[data-studio="vibe"] { grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) 0 var(--of-status-h); }
 .of-layout[data-studio="vibe"] .of-vibearea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="vibe"] .of-status__range,
 .of-layout[data-studio="vibe"] .of-status__right .of-ibtn,
@@ -151,7 +150,8 @@
 .of-refusal > p { margin: 0; overflow-wrap: anywhere; }
 .of-refusal__title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .of-refusal__by { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
-.of-refusal > .of-btn { max-width: 100%; height: auto; min-height: 28px; white-space: normal; }
+.of-refusal__step { color: var(--of-text-dim); font-family: var(--of-mono); }
+.of-refusal .of-btn { max-width: 100%; height: auto; min-height: 28px; white-space: normal; }
 .of-approval__title { display: flex; align-items: center; gap: 8px; }
 .of-approval__title sl-icon { color: var(--of-accent); }
 .of-approval__reason { overflow-wrap: anywhere; }

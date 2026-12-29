@@ -681,18 +681,16 @@ const EXPORT_INFO = {
   txt: N_("Plain text only."),
 };
 
-export function exportOfficeDialog(app, ws, preset = "docx") {
-  const fmt = sel([["docx", t("Word document (.docx)")], ["odt", t("OpenDocument text (.odt)")], ["pdf", t("PDF (.pdf)")], ["rtf", t("Rich Text (.rtf)")], ["html", t("Web page (.html)")], ["md", t("Markdown (.md)")], ["txt", t("Plain text (.txt)")]], preset);
-  const info = h("p.of-hint", t(EXPORT_INFO[preset]));
-  fmt.addEventListener("change", () => (info.textContent = t(EXPORT_INFO[fmt.value])));
-  openDialog({
-    title: t("Export Document"),
-    body: h("div.of-oform", field(t("Format"), fmt), info, h("p.of-hint", t("The OpenFini document (.ofini, File ▸ Save) keeps everything; exports are copies in other formats."))),
-    width: 500,
-    buttons: [
-      { label: t("Cancel"), onClick: (c) => c() },
-      { label: t("Export…"), variant: "primary", onClick: (c) => (c(), exportOffice(app, ws, fmt.value)) },
-    ],
+const EXPORT_LABELS = { docx: N_("Word document (.docx)"), odt: N_("OpenDocument text (.odt)"), pdf: N_("PDF (.pdf)"), rtf: N_("Rich Text (.rtf)"), html: N_("Web page (.html)"), md: N_("Markdown (.md)"), txt: N_("Plain text (.txt)") };
+
+export async function exportOfficeDialog(app, ws, format = "docx") {
+  const { askExport } = await import("../export-ask.js");
+  askExport(app, {
+    title: N_("Export Document"),
+    name: baseOf(ws.doc),
+    formats: Object.entries(EXPORT_LABELS).map(([id, label]) => ({ id, label, ext: id, filter: id.toUpperCase(), hint: EXPORT_INFO[id] })),
+    format,
+    make: (st) => officeFile(ws, st.format),
   });
 }
 
@@ -735,32 +733,32 @@ export async function rasterize(media, { rgba = false } = {}) {
   return out;
 }
 
-/** Writes the document in a format and asks where to save it. Returns the result of platform.saveFile. */
+const baseOf = (doc) => (doc.name || "Document").replace(/\.(docx|odt|rtf|html?|md|txt|pdf)$/i, "");
+
+/** The document as a file: { bytes, mime, ext }. */
+async function officeFile(ws, format) {
+  const model = ws.prj.model;
+  const title = model.meta.title || baseOf(ws.doc);
+  if (format === "pdf") {
+    const images = await rasterize(model.media, { rgba: true });
+    const { exportPdf } = await import("../../engine/office/pdf.js");
+    return { bytes: exportPdf(model, { images, title }), mime: "application/pdf", ext: "pdf" };
+  }
+  const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
+  const { exportOffice: write } = await import("../../engine/office/index.js");
+  const { commentsForFile } = await import("../../engine/office/comments.js");
+  const { pagesFor } = await import("../../engine/office/pdf.js");
+  const { bytes, mime, ext } = write(model, format, { ...pagesFor(model), svgFallbacks, comments: commentsForFile(ws.doc.comments), title });
+  return { bytes, mime, ext };
+}
+
+/** Writes the document at once and asks where to save it (the assistant). Returns the result of platform.saveFile. */
 export async function exportOffice(app, ws, format) {
   const { platform } = await import("../../platform/index.js");
-  const model = ws.prj.model;
-  const base = (ws.doc.name || "Document").replace(/\.(docx|odt|rtf|html?|md|txt|pdf)$/i, "");
   app.status(t("Exporting {format}…", { format: format.toUpperCase() }));
   try {
-    let bytes;
-    let mime;
-    let ext = format;
-    if (format === "pdf") {
-      const images = await rasterize(model.media, { rgba: true });
-      const { exportPdf } = await import("../../engine/office/pdf.js");
-      bytes = exportPdf(model, { images, title: model.meta.title || base });
-      mime = "application/pdf";
-    } else {
-      const svgFallbacks = format === "docx" || format === "rtf" ? await rasterize(model.media) : {};
-      const { exportOffice: write } = await import("../../engine/office/index.js");
-      const { commentsForFile } = await import("../../engine/office/comments.js");
-      const { pagesFor } = await import("../../engine/office/pdf.js");
-      const out = write(model, format, { ...pagesFor(model), svgFallbacks, comments: commentsForFile(ws.doc.comments), title: model.meta.title || base });
-      bytes = out.bytes;
-      mime = out.mime;
-      ext = out.ext;
-    }
-    const res = await platform.saveFile({ suggestedName: downloadName(base, ext), bytes, mime, filters: [{ name: format.toUpperCase(), extensions: [ext] }] });
+    const { bytes, mime, ext } = await officeFile(ws, format);
+    const res = await platform.saveFile({ suggestedName: downloadName(baseOf(ws.doc), ext), bytes, mime, filters: [{ name: format.toUpperCase(), extensions: [ext] }] });
     if (res) app.toast(t("Exported {name}.", { name: res.name }), "success", 2200);
     return res;
   } finally {

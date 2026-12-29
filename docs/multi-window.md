@@ -40,7 +40,7 @@ Pop-outs autosave to their own key `popout-session:<windowId>` (the main window 
 - Studio Vibe chats and other in-memory state are per window.
 
 ## Computer use and MCP
-Pop-outs have no permission for computer use and the MCP server. They ask the main window on the channel `openfini-native`: [vibe-computer-use.md](vibe-computer-use.md#more-than-one-window).
+Pop-outs have no permission for computer use and the MCP server. They ask the main window through the native side: [vibe-computer-use.md](vibe-computer-use.md#more-than-one-window).
 
 ## Collaboration window
 `?popout=collab` is not a studio pop-out: `boot.js` hands it to `ui/collab/remote-view.js`, the one place where the Collaboration UI is shown (it never renders inside the app window). It is a remote view of the main window's room (no document handoff, no second connection or identity) on its own channel `openfini-collab-ui`, not the handoff protocol above. `popoutCollab()` in `ui/popout.js` opens it or focuses the open one: desktop label `collab` (found again with `getByLabel`), browser window name `openfini-collab`; 560x720 by default (minimum 340x320), reopened where it was when that place is still on a screen. A blocked popup shows a dialog with a retry button. Closing the main window closes it. Design and limits: [ADR 0030](adr/0030-collab-native-window.md), [collaboration.md](collaboration.md#the-collaboration-window).

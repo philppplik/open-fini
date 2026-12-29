@@ -97,9 +97,10 @@ export function createVoicePanel(vs) {
       const eng = ensureBuiltinEngines().pick("stt", { local: true });
       card.append(eng
         ? h("div.of-vnote.info", iconEl("check-circle"), h("span", t("Local recognizer: {name}. The audio stays on this device.", { name: eng.origin?.name ? `${eng.label} (${eng.origin.name})` : eng.label })))
-        : h("div.of-vnote.info", iconEl("info-circle"), h("span", t("No local recognizer is installed. OpenFini does not bundle one yet (whisper.cpp in WebAssembly); an extension can add one. You can already download and verify a model for it; dictation stays unavailable until a recognizer is installed."))));
+        : h("div.of-vnote.info", iconEl("info-circle"), h("span", t("No recognizer for this device is installed, so dictation is not available with this setting. An extension can add one. Models that nothing here can run are not offered."))));
       const list = h("div.of-vmem__list", { role: "list" });
-      for (const m of SPEECH_MODELS) {
+      // without a recognizer: only what was downloaded earlier, to delete it
+      for (const m of SPEECH_MODELS.filter((x) => eng || installed.some((i) => i.id === x.id))) {
         const have = installed.find((x) => x.id === m.id);
         const dl = downloads.get(m.id);
         const pick = h("input", { type: "radio", name: "of-stt-model", checked: v.sttModel === m.id, disabled: !have, "aria-label": t("Use {model}", { model: label(m) }) });

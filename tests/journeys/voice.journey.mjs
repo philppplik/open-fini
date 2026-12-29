@@ -287,7 +287,7 @@ export const journeys = [
       await j.eval(() => window.openfini.voice.talk());
       await j.until(() => window.v.listening(), "again");
       await j.eval(() => window.v.fail("network"));
-      await j.until(() => window.v.bar().doing.includes("internet"), "no connection");
+      await j.until(() => window.v.bar().doing.includes("not of your microphone"), "the online service refuses");
       await j.eval(() => { delete window.SpeechRecognition; window.SpeechRecognition = window.webkitSpeechRecognition = undefined; void window.openfini.voice.talk(); });
       await j.until(() => window.v.bar().doing.includes("cannot turn speech into text"), "no recognizer");
       j.ok(await j.eval(() => !document.querySelector(".of-voicebar__form").hidden), "the field to type into is open");

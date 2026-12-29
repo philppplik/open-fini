@@ -88,15 +88,6 @@ export class DiskProject extends WebProject {
 
   // ------------------------------------------------------------ reading
 
-  /** Sorted once per change of the tree: a folder may have thousands of files. */
-  get paths() {
-    if (this._paths?.length !== this.files.size) this._paths = [...this.files.keys()].sort((a, b) => b.includes("/") - a.includes("/") || collator.compare(a, b));
-    return [...this._paths];
-  }
-  emit(kind, detail) {
-    if (kind === "tree") this._paths = this._tree = null;
-    return super.emit(kind, detail);
-  }
   totalBytes() {
     let n = 0;
     for (const f of this.files.values()) n += f.size || 0;
@@ -192,23 +183,28 @@ export class DiskProject extends WebProject {
     return this.disk.read(f.path, LIMITS.text).then((r) => decodeFile(f.path, r.bytes)?.text ?? null, () => null);
   }
 
-  /** The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early. */
-  async peekAll(alive = () => true, limit = 64 * 1048576) {
+  /**
+   * The texts of all files for a search: Map(path → text), without keeping them. `alive` stops it early; `got(path, text)`
+   * hears of each one as soon as it is read.
+   */
+  async peekAll(alive = () => true, { limit = 64 * 1048576, got } = {}) {
     const out = new Map();
     const todo = [];
+    let next = 0;
     let n = 0;
-    for (const [p, f] of this.files) {
-      if (f.text !== undefined) out.set(p, f.text);
+    for (const p of this.paths) {
+      const f = this.files.get(p);
+      if (f.text !== undefined) out.set(p, f.text), got?.(p, f.text);
       else if (!loaded(f) && sniffable(p) && f.size <= LIMITS.text && (n += f.size) <= limit) todo.push(p);
     }
     const work = async () => {
-      while (todo.length && alive()) {
-        const p = todo.pop();
+      while (next < todo.length && alive()) {
+        const p = todo[next++];
         const text = await this.peek(p);
-        if (text != null) out.set(p, text);
+        if (text != null) out.set(p, text), got?.(p, text);
       }
     };
-    await Promise.all(Array.from({ length: PARALLEL }, work));
+    await Promise.all(Array.from({ length: 2 * PARALLEL }, work));
     return out;
   }
 

@@ -8,18 +8,25 @@
   box-shadow: 0 0 0 2px var(--of-accent), 0 0 0 9999px rgba(0, 0, 0, 0.42);
   transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
 }
+.of-coach__ring.is-clear { box-shadow: 0 0 0 2px var(--of-accent), 0 0 0 6px color-mix(in srgb, var(--of-accent) 28%, transparent); }
 .of-coach {
   position: fixed; z-index: 6001; width: min(340px, calc(100vw - 16px)); padding: 14px 16px 12px;
   background: var(--of-bg-raised); color: var(--of-text); border: 1px solid var(--of-border); border-radius: var(--of-radius-panel); box-shadow: var(--of-shadow);
   -webkit-user-select: text; user-select: text; outline: none;
 }
 .of-coach__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.of-coach__count { font-size: var(--of-fs-xs); color: var(--of-text-dim); }
+.of-coach__count { white-space: nowrap; font-size: var(--of-fs-xs); color: var(--of-text-dim); }
 .of-coach__dots { display: flex; gap: 4px; }
 .of-coach__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--of-border); }
 .of-coach__dots i.on { background: var(--of-accent); width: 16px; border-radius: 3px; }
 .of-coach__title { font-size: var(--of-fs-lg); font-weight: 600; margin: 0 0 4px; }
 .of-coach__body { margin: 0 0 12px; font-size: var(--of-fs-md); line-height: 1.5; color: var(--of-text-dim); }
+.of-coach.is-guide { width: min(300px, calc(100vw - 16px)); }
+.of-coach.is-guide .of-coach__title { margin: 0; font-size: var(--of-fs-md); }
+.of-coach.is-guide .of-coach__body { color: var(--of-text); }
+.of-guidelist { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.of-guidelist__item { padding: 8px 10px; border-radius: var(--of-radius-card); text-align: left; color: var(--of-text); background: var(--of-bg-panel); }
+.of-guidelist__item:is(:hover, :focus-visible) { background: var(--of-bg-hover, var(--of-border-soft)); }
 .of-coach__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .of-coach__links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .of-coach__nav { display: flex; gap: 6px; }

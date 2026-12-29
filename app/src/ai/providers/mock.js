@@ -419,7 +419,8 @@ export function createMockProvider(opts = {}) {
     let plan = [];
     if (request.toolChoice !== "none" && request.tools && request.tools.length) {
       plan = planForPrompt(prompt, idsFromResults(messages, idx + 1))
-        .map((s) => ({ text: s.text, calls: s.calls.filter((c) => has(c.name)) }))
+        // only a short list of tools is offered; the others go through call_tool, as for any model
+        .map((s) => ({ text: s.text, calls: s.calls.filter((c) => has(c.name) || has("call_tool")).map((c) => (has(c.name) ? c : { name: "call_tool", input: { name: c.name, args: c.input } })) }))
         .filter((s) => s.calls.length);
     }
     const cur = plan[step];

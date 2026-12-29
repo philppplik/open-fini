@@ -31,7 +31,11 @@ Add *Levels* from the Adjust panel. The graph shows the histogram of what enters
 
 ## Curves
 
-Click the curve to add a point, drag to move, double-click or right-click (or `Delete`) to remove. `[` and `]` select the previous or next point; arrows nudge it (`Shift` = 10 levels). Tabs RGB, R, G, B; numeric In and Out fields; presets (medium and strong contrast, lighter, darker, lift shadows, faded blacks, negative); an eyedropper that adds a point for the clicked tone.
+Click the curve to add a point, drag to move, double-click or right-click (or `Delete`) to remove, or pull a point out of the graph. `0` to `9` set its output in steps of ten percent. `[` and `]` select the previous or next point; arrows nudge it (`Shift` = 10 levels). Tabs RGB, R, G, B; numeric In and Out fields; presets (medium and strong contrast, lighter, darker, lift shadows, faded blacks, negative); an eyedropper that adds a point for the clicked tone.
+
+## Color wheels and color ranges
+
+**Color Balance** has a wheel each for shadows, midtones and highlights: drag the point toward a color, double-click to set it back. **Hue / Saturation / Lightness** has a graph with eight color ranges: drag a point, or click a color in the picture and drag up or down, to change only the blues or the greens. The first swatch changes all colors.
 
 ## Before/after histograms and Hold to compare
 
