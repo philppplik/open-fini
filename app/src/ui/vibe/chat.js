@@ -858,7 +858,7 @@ export function createChat(vs) {
           rec = null;
           if (!auto || !voiceOn) return;
           // a bare yes can be misheard and can be the answer to a question: the person sends it by hand
-          if ((await import("../../vibe/voice-risk.js")).isYes(heard)) {
+          if ((await import("../../vibe/grave.js")).isYes(heard)) {
             stopVoice();
             return app.toast(t("“{text}” was not sent by itself. Press Enter to send it.", { text: heard.trim() }), "info", 5000);
           }

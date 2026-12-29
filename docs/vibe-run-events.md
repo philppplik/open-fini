@@ -94,7 +94,8 @@ The `ask` payload is `{ id, question, options: [string], choices: [{ label, desc
 `options` holds the labels of `choices`. When `allowText` is false, offer the choices only.
 
 In the level "Work through" a question is parked: event `parked` with the whole list, value `view.parked`. Show the open
-ones at the end of the run: question, the assumption that was made, the choices.
+ones at the end of the run: question, the assumption that was made, the choices. When the question is about sending, buying, deleting,
+publishing or the like (`vibe/grave.js`), the assumption never agrees: it says that the thing was not done.
 `view.answerParked(id, text)` hands in the answer: during a run it goes to the model at the next step, afterwards it
 starts a run that adapts the result.
 

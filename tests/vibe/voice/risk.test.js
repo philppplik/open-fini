@@ -1,7 +1,8 @@
 // What needs a confirmation, and which sentences give it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { answers, approvalAsk, dialogAsk, makeAsk, riskOf, isYes } from "../../../app/src/vibe/voice-risk.js";
+import { answers, approvalAsk, dialogAsk, makeAsk, riskOf } from "../../../app/src/vibe/voice-risk.js";
+import { isYes } from "../../../app/src/vibe/grave.js";
 
 const cmd = (id, label, access = "write") => ({ step: { do: "command", id }, command: { id, label, access } });
 

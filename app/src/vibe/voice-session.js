@@ -22,7 +22,8 @@
 import { Emitter } from "../core/util.js";
 import { N_ } from "../i18n/index.js";
 import { interpret, normalize, resolveOther } from "./voice-commands.js";
-import { answers, approvalAsk, isYes, makeAsk, replies } from "./voice-risk.js";
+import { answers, approvalAsk, makeAsk, replies } from "./voice-risk.js";
+import { isYes } from "./grave.js";
 import { LANGUAGES } from "./voice-words.js";
 
 const ASK_MS = 20_000;

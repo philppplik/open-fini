@@ -12935,5 +12935,6 @@
   "Eraser, clone, healing and many more take the picture under the pointer and no longer paint on an empty layer.": "Radierer, Klonen, Reparieren und viele weitere nehmen das Bild unter dem Zeiger und malen nicht mehr auf einer leeren Ebene.",
   "Notes in frames can be picked, arrows stay where you draw them, and slides no longer flicker while you edit.": "Zettel in Rahmen lassen sich auswählen, Pfeile bleiben, wo du sie zeichnest, und Folien flackern beim Bearbeiten nicht mehr.",
   "“Yes” alone is not enough by voice. Say what should happen, or click an answer.": "„Ja“ allein reicht per Stimme nicht. Sag, was passieren soll, oder klick auf eine Antwort.",
-  "“{text}” was not sent by itself. Press Enter to send it.": "„{text}“ wurde nicht von selbst gesendet. Drück die Eingabetaste, um es zu senden."
+  "“{text}” was not sent by itself. Press Enter to send it.": "„{text}“ wurde nicht von selbst gesendet. Drück die Eingabetaste, um es zu senden.",
+  "Not done without your answer": "Ohne deine Antwort nicht gemacht"
 }
