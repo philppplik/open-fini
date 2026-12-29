@@ -99,6 +99,42 @@ docked panel uses the panel fill; the drawer blurs on its own box.
 * **Library**: shapes, text, frame and sticky notes in every paper color; click to add one at the view's center or
   drag it onto the board.
 
+### Explain
+
+*Explain on the Whiteboard* is a Labs preview (*Settings ▸ Labs*, `labsExplain`, off by default). *Explain…* in the
+toolbar and the Insert menu opens one question field for Vibe and seven ready explanations that play without AI:
+symmetry, adding fractions, Pythagoras, the water cycle, photosynthesis, supply and demand, and a simple circuit, each in
+English and German. They are also templates in Office Home.
+
+A pen writes and draws step by step. The bar below has step back, play or pause, step forward, speed (0.5× to 4×) and
+close; `Space`, `←`, `→` and `Escape` do the same, and a click on the board pauses. The explanation stays on the board as
+a frame with a *Play* button and is one undo step. Everything in it is ink that can be moved, colored and deleted.
+
+* **What is checked.** Sums, axes of symmetry, right angles, equal sides and areas are computed; a script that states
+  something false there is refused, with the step named. Other facts are not checked, and the dialog says so.
+* **Screen readers** hear each step in words: the sentence, then what appears on the board.
+* **Reduced motion** (the system or *Settings*) shows each step finished instead of a moving pen.
+
+| Part | File (`app/src/office/board/explain/`) |
+| --- | --- |
+| The words of a script | `words.js`; `build.js` turns a script into timed ink |
+| Checks and arithmetic | `facts.js`, `math.js` |
+| Places on the board | `place.js` |
+| Into the document, playback, dialog | `insert.js`, `timeline.js`, `player.js`, `dialog.js` |
+| Ready explanations | `samples.js` |
+
+The same script comes from Vibe and MCP (`board_explain`, skill `explain-on-board`) and from the terminal:
+`ofini board explain lesson.ofini --script moon.json --in-place`.
+
+### Handwriting
+
+The pen (`app/src/engine/pen/`) is no font. `letters.js` holds letter skeletons drawn for OpenFini, several per letter.
+`hand.js` moves a pen along them: speed and pressure follow from the movement, and size, slant, spacing and the line
+drift, so no two words are equal. The same seed gives the same strokes. There are three hands: *clear*, *flowing* and
+*quick*. `ink.js` packs strokes for the file; the text stays with them for search, comments, export and screen readers.
+
+These hands belong to nobody. Do not use OpenFini to imitate the handwriting of a real person, and never a signature.
+
 ## Model
 
 `doc.office = OfficeProject(model, "board")`; the model is plain JSON (`office/board/model.js` header):
@@ -112,10 +148,15 @@ docked panel uses the panel fill; the drawer blurs on its own box.
   media: { [id]: { id, mime, name, w, h, bytes } } } // bytes in .ofini as office/board/media/<id>.<ext>
 ```
 
-Types: `rect ellipse diamond line arrow pen highlighter text sticky image frame` plus the rich objects `table chart plot
+Types: `rect ellipse diamond line arrow pen highlighter text sticky image frame ink` plus the rich objects `table chart plot
 math portal` (below). Points of lines and ink are relative to `(x, y)`; ink points carry pressure as a third value.
 Connectors store `start` / `end` as `{ id }`; `layoutConnectors()` re-routes them after every operation that moves
 something.
+
+`ink` is written or drawn by the pen engine: `strokes` (packed, `engine/pen/ink.js`) in a space of `iw` × `ih` that is
+scaled to `w` × `h`, with `text` (what is written) or `alt` (what is drawn). In an explanation it also has `step` and `at`
+(seconds), and its frame has `explain: { v: 1, lang, duration, steps: [{ say, start, end }] }`. Ink that connects two
+elements stores `start` / `end` as `{ id, at: [u, v] }` and follows them.
 
 ## Rich objects
 
@@ -164,7 +205,7 @@ shapes, stickies and bound connectors.
 | Menus | `app/src/studios/office.js ▸ OFFICE_MENUS` (`officeKinds: ["board"]`) |
 | Vibe tools | `app/src/vibe/tools/office-board.js` (group *Whiteboard*) |
 | Styles | `app/styles/office-board.css` |
-| Tests | `tests/office/board.test.js`, `tests/office/board-objects.test.js`, `tests/office/board-depth.test.js`, `tests/office/board-comments.test.js`, `tests/office/board-outline.test.js` |
+| Tests | `tests/office/board.test.js`, `tests/office/board-objects.test.js`, `tests/office/board-depth.test.js`, `tests/office/board-comments.test.js`, `tests/office/board-outline.test.js`, `tests/office/board-explain.test.js`, `tests/journeys/board-explain.journey.mjs` |
 
 Rendering uses the engine's display lists (docs/engine-contracts.md): the screen draws them with
 `engine/backends/canvas.js` on a scene canvas (redrawn on model or camera changes) under an overlay canvas (selection,
@@ -197,7 +238,7 @@ page id to the other tools), `board_add_diagram` (mindmap, tree, timeline, cycle
 at) and `board_add_comment` (on an element id, optionally at a point on it, or at a point of a page); the general
 `reply_comment`, `resolve_comment`, `list_comments` and `get_comment_context` work on the same threads and resolve
 board anchors to the element. Skills: `whiteboard-math-lesson`, `whiteboard-data-story`, `whiteboard-diagram`,
-`whiteboard-visual-explainer`, `brainstorm-to-board`. `office_describe`, `office_new` and `office_export` work too.
+`whiteboard-visual-explainer`, `explain-on-board`, `brainstorm-to-board`. `office_describe`, `office_new` and `office_export` work too.
 `office_board_to_document` writes a board up as a new text document (`boardToMarkdown` in `model.js`: the title, one
 heading per page and frame, stickies, text boxes and labeled shapes as bullets in reading order, connectors as
 "A → B" lines).

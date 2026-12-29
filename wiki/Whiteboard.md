@@ -40,6 +40,20 @@ Press `C` and click an element or the board (or right-click ▸ *Add comment*). 
 - **Properties:** position, size, angle, colors, line, text and arrowheads of the selection.
 - **Library:** shapes and sticky notes to click or drag onto the board.
 
+## Explain something, step by step (Labs)
+
+A pen writes and draws an explanation on the board while a sentence tells what happens. Turn it on first: *Settings ▸ Labs ▸ Explain on the Whiteboard*.
+
+1. Click *Explain…* in the toolbar (the graduation cap).
+2. Type a question, for example "why the moon has phases", and press *Enter*. Vibe needs an AI model for this. Or click one of the ready explanations; they work without AI.
+3. Watch. `Space` pauses, `←` and `→` go one step back or forward, the list in the bar changes the speed, `Escape` closes.
+
+The explanation stays on the board as a frame with a *Play* button. You can move, color or delete every part, and one *Undo* removes it all.
+
+OpenFini checks sums and shapes: a wrong sum or a wrong axis of symmetry is not drawn. It cannot check other facts, so read an explanation by Vibe before you teach with it.
+
+The handwriting belongs to nobody. Do not use it to imitate a real person's writing or signature.
+
 ## Working together and Vibe
 
 *Edit together* shares every element as its own record, so people can move different shapes at the same time. Comments sync through the room. Vibe can describe the board, list and add comments, add shapes, sticky notes, text and connectors, rearrange them and import or export Excalidraw / tldraw JSON (`board_` tools, [[Vibe Tools Reference]]).
