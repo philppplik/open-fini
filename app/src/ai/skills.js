@@ -338,7 +338,8 @@ export function serializeSkill(skill) {
  * @param {Skill[]} skills
  * @returns {string} empty string when there are no skills
  */
-export function skillsCatalog(skills) {
+/** `short`: the names say what the built-in ones are for; find_tools shows their descriptions. Skills of the person keep theirs. */
+export function skillsCatalog(skills, { short = false } = {}) {
   if (!skills || !skills.length) return "";
   // lazy pack skills (studio guides, OpenFini knowledge) get one compact line per pack
   const packs = skills.filter((s) => s.pack);
@@ -348,7 +349,10 @@ export function skillsCatalog(skills) {
   if (packs.some((s) => s.pack === "world")) packLines.push(`- World Studio skills (3D): ${packs.filter((s) => s.pack === "world").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "sound")) packLines.push(`- Sound Studio skills: ${packs.filter((s) => s.pack === "sound").map((s) => s.name).join(", ")}`);
   if (packs.some((s) => s.pack === "knowledge")) packLines.push(`- OpenFini knowledge (questions about the app itself: features, formats, shortcuts, settings, privacy, help): ${packs.filter((s) => s.pack === "knowledge").map((s) => s.name).join(", ")}`);
-  const lines = skills.filter((s) => !s.pack).map((s) => {
+  const plain = skills.filter((s) => !s.pack);
+  const own = short ? plain.filter((s) => s.source === "user") : plain;
+  if (own.length < plain.length) packLines.unshift(`- ${plain.filter((s) => !own.includes(s)).map((s) => s.id || slugify(s.name)).join(", ")}`);
+  const lines = own.map((s) => {
     const d = (s.description || "").replace(/\s+/g, " ").trim();
     const args = (s.params || []).length ? ` [args: ${s.params.map((p) => p.name + (p.required ? "" : "?")).join(", ")}]` : "";
     return `- ${s.id || slugify(s.name)}: ${d.length > 220 ? d.slice(0, 217) + "..." : d}${args}`;
@@ -437,7 +441,7 @@ function renderDoc(doc) {
  * @returns {string}
  */
 const LANGUAGE_NAMES = { en: "English", de: "German" };
-export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowledgeHint, mode = "balanced", level, extra, language, compact = false } = {}) {
+export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowledgeHint, mode = "balanced", level, extra, language, compact = false, lean = false, short = lean } = {}) {
   const parts = [];
   // models on this device have little room (ai/local.js): only what they need to use the tools and stay safe
   if (compact) {
@@ -465,7 +469,25 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
       studioNote(studio),
     ].join("\n\n"),
   );
+  // a small job: what every request repeats is kept short, because free and local models read it again before each answer.
+  // The document comes last: what stays the same comes first and can be reused by the service
   const d = renderDoc(doc);
+  if (lean) {
+    parts.push(
+      [
+        "## How to work",
+        "- Do the whole request, then stop. Your turn ends when you answer without a tool call, so never announce a step: do it.",
+        "- A message may end with “[Open now]”: the page, the selection and the comments as they are at this moment. When it has what you need, make the change with your first call; do not read, list or take a screenshot first.",
+        "- Send calls that do not depend on each other together in one answer. For a comment about code, edit_file with `resolves` changes the text and settles the comment in one call.",
+        "- The answer of a tool says what stands there now. For a change of words, a color or one property that is enough: no second look, no plan. After a change of the layout, look once.",
+        "- Only call tools from your list or that find_tools returned. When a call fails, read the error and send a corrected call.",
+        "- If the job turns out larger, find_tools has everything else: planning, sub-agents, other studios, export, skills (instructions for a kind of task, loaded with use_skill).",
+        "- Units are pixels, origin top-left, colors hex (#rrggbb), unless a tool says otherwise.",
+        "- At the end say in one sentence what you changed.",
+        `- ${STUDIO_LINE}`,
+      ].join("\n"),
+    );
+  } else {
   if (d) parts.push(`## Current document\n${d}`);
   parts.push(
     [
@@ -486,6 +508,7 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
     ].join("\n"),
   );
   parts.push(`## Studios: which one for what\nWork where the thing belongs, also when another studio is open. Tools work in any studio; you do not have to switch the view.\n${studioTable()}`);
+  }
   parts.push(
     [
       "## Safety",
@@ -496,7 +519,7 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
   );
   parts.push(MODES[mode] || MODES.balanced);
   if (LEVELS[level]) parts.push(LEVELS[level]);
-  const cat = skillsCatalog(skills);
+  const cat = lean ? "" : skillsCatalog(skills, { short });
   if (cat) parts.push(`## Skills\n${cat}`);
   if (knowledgeHint) parts.push(`## Knowledge base\n${knowledgeHint}`);
   const mem = Array.isArray(memory) ? memory.filter(Boolean) : memory ? [String(memory)] : [];
@@ -507,5 +530,6 @@ export function buildSystemPrompt({ studio = "vibe", doc, skills, memory, knowle
   } else parts.push("Answer in the language the user writes in. Be concise and warm.");
   if (extra && String(extra).trim()) parts.push(`## Additional instructions from the user
 ${String(extra).trim()}`);
+  if (lean && d) parts.push(`## Current document\n${d}`);
   return parts.join("\n\n");
 }

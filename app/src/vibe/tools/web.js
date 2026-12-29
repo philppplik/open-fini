@@ -2,6 +2,7 @@
 import { tool, S } from "./helpers.js";
 import { Doc } from "../../core/doc.js";
 import { ensureWeb, createdProjects } from "../../core/web.js";
+import { replyAsks, settleComment } from "./comments.js";
 import { hiddenFile } from "../disk-files.js";
 import * as E from "../../engine/web/index.js";
 
@@ -96,6 +97,7 @@ export function webTools(app) {
 
     tool("edit_file", "Replaces exact text in a file. oldText must match exactly once (unless replaceAll).", {
       path: S.str("File path"), oldText: S.str("Exact text to find"), newText: S.str("Replacement"), replaceAll: S.bool("Replace every occurrence"),
+      resolves: S.str("Id of the comment this edit settles: it is answered and resolved too"),
     }, ["path", "oldText", "newText"], async (a) => {
       const ws = await workspace();
       const text = ws.web.text(a.path);
@@ -110,8 +112,21 @@ export function webTools(app) {
         from = i + a.oldText.length;
       }
       ws.editors.applyChanges(a.path, changes, { userEvent: "input.ai" });
-      return { ok: true, replaced: changes.length };
-    }),
+      const now = ws.web.text(a.path);
+      const at = changes[0].from;
+      const line = now.slice(0, at).split("\n").length;
+      // what stands there now, so that nobody has to read the file again to be sure
+      const out = { ok: true, replaced: changes.length, line, now: now.split("\n").slice(line - 1, line + a.newText.split("\n").length - 1).join("\n").slice(0, 600) };
+      if (/\.html?$/i.test(a.path)) {
+        const count = (src) => E.parseHtml(src).errors.length;
+        if (count(now) > count(text)) out.warning = "The page has more errors than before. Call check_problems.";
+      }
+      if (a.resolves) {
+        await settleComment(app, a.resolves, `Changed: ${a.newText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}`);
+        out.resolved = a.resolves;
+      }
+      return out;
+    }, { needsApproval: (a) => a.resolves && replyAsks(app, a.newText) }),
 
     tool("apply_patch", "Applies a unified diff (one file, @@ -a,b +c,d @@ hunks with exact context lines) to a project file. Use it for several related edits at once; read the file first so the context matches.", {
       path: S.str("File path"), patch: S.str("Unified diff of this one file"),

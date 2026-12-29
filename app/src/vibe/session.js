@@ -18,7 +18,10 @@
 import { Emitter, uid } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
-import { advertisedTools, STUDIO_TOOLSETS } from "./script-lib.js";
+import { advertisedTools, essentialTools, STUDIO_TOOLSETS } from "./script-lib.js";
+import { ESSENTIAL_STUDIO } from "./tool-sets.js";
+import { isBigJob } from "./completion.js";
+import { openNow, withOpen } from "./tools/open-now.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
 import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
@@ -53,6 +56,7 @@ const LOOK_WITH = { vector: "screenshot or describe_page", layout: "screenshot o
 const NO_LIMIT = new Set(["ask_user", "propose_plan", "wait_agent", "plan_work", "work_task"]);
 const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_image|edit_image|^mcp_|^ext_|call_tool|add_source|crawl|to_scene|install|search_packages|computer/;
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
+const SMALL_STEPS = 6; // a small job that needs more than this gets the tools and the room of a large one
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
 const LIVE_TYPES = new Set(["text", "thinking", "tool_start", "tool_end", "tool_progress", "agent_status", "agent_event", "retry", "route_fallback", "route_retry"]);
@@ -387,8 +391,11 @@ export class VibeSession extends Emitter {
     const ai = await this.hub.ai();
     const tools = await this.#buildTools();
     const mem = await this.#memoryFor(draft);
+    const s = this.settings();
+    if (!this.running) this.lean = this.#isSmall(s, draft, false);
+    const lists = this.#advertise(s);
     const system = this.#systemPrompt(ai, this.settings(), mem.selected);
-    return { system, tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), memory: mem.selected, considered: mem.considered, skills: (this.ctx?.skills || []).map((x) => x.name), last: this.lastContext || null };
+    return { system, tools: tools.filter((t) => !lists || lists(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), memory: mem.selected, open: this.lean ? await openNow(this.app, draft) : "", considered: mem.considered, skills: (this.ctx?.skills || []).map((x) => x.name), last: this.lastContext || null };
   }
 
   #building() {
@@ -409,12 +416,31 @@ export class VibeSession extends Emitter {
     const builtIn = new Set(Object.values(TOOL_GROUPS).flat());
     let of = null;
     let listed = null;
+    const start = this.lean ? this.#context() : "";
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
     return (t) => {
       const now = this.#context();
-      if (now !== of) listed = advertisedTools(TOOL_GROUPS, (of = now), this.restrict ? [...this.restrict] : []);
+      const key = `${now} ${this.lean}`;
+      if (key !== of) {
+        const extra = [...(this.restrict || []), ...this.#pinned(s)];
+        const few = this.lean ? essentialTools(TOOL_GROUPS, now, extra) : null;
+        listed = few || advertisedTools(TOOL_GROUPS, now, extra);
+        // work moved to another studio: what was listed stays, the new tools join
+        if (few && now !== start) for (const n of essentialTools(TOOL_GROUPS, start) || []) listed.add(n);
+        of = key;
+      }
       return listed.has(t.name) || !builtIn.has(t.name);
     };
+  }
+
+  /** Tools of the groups that the person always wants listed (Settings ▸ Tools). */
+  #pinned(s) {
+    return (s.pinnedGroups || []).flatMap((g) => TOOL_GROUPS[g] || []);
+  }
+
+  /** A small job gets short instructions and few tools; `state` says what is open. Anything unusual gets everything. */
+  #isSmall(s, text, goingOn) {
+    return !!s.compactTools && !goingOn && !this.#building() && !!ESSENTIAL_STUDIO[this.#context()] && !!this.app.doc && !isBigJob(text) && !this.computerPrompt;
   }
 
   /** Keeps the full text of a result that was cut and tells the model how to read on (read_result). */
@@ -432,17 +458,20 @@ export class VibeSession extends Emitter {
   }
 
   #systemPrompt(ai, s, memory, small = null) {
+    const lean = !small && this.lean;
     const app = this.app;
     const target = app.doc;
     return ai.buildSystemPrompt({
       compact: !!small,
+      lean,
+      short: !!s.compactTools,
       studio: app.studio,
-      doc: target ? { name: target.name, pages: target.pages.length, page: app.page && { width: Math.round(app.page.w), height: Math.round(app.page.h) }, website: !!target.web, office: officeSummary(target), selection: app.selection?.length ? app.selection.slice(0, 20).map((n) => ({ id: n.id, type: n.type, name: n.name || undefined })) : undefined, attachments: this.attachments.length ? this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") : undefined } : this.attachments.length ? { attachments: this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") } : null,
+      doc: target ? { name: target.name, pages: target.pages.length, page: app.page && { width: Math.round(app.page.w), height: Math.round(app.page.h) }, website: !!target.web, office: officeSummary(target), selection: !lean && app.selection?.length ? app.selection.slice(0, 20).map((n) => ({ id: n.id, type: n.type, name: n.name || undefined })) : undefined, attachments: this.attachments.length ? this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") : undefined } : this.attachments.length ? { attachments: this.attachments.map((a, i) => `${i + 1}. ${a.name}`).join(", ") } : null,
       skills: this.ctx?.skills,
       memory: memory.map((m) => (m.kind === "note" ? m.text : `${m.kind}: ${m.text}`)),
       mode: s.approval,
       level: this.hidden ? undefined : levelOf(s),
-      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || s.compactTools ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
+      extra: [s.extraInstructions, this.chat.primer, this.computerPrompt, ...this.#appPrompts(), this.jobNote, small || (s.compactTools && !lean) ? "Your tool list is compact: it shows the tools for what is open. Many more exist (other studios, Office apps, web, git, export, color, settings). When you need one, call find_tools with a query, then call_tool with its name and arguments." : ""].filter(Boolean).join("\n\n"),
       language: app.i18n?.locale(),
     });
   }
@@ -807,6 +836,11 @@ export class VibeSession extends Emitter {
     const mem = await this.#memoryFor(text).catch(() => ({ selected: [], considered: 0 }));
     // a model on this device gets short instructions and as many tools as its memory allows (ai/local.js)
     const small = vibeStore.provider(providerId)?.preset === "openfini-local" ? (await import("../ai/local.js")).planFor(tools, this.#context(), await (await this.providerFor(providerId)).contextOf(model), TOOL_GROUPS, this.#appPrompts().join("").length) : null;
+    this.lean = !small && this.#isSmall(s, text, goingOn);
+    if (this.lean || small) {
+      const open = await openNow(app, text);
+      if (open) userMsg.open = small ? open.slice(0, 2400) : open;
+    }
     const jobNote = goingOn && hasContent(this.chat.ledger) ? ledgerText(this.chat.ledger) : earlier ? `${ledgerText(earlier, { title: "An earlier job of this chat that was not finished" })}\nThe user has written something new. Go on with the earlier job only when they ask for it.` : "";
     this.jobNote = small ? jobNote.slice(0, 1200) : jobNote;
     const system = this.#systemPrompt(ai, s, mem.selected, small);
@@ -855,6 +889,8 @@ export class VibeSession extends Emitter {
     }));
     this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
     const emitEvent = (ev) => {
+      // more than a small job after all: from now on everything a large one gets is listed
+      if (ev.type === "step" && this.lean && ev.n > SMALL_STEPS) this.lean = false;
       runLog?.event(ev);
       control.event(ev, kindOf);
       this.status_.event(ev);
@@ -921,7 +957,7 @@ export class VibeSession extends Emitter {
         provider,
         model,
         system: turns === 1 ? system : this.#systemPrompt(ai, s, mem.selected), // the app is open now
-        messages: this.chat.messages.slice(),
+        messages: withOpen(this.chat.messages),
         tools: ordered,
         ...control.hooks(),
         onFailure,
