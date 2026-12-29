@@ -16,8 +16,7 @@ import { evaluate, launchBrowser, newPage, sleep } from "./lib/cdp.mjs";
 import { Journey } from "./lib/journey.mjs";
 import { PAGE_HELPERS } from "./site-shots.mjs";
 import { animatedWebp } from "./lib/webp-anim.mjs";
-import { photoSetup } from "./lib/site-set.mjs";
-import { posterSetup, siteFiles } from "./lib/site-cafe.mjs";
+import { boardSetup, logoSetup, posterSetup, siteFiles } from "./lib/site-cafe.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "docs", "media");
@@ -209,6 +208,11 @@ async function open(ctx, name, { studio = "vector", theme = "dark", motion = fal
 
 const harbor = () => readFile(join(STORIES, "set", "photo-before.webp"));
 
+/** Creates the café's website in Code Studio, preview above and code below. */
+const website = (media) => `await tool("create_website", { name: "Café Aurora", template: "blank", files: ${JSON.stringify(siteFiles("en"))} });
+  for (const [path, data] of Object.entries(${JSON.stringify(Object.fromEntries(Object.entries(media).map(([n, b]) => [n, b64(b)])))})) openfini.doc.web.create(path, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+  await sleep(1500); await tool("set_code_layout", { layout: "bottom" }); await tool("set_viewport", { width: 1440, height: 900 }); await sleep(3000);`;
+
 const PARTS = {
   /** Pixel Studio: a curve is dragged in the Adjust panel, and the photo follows. */
   async curves(ctx) {
@@ -234,6 +238,197 @@ const PARTS = {
     await rec.frame(1400);
     await rec.close(first, await rec.png());
     await rec.save("pixel-curves");
+    await j.close();
+  },
+
+  /** World Studio: the frames of the World page of the website (scripts/site-stories.mjs, part "world"), from wireframe to light. */
+  async world({ browser, base }) {
+    const enc = await encoder(browser, base);
+    enc.width = 960; // the size the frames were rendered in
+    const { looks, frames } = JSON.parse(await readFile(join(root, "site", "data", "turn.json"), "utf8"));
+    const picture = (look, i) => readFile(join(STORIES, "world", `${look}-${String(i).padStart(2, "0")}.webp`));
+    const rec = new Recorder({ name: "world" }, enc, { quality: 0.5 });
+    const first = await picture(looks[0][0], 0);
+    let last;
+    for (let i = 0; i < frames; i++) {
+      const on = looks.filter(([, a, b]) => i >= a && i <= b);
+      last = await picture(on.at(-1)[0], i);
+      const ms = i === frames - 1 ? 900 : 72;
+      if (on.length > 1) await rec.add(last, ms, await picture(on[0][0], i), (i - on[1][1] + 1) / (on[0][2] - on[1][1] + 2));
+      else if (!i) await rec.add(last, ms);
+      else rec.frames.push({ x: 0, y: 0, w: enc.size.width, h: enc.size.height, ms, webp: last }); // as it is
+    }
+    await rec.close(first, last, 6);
+    await rec.save("world-isle", enc.size);
+  },
+
+  /** One made-up café in four studios: mark, poster, 3D scene and website. */
+  async suite(ctx) {
+    const shots = [];
+    const window = async (name, options, setup) => {
+      const j = await open(ctx, name, options);
+      try {
+        const kept = await setup(j);
+        const png = await new Recorder(j, ctx.enc).png();
+        if (STILLS) await writeFile(join(STILLS, `suite-${name}.png`), png);
+        shots.push(png);
+        return kept;
+      } finally { await j.close(); }
+    };
+    await window("logo", { studio: "vector" }, (j) => j.js(`${logoSetup()} openfini.dock.reveal("layers"); openfini.run("view.fit"); await sleep(1200);`));
+    const poster = await window("poster", { studio: "layout" }, (j) => j.js(`${posterSetup("en")} openfini.run("view.fit"); await sleep(1200);
+      const { exportRaster } = await import("/src/core/io.js"); const r = await exportRaster(openfini, { page: openfini.page, format: "png", scale: 1 });
+      let s = ""; for (let i = 0; i < r.bytes.length; i += 32768) s += String.fromCharCode(...r.bytes.subarray(i, i + 32768)); return btoa(s);`));
+    await window("isle", { studio: "vector", prefs: { labsWorld: true } }, async (j) => {
+      await j.js(`openfini.setStudio("world"); await (await import("/src/world/host.js")).newIsle(openfini);`);
+      await j.until(() => !!window.openfini.worldUI, "the island", 90000);
+      await sleep(15000); // shaders compile in the background
+      await j.js(`${boardSetup(poster)} await sleep(6000);`);
+    });
+    await window("website", { studio: "code" }, async (j) => {
+      const media = { "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")), "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")), "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")) };
+      await j.js(website(media));
+      await sleep(2500);
+    });
+    const rec = new Recorder({ name: "suite" }, ctx.enc, { quality: 0.82 });
+    for (const [i, png] of shots.entries()) {
+      if (!i) await rec.add(png, 1500);
+      await rec.close(shots[(i + 1) % shots.length], png, 5);
+      if (i + 1 < shots.length) await rec.add(shots[i + 1], 1500);
+    }
+    await rec.save("suite");
+  },
+
+  /** The assistant changes a poster in Vector Studio. The answers of the model are a script; the app does the rest. */
+  async assistant(ctx) {
+    const j = await open(ctx, "assistant", { studio: "vector", motion: true });
+    await j.js(`
+      await tool("new_document", { name: "Harbor concert", width: 1200, height: 800, studio: "vector" });
+      const add = async (type, o) => JSON.parse(JSON.stringify(await tool("add_shape", { type, ...o })));
+      await add("rect", { x: 0, y: 0, w: 1200, h: 800, radius: 0, name: "Sky", fill: "#dfe3ea" });
+      await add("ellipse", { x: 90, y: 90, w: 150, h: 150, name: "Sun", fill: "#aeb6c2" });
+      await add("polygon", { sides: 3, x: 120, y: 420, w: 760, h: 380, name: "Hill", fill: "#8b95a5" });
+      await add("polygon", { sides: 3, x: 560, y: 340, w: 860, h: 460, name: "Mountain", fill: "#6d7789" });
+      await tool("add_text", { text: "Harbor concert", x: 90, y: 300, fontSize: 96, color: "#2b303a", fontWeight: 800, name: "Title" });
+      await sleep(400); openfini.run("edit.deselect"); openfini.dock.reveal("layers"); openfini.run("view.fit"); openfini.doc.history.clear();
+      const { getVibeHub } = await import("/src/vibe/hub.js");
+      const { createMockProvider } = await import("/src/ai/providers/mock.js");
+      const hub = getVibeHub(openfini), id = (name) => openfini.page.root.children.find((n) => n.name === name).id;
+      const evening = { type: "linear", angle: 90, stops: [{ offset: 0, color: "#2a1f55" }, { offset: 0.55, color: "#b8306a" }, { offset: 1, color: "#f07d45" }] };
+      const calls = [
+        ["set_style", { ids: [id("Sky")], fill: evening }],
+        ["transform_layers", { ids: [id("Sun")], x: 800, y: 110, w: 300, h: 300 }],
+        ["set_style", { ids: [id("Sun")], fill: "#ffd9a0" }],
+        ["set_style", { ids: [id("Mountain")], fill: "#3a2350" }],
+        ["set_style", { ids: [id("Hill")], fill: "#1f1636" }],
+        ["set_style", { ids: [id("Title")], fill: "#ffffff" }],
+        ["add_text", { text: "Friday, 8 pm at the pier", x: 94, y: 430, fontSize: 44, color: "#ffd9a0", fontWeight: 600, name: "Date" }],
+      ];
+      hub.providerFor = async () => createMockProvider({ script: async function* () {
+        const c = calls.shift();
+        await new Promise((r) => setTimeout(r, 420));
+        yield c ? { type: "tool_call", name: c[0], input: c[1] } : { type: "text", delta: "The poster shows an evening now, with the date below the title." };
+      } });
+      hub.active.setOverrides({ approval: "auto" });
+      window.recFailed = [];
+      hub.active.on("event", (ev) => ev.type === "tool_end" && ev.isError && recFailed.push(ev.name + JSON.stringify(ev.result)));
+      window.recHub = hub;`);
+    const rec = new Recorder(j, ctx.enc);
+    const first = await rec.png();
+    await rec.add(first, 700);
+    await j.eval(() => void window.recHub.active.send("Make it a warm evening and add the date below the title."));
+    await rec.watch(9, 5, () => !window.recHub.running.length);
+    j.equal(await j.eval(() => window.recFailed), [], "no step failed");
+    await sleep(4000);
+    const last = await rec.png();
+    await rec.add(last, 1300);
+    await rec.close(first, last);
+    await rec.save("assistant");
+    await j.close();
+  },
+
+  /** Help ▸ Show Me: the pointer of the app shows the place, the person (the second pointer) does it. */
+  async showme(ctx) {
+    const j = await open(ctx, "showme", { studio: "vector", theme: "light", motion: true });
+    await j.js(`
+      await tool("new_document", { name: "Voucher", width: 1200, height: 800, studio: "vector" });
+      await tool("add_shape", { type: "rect", x: 0, y: 0, w: 1200, h: 800, radius: 0, name: "Paper", fill: "#f8ecda" });
+      await tool("add_shape", { type: "rect", x: 200, y: 170, w: 800, h: 460, radius: 0, name: "Card", fill: "#141a3a" });
+      await tool("add_text", { text: "One coffee", x: 270, y: 300, fontSize: 92, color: "#f8ecda", fontWeight: 700, name: "Title" });
+      await tool("add_text", { text: "on the house, at Café Aurora", x: 274, y: 430, fontSize: 38, color: "#7fe3c8", fontWeight: 500, name: "Line" });
+      await sleep(400); openfini.run("edit.deselect"); openfini.run("view.fit"); await sleep(600);`);
+    await j.pointer();
+    await j.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 420, y: 560, button: "none" });
+    j.mouse = { x: 420, y: 560 };
+    const rec = new Recorder(j, ctx.enc);
+    const first = await rec.png();
+    await rec.add(first, 500);
+    await j.eval(() => void window.openfini.run("help.showMe", { question: "How do I round the corners?" }));
+    await j.until(() => !!document.querySelector(".of-coach.is-guide"), "the card");
+    await rec.watch(1.6, 5);
+    await rec.move(await j.point(300, 560), { steps: 6 });
+    await rec.press();
+    await rec.release();
+    await rec.watch(1.8, 5);
+    const field = '[data-field="Corner radius"] input';
+    await rec.move(field, { steps: 9 });
+    for (let i = 1; i <= 3; i++) for (const type of ["mousePressed", "mouseReleased"]) await j.s("Input.dispatchMouseEvent", { type, ...j.mouse, button: "left", clickCount: i });
+    await rec.frame(200);
+    for (const c of "48") await j.type(c), await rec.frame(200);
+    await j.key("Enter");
+    await rec.watch(1, 5);
+    const last = await rec.png();
+    await rec.add(last, 1300);
+    await rec.close(first, last);
+    await rec.save("show-me");
+    await j.close();
+  },
+
+  /** Scene Studio: an animated template plays. The picture is taken at each point in time, so nothing is dropped. */
+  async scene(ctx) {
+    const j = await open(ctx, "scene", { studio: "scene" });
+    await j.js(`const [{ sceneFromTemplate }, { buildTemplate }, { newScene }] = await Promise.all([import("/src/scene/templates/use.js"), import("/src/scene/templates/index.js"), import("/src/scene/host.js")]);
+      const comp = await buildTemplate(${JSON.stringify(arg("--template") ?? "oneline")}, { w: 1920, h: 1080, lang: "en" });
+      newScene(openfini, { title: comp.name, model: sceneFromTemplate(comp) }); await sleep(2500);`);
+    const rec = new Recorder(j, ctx.enc, { quality: 0.8 });
+    const [from, to, step] = [0.4, 8, 0.1];
+    let first, last;
+    for (let t = from; t < to; t += step) {
+      await j.eval((x) => window.openfini.sceneUI.seek(x), t);
+      await j.settle();
+      await sleep(60);
+      last = await rec.png();
+      first ??= last;
+      await rec.add(last, step * 1000);
+    }
+    await rec.close(first, last);
+    await rec.save("scene-template");
+    await j.close();
+  },
+
+  /** Sound Studio: a beat plays in the step grid, in real time. */
+  async sound(ctx) {
+    const j = await open(ctx, "sound", { theme: "light", prefs: { labsSound: true } });
+    await j.eval(() => window.openfini.setStudio("sound"));
+    await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 3, "the start screen");
+    await j.click('[data-start="beat"]');
+    await j.until(() => document.querySelectorAll(".of-steps__row").length === 16, "the grid");
+    await sleep(1500);
+    await j.click(".of-sound-transport__play");
+    await j.until(() => window.openfini.soundUI.transport.position() > 24000, "the beat playing");
+    const rec = new Recorder(j, ctx.enc);
+    await rec.watch(6, 1);
+    await rec.save("sound-steps");
+    await j.close();
+  },
+
+  /** Code Studio: the page of the café with its files. */
+  async code(ctx) {
+    const j = await open(ctx, "code", { studio: "code", theme: "light" });
+    const media = { "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")), "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")), "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")) };
+    await j.js(website(media));
+    await sleep(2500);
+    await ctx.enc.still(await new Recorder(j, ctx.enc).png(), "code-website");
     await j.close();
   },
 };
