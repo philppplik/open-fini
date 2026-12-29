@@ -241,6 +241,10 @@ a new port and a new random key per start, and is stopped if it ever listens to 
 chat requests are passed on, and requests are not logged. The engine lies in a folder the page cannot write to. The assistant has no tool to download, start or delete models. The engine is
 native code that reads model files, so only files that match the catalog are opened.
 
+Speech recognition (`local_ai_hear`) starts the same engine a second time with a speech model from the catalog, under the same rules. The page
+hands over at most a minute of sound and one of the catalog's languages and gets text back; neither is stored or logged. The text is
+treated like typed text and never confirms a risky step: *Yes* is not enough there, see [voice](vibe-voice.md).
+
 ## Local file access for the assistant
 
 Off by default and desktop only. The assistant can only touch folders the person picked in the native folder dialog,

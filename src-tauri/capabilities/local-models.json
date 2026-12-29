@@ -13,6 +13,7 @@
     "allow-local-ai-folder",
     "allow-local-ai-processor",
     "allow-local-ai-stop",
-    "allow-local-ai-chat"
+    "allow-local-ai-chat",
+    "allow-local-ai-hear"
   ]
 }

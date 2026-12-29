@@ -73,10 +73,53 @@ pub struct Engine {
     pub files: Vec<EngineFile>,
 }
 
+/// One of the files a speech model consists of.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct PackFile {
+    pub file: String,
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+/// A model that turns speech into text. It runs in an engine of its own, beside the chat model.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechModel {
+    pub id: String,
+    pub name: String,
+    pub maker: String,
+    pub source: String,
+    pub version: String,
+    /// The model and its sound part, in this order.
+    pub files: [PackFile; 2],
+    pub license: String,
+    pub license_url: String,
+    pub page: String,
+    /// Memory it was seen to use, with a margin.
+    pub memory_bytes: u64,
+    pub context: u64,
+    /// Codes of the languages OpenFini offers and tested.
+    pub languages: Vec<String>,
+}
+
+impl SpeechModel {
+    pub fn size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Speech {
+    pub args: Vec<String>,
+    pub models: Vec<SpeechModel>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Catalog {
     pub engine: Engine,
     pub models: Vec<Model>,
+    pub speech: Speech,
 }
 
 pub fn catalog() -> &'static Catalog {

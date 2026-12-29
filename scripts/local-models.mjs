@@ -106,6 +106,19 @@ async function check() {
     same("memory per token", kv.perToken, m.kvBytesPerToken);
     same("fixed memory", kv.fixed, m.kvFixedBytes);
   }
+  for (const m of c.speech.models) {
+    console.log(`${m.id} (${m.source})`);
+    const info = await json(`https://huggingface.co/api/models/${m.source}/revision/${m.version}`);
+    const files = await json(`https://huggingface.co/api/models/${m.source}/tree/${m.version}?recursive=1`);
+    same("version", info.sha, m.version);
+    same("license", String(info.cardData?.license).toLowerCase(), m.license.toLowerCase());
+    for (const f of m.files) {
+      const at = files.find((x) => x.path === f.file);
+      same(`${f.file} size`, at?.size, f.size);
+      same(`${f.file} checksum`, at?.lfs?.oid, f.sha256);
+      same(`${f.file} address`, f.url, `https://huggingface.co/${m.source}/resolve/${m.version}/${f.file}`);
+    }
+  }
   console.log(bad ? `${bad} value(s) differ.` : "Every value matches its source.");
   return bad ? 1 : 0;
 }

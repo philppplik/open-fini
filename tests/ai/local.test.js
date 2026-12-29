@@ -7,7 +7,7 @@ import { runAgent } from "../../app/src/ai/agent.js";
 import { buildSystemPrompt } from "../../app/src/ai/skills.js";
 import { createNetwork } from "../../app/src/core/network.js";
 
-const { models, engine } = JSON.parse(readFileSync(new URL("../../src-tauri/local-models.json", import.meta.url), "utf8"));
+const { models, engine, speech } = JSON.parse(readFileSync(new URL("../../src-tauri/local-models.json", import.meta.url), "utf8"));
 const by = (p) => models.find((m) => m.purpose === p);
 const pc = (gib, o = {}) => ({ memory: gib * 2 ** 30, gpus: [], unified: false, ...o });
 
@@ -18,6 +18,22 @@ test("the catalog has one model per purpose, each with source, exact version, li
     assert.ok(m.url.includes(m.version) && m.page.startsWith("https://") && m.licenseUrl.startsWith("https://"));
   }
   assert.ok(engine.files.every((f) => f.url.startsWith("https://github.com/ggml-org/llama.cpp/releases/download/")));
+});
+
+test("speech models: two files from one exact version, the sound part on the processor, only on this computer", () => {
+  for (const m of speech.models) {
+    assert.equal(m.files.length, 2);
+    for (const f of m.files) {
+      assert.match(f.sha256, /^[0-9a-f]{64}$/);
+      assert.equal(f.url, `https://huggingface.co/${m.source}/resolve/${m.version}/${f.file}`);
+    }
+    assert.ok(m.memoryBytes > m.files.reduce((n, f) => n + f.size, 0) && m.languages.includes("de") && m.languages.includes("en"));
+    assert.ok(!models.some((x) => x.id === m.id), "ids are unique across chat and speech");
+  }
+  const after = (k) => speech.args[speech.args.indexOf(k) + 1];
+  assert.equal(after("--host"), "127.0.0.1");
+  assert.equal(after("--mmproj"), "{sound}");
+  assert.ok(speech.args.includes("--no-mmproj-offload") && speech.args.includes("--offline"));
 });
 
 test("what fits: by memory, and by a graphics card that holds the whole model", () => {

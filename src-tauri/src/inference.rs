@@ -7,6 +7,7 @@
 //!   the body of a request and gets the answer, never the key or the port.
 //! - It starts with the first request, stops after ten idle minutes, and falls back to the processor when it does not
 //!   come up (or ends by itself) on the graphics chip.
+//! - Speech recognition has an engine of its own beside the chat (`inference/speech.rs`), with the same protection.
 //! - Requests and answers are never logged. The last lines of the engine's own messages are kept in memory to explain
 //!   why it did not start.
 
@@ -105,13 +106,16 @@ impl Files {
     }
     /// Where a model is, else where it would be downloaded to (or its unfinished part is).
     fn model(&self, c: &Config, m: &Model) -> PathBuf {
+        self.file(c, &m.file, m.size)
+    }
+    fn file(&self, c: &Config, name: &str, size: u64) -> PathBuf {
         let all: Vec<PathBuf> = [self.folder(c), self.base.join("models")]
             .into_iter()
             .chain(c.earlier.iter().cloned())
-            .map(|d| d.join(&m.file))
+            .map(|d| d.join(name))
             .collect();
         all.iter()
-            .find(|p| packs::present(p, m.size))
+            .find(|p| packs::present(p, size))
             .or_else(|| all.iter().find(|p| packs::partial(p) > 0))
             .unwrap_or(&all[0])
             .clone()
@@ -148,6 +152,11 @@ fn context_for(m: &Model, free: u64) -> Result<u64, u64> {
     }
     let n = (free - fixed) / m.kv_bytes_per_token;
     Ok(n.min(MAX_CONTEXT).min(m.context_max) / 1024 * 1024)
+}
+
+/// The same, but leaves room for speech recognition when enough remains for a useful conversation.
+fn context_beside(m: &Model, free: u64, reserve: u64) -> Result<u64, u64> {
+    context_for(m, free.saturating_sub(reserve)).or_else(|_| context_for(m, free))
 }
 
 /// Memory the model can use: that of the graphics card when the whole model fits there, else the free main memory.
@@ -192,13 +201,37 @@ impl Run {
 
 /// What to start. Tests put a stand-in here.
 struct Launch {
+    title: &'static str,
     program: PathBuf,
     /// Arguments before those of the catalog (tests only).
     lead: Vec<String>,
+    /// Arguments with places for the values below.
+    args: &'static [String],
     env: Vec<(OsString, OsString)>,
     model: PathBuf,
+    /// The sound part of a speech model.
+    sound: Option<PathBuf>,
     id: String,
     context: u64,
+}
+
+/// One request to the engine.
+#[derive(Clone, Copy)]
+struct Ask<'a> {
+    path: &'a str,
+    kind: &'a str,
+    body: &'a [u8],
+    job: &'a str,
+}
+impl<'a> Ask<'a> {
+    fn chat(body: &'a str, job: &'a str) -> Self {
+        Ask {
+            path: "/v1/chat/completions",
+            kind: "application/json",
+            body: body.as_bytes(),
+            job,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -230,12 +263,21 @@ impl Drop for Busy {
 
 fn arguments(e: &Engine, l: &Launch, port: u16, processor: bool) -> Vec<String> {
     let mut v = l.lead.clone();
-    v.extend(e.args.iter().map(|a| match a.as_str() {
-        "{model}" => l.model.to_string_lossy().into_owned(),
-        "{id}" => l.id.clone(),
-        "{port}" => port.to_string(),
-        "{ctx}" => l.context.to_string(),
-        _ => a.clone(),
+    v.extend(l.args.iter().map(|a| {
+        match a.as_str() {
+            "{model}" => l.model.to_string_lossy().into_owned(),
+            "{sound}" => {
+                let at = l.sound.as_deref().unwrap_or(Path::new(""));
+                at.to_string_lossy().into_owned()
+            }
+            "{id}" => l.id.clone(),
+            "{threads}" => thread::available_parallelism()
+                .map_or(4, |n| n.get().min(4))
+                .to_string(),
+            "{port}" => port.to_string(),
+            "{ctx}" => l.context.to_string(),
+            _ => a.clone(),
+        }
     }));
     if processor {
         v.extend(e.cpu_args.iter().cloned());
@@ -268,7 +310,7 @@ fn healthy(port: u16) -> bool {
         &[a],
         "GET",
         &[],
-        "",
+        b"",
         Duration::from_secs(5),
         "",
         &|v: Value| {
@@ -314,7 +356,7 @@ fn start(host: &Host, l: &Launch, processor: bool, job: &str) -> NetResult<Arc<R
         origin: Origin::App,
         workspace: None,
         window: "main".into(),
-        title: format!("Private AI ({})", l.id),
+        title: format!("{} ({})", l.title, l.id),
         loopback_only: true,
     };
     let spec = Spec {
@@ -474,7 +516,7 @@ impl LocalAi {
         host: &Host,
         id: &str,
         processor: bool,
-        (body, job): (&str, &str),
+        ask: Ask,
         launch: impl Fn() -> NetResult<Launch>,
         send: &dyn Fn(Value),
     ) -> NetResult<()> {
@@ -482,12 +524,12 @@ impl LocalAi {
             if self.current().is_none_or(|r| r.model != id) {
                 send(json!({ "type": "starting" }));
             }
-            let busy = self.ensure(host, id, processor, job, &launch)?;
+            let busy = self.ensure(host, id, processor, ask.job, &launch)?;
             let run = &busy.0;
-            let (t, a) = target(run.port, "/v1/chat/completions");
+            let (t, a) = target(run.port, ask.path);
             let headers = [
                 ("Authorization".to_string(), format!("Bearer {}", run.key)),
-                ("Content-Type".to_string(), "application/json".to_string()),
+                ("Content-Type".to_string(), ask.kind.to_string()),
             ];
             let begun = AtomicBool::new(false);
             let r = crate::ollama::exchange(
@@ -495,9 +537,9 @@ impl LocalAi {
                 &[a],
                 "POST",
                 &headers,
-                body,
+                ask.body,
                 Duration::from_secs(900), // reading a long document on a slow processor takes minutes
-                job,
+                ask.job,
                 &|v| {
                     begun.store(true, Ordering::SeqCst);
                     send(v);
@@ -536,7 +578,7 @@ fn model(id: &str) -> NetResult<&'static Model> {
         .ok_or(NetError::Msg("This model is not in the catalog.".into()))
 }
 
-fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
+fn state_of(app: &AppHandle, ai: &LocalAi, speech: &SpeechAi) -> NetResult<Value> {
     let files = Files::of(app)?;
     let c = files.config();
     let d = device();
@@ -544,6 +586,7 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
     let build = engine_for(e, &d);
     let running = ai.current();
     let processor = ai.processor(c.processor(&d));
+    let beside = speech::reserve(&files, &c, speech);
     let models: Vec<Value> = catalog()
         .models
         .iter()
@@ -555,7 +598,9 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
             v["busy"] = packs::busy(&at).into();
             v["context"] = match &running {
                 Some(r) if r.model == m.id => r.context.into(),
-                _ => context_for(m, memory_for(m, &d, processor)).ok().into(),
+                _ => context_beside(m, memory_for(m, &d, processor), beside)
+                    .ok()
+                    .into(),
             };
             v
         })
@@ -568,6 +613,7 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
             "variant": f.variant, "size": f.size, "url": f.url, "installed": files.server(e, f).is_some(),
         })),
         "models": models,
+        "speech": speech::state_of(&files, &c, speech),
         "folder": folder,
         "ownFolder": c.folder.is_none(),
         "diskFree": free_space(&folder),
@@ -581,27 +627,60 @@ fn state_of(app: &AppHandle, ai: &LocalAi) -> NetResult<Value> {
 
 /// Device, catalog, what is installed and what runs.
 #[tauri::command]
-pub async fn local_ai_state(app: AppHandle, ai: State<'_, LocalAi>) -> Result<Value, String> {
-    let ai = ai.inner().clone();
-    netio::blocking(move || state_of(&app, &ai)).await
+pub async fn local_ai_state(
+    app: AppHandle,
+    ai: State<'_, LocalAi>,
+    speech: State<'_, SpeechAi>,
+) -> Result<Value, String> {
+    let (ai, speech) = (ai.inner().clone(), speech.inner().clone());
+    netio::blocking(move || state_of(&app, &ai, &speech)).await
 }
 
-/// Fetches the engine (when it is missing) and a model. Progress arrives as `openfini://net-progress` events with the
+/// Fetches the engine (when it is missing) and a model for chat or speech. Progress arrives as `openfini://net-progress` events with the
 /// text `engine` or `model`; `net_cancel` stops it and keeps what is there.
 #[tauri::command]
 pub async fn local_ai_download(app: AppHandle, id: String, job: String) -> Result<(), String> {
     netio::blocking(move || {
-        let m = model(&id)?;
         let files = Files::of(&app)?;
         let c = files.config();
+        let items: Vec<(Item, PathBuf)> = match speech::model(&id) {
+            Some(m) => m
+                .files
+                .iter()
+                .map(|f| {
+                    let item = Item {
+                        url: &f.url,
+                        size: f.size,
+                        sha256: &f.sha256,
+                    };
+                    (item, files.file(&c, &f.file, f.size))
+                })
+                .collect(),
+            None => {
+                let m = model(&id)?;
+                let item = Item {
+                    url: &m.url,
+                    size: m.size,
+                    sha256: &m.sha256,
+                };
+                vec![(item, files.model(&c, m))]
+            }
+        };
         let e = &catalog().engine;
         let build = engine_for(e, &device()).ok_or(NetError::Msg("NO_ENGINE".into()))?;
-        let get = |what: &str, item: Item, to: &Path| {
+        // a model of two files shows one progress: `before` of `all` bytes are there already
+        let get = |what: &str, item: &Item, to: &Path, before: u64, all: u64| {
             let mut last = None::<Instant>;
-            packs::fetch(&item, to, Hosts::Catalog, &job, free_space, |done| {
+            packs::fetch(item, to, Hosts::Catalog, &job, free_space, |done| {
                 if done == item.size || last.is_none_or(|t| t.elapsed().as_millis() > 250) {
                     last = Some(Instant::now());
-                    netio::progress(&app, &job, what.into(), done as usize, item.size as usize);
+                    netio::progress(
+                        &app,
+                        &job,
+                        what.into(),
+                        (before + done) as usize,
+                        all as usize,
+                    );
                 }
             })
         };
@@ -614,7 +693,7 @@ pub async fn local_ai_download(app: AppHandle, id: String, job: String) -> Resul
                 size: build.size,
                 sha256: &build.sha256,
             };
-            get("engine", item, &archive)?;
+            get("engine", &item, &archive, 0, item.size)?;
             let r = packs::unpack(&archive, &dir);
             let _ = fs::remove_file(&archive);
             r.map_err(NetError::Msg)?;
@@ -629,12 +708,13 @@ pub async fn local_ai_download(app: AppHandle, id: String, job: String) -> Resul
                 }
             }
         }
-        let item = Item {
-            url: &m.url,
-            size: m.size,
-            sha256: &m.sha256,
-        };
-        get("model", item, &files.model(&c, m))
+        let all = items.iter().map(|(i, _)| i.size).sum();
+        let mut before = 0;
+        for (item, to) in &items {
+            get("model", item, to, before, all)?;
+            before += item.size;
+        }
+        Ok(())
     })
     .await
 }
@@ -644,10 +724,12 @@ pub async fn local_ai_download(app: AppHandle, id: String, job: String) -> Resul
 pub async fn local_ai_delete(
     app: AppHandle,
     ai: State<'_, LocalAi>,
+    speech: State<'_, SpeechAi>,
     host: State<'_, Host>,
     id: String,
 ) -> Result<(), String> {
-    let (ai, host) = (ai.inner().clone(), host.inner().clone());
+    let (ai, speech) = (ai.inner().clone(), speech.inner().clone());
+    let host = host.inner().clone();
     netio::blocking(move || {
         let files = Files::of(&app)?;
         let gone = |r: std::io::Result<()>| match r {
@@ -658,18 +740,27 @@ pub async fn local_ai_delete(
         };
         if id == "engine" {
             ai.stop(&host);
+            speech.0.stop(&host);
             return gone(fs::remove_dir_all(files.base.join("engine")));
         }
-        let m = model(&id)?;
-        let at = files.model(&files.config(), m);
-        if packs::busy(&at) {
+        let c = files.config();
+        let all = match speech::model(&id) {
+            Some(m) => speech::files(&files, &c, m),
+            None => vec![files.model(&c, model(&id)?)],
+        };
+        if all.iter().any(|at| packs::busy(at)) {
             return fail("This file is being downloaded.");
         }
-        if ai.current().is_some_and(|r| r.model == id) {
-            ai.stop(&host);
+        for slot in [&ai, &speech.0] {
+            if slot.current().is_some_and(|r| r.model == id) {
+                slot.stop(&host);
+            }
         }
-        gone(fs::remove_file(packs::part(&at)))?;
-        gone(fs::remove_file(&at))
+        for at in &all {
+            gone(fs::remove_file(packs::part(at)))?;
+            gone(fs::remove_file(at))?;
+        }
+        Ok(())
     })
     .await
 }
@@ -741,13 +832,15 @@ pub async fn local_ai_stop(ai: State<'_, LocalAi>, host: State<'_, Host>) -> Res
 pub async fn local_ai_chat(
     app: AppHandle,
     ai: State<'_, LocalAi>,
+    speech: State<'_, SpeechAi>,
     host: State<'_, Host>,
     model_id: String,
     body: String,
     job: String,
     on_event: Channel<Value>,
 ) -> Result<(), String> {
-    let (ai, host) = (ai.inner().clone(), host.inner().clone());
+    let (ai, speech) = (ai.inner().clone(), speech.inner().clone());
+    let host = host.inner().clone();
     netio::blocking(move || {
         let m = model(&model_id)?;
         let files = Files::of(&app)?;
@@ -765,20 +858,30 @@ pub async fn local_ai_chat(
                 return fail("NOT_INSTALLED");
             }
             let free = memory_for(m, &d, processor || ai.processor(false));
-            let context = context_for(m, free)
+            let context = context_beside(m, free, speech::reserve(&files, &c, &speech))
                 .map_err(|need| NetError::Msg(format!("LOW_MEMORY:{need}:{free}")))?;
             Ok(Launch {
+                title: "Private AI",
                 program,
                 lead: Vec::new(),
+                args: &e.args,
                 env: environment(std::env::vars_os(), &Policy::default(), false, &[]),
                 model: at,
+                sound: None,
                 id: m.id.clone(),
                 context,
             })
         };
-        let r = ai.ask(&host, &m.id, processor, (&body, &job), launch, &|v| {
-            let _ = on_event.send(v);
-        });
+        let r = ai.ask(
+            &host,
+            &m.id,
+            processor,
+            Ask::chat(&body, &job),
+            launch,
+            &|v| {
+                let _ = on_event.send(v);
+            },
+        );
         if !c.failed && !processor && ai.processor(false) {
             // remembered, so the next start does not try the same again
             let _ = files.save(&Config { failed: true, ..c });
@@ -787,6 +890,9 @@ pub async fn local_ai_chat(
     })
     .await
 }
+
+pub mod speech;
+use speech::SpeechAi;
 
 #[cfg(test)]
 #[path = "inference/tests.rs"]
