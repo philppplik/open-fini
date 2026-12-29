@@ -5,7 +5,8 @@
 //   chooseAndImport(app, ws)            file dialog, then importFiles
 //   importFiles(app, ws, files, at?)    adds each model under one group as one undo step ([{ name, bytes }])
 //   readModel(app, file, files?)        a file as a new World model (host.js ▸ openModelFile)
-//   exportScene(app, ws, format)        writes the scene; several files (glTF, OBJ) become one ZIP archive
+//   sceneFile(ws, format, o)            the scene as bytes; several files (glTF, OBJ) become one ZIP archive
+//   exportScene(app, ws, format)        writes it at once (the assistant); people get export-dialog.js first
 // Sidecars (.bin, .mtl, textures) are found among the files picked or dropped together, never fetched.
 import { zipSync } from "../../vendor/fflate/fflate.js";
 import { t } from "../i18n/index.js";
@@ -33,10 +34,14 @@ const resolver = (files) => (path) => {
   return files.find((f) => base(f.name).toLowerCase() === name.toLowerCase())?.bytes || null;
 };
 
-/** Tells what an importer or exporter could not keep. */
-function tell(app, name, report) {
+/** What an importer or exporter could not keep, in at most three sentences and a count. */
+function shortNotes(report) {
   const list = [...(report?.warnings || []), ...(report?.dropped || []), ...(report?.baked || [])];
-  if (list.length) app.toast(`${name}: ${list.slice(0, 3).join(" ")}${list.length > 3 ? ` ${t("{n} more notes.", { n: list.length - 3 })}` : ""}`, "warning", 8000);
+  return [...list.slice(0, 3), ...(list.length > 3 ? [t("{n} more notes.", { n: list.length - 3 })] : [])];
+}
+function tell(app, name, report) {
+  const notes = shortNotes(report);
+  if (notes.length) app.toast(`${name}: ${notes.join(" ")}`, "warning", 8000);
 }
 
 export async function chooseAndImport(app, ws) {
@@ -70,25 +75,47 @@ export async function readModel(app, file, files = [file]) {
 }
 
 /** Returns the name of the file, or null when nobody chose one. `strict`: throws instead of telling the person. */
+/**
+ * The scene as a file: { bytes, ext, mime, label, notes }. Several files (glTF, OBJ) become one ZIP archive, with `zip` always.
+ * `images`: the longest side of images in it; `stage(label, part?)` and `progress(part)` tell how far it is.
+ */
+export async function sceneFile(ws, format, { name, images = 2048, zip = false, signal, progress, stage } = {}) {
+  const { model: flat, meshes, warnings } = await evaluateAll(ws.project.model, stackRunner(() => ws.project.model));
+  signal?.throwIfAborted();
+  // glTF and OBJ know images, not nodes
+  const onProgress = (p) => {
+    signal?.throwIfAborted();
+    progress?.(p * 0.9);
+    stage?.(t("Baking materials…"), p);
+  };
+  const { model, baked } = ["glb", "gltf", "obj"].includes(format) ? await bakeForExport(flat, { scene: ws.scene, meshOf: (n) => (meshes.has(n.id) ? fromMeshData(meshes.get(n.id)) : kernelMesh(n, flat)), imagesFor: (m, mat) => imagesFor(m, mat, images), ...bakeWorkers, whole: ws.view.bake, onProgress }) : { model: flat, baked: [] };
+  for (const b of baked) warnings.push(b.layout === "object" ? t("The nodes of “{name}” were baked into images of {n} pixels.", { name: b.name, n: b.size }) : t("The nodes of “{name}” were baked into a repeating image of {n} pixels.", { name: b.name, n: b.size }));
+  for (const b of baked) if (b.moves) warnings.push(t("“{name}” moves here; the file shows it as it is at the start of the timeline.", { name: b.name }));
+  signal?.throwIfAborted();
+  stage?.(t("Exporting {name}…", { name }));
+  const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
+  const many = zip || files.length > 1;
+  return {
+    bytes: many ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes,
+    ext: many ? "zip" : FORMATS[format].ext[0],
+    mime: many ? "application/zip" : files[0].mime,
+    label: many ? t("ZIP archive") : FORMATS[format].label,
+    notes: shortNotes({ ...report, warnings: [...warnings, ...(report.warnings || [])] }),
+  };
+}
+
+/** Writes the scene without a dialog of its own: the way of the assistant. People get world/export-dialog.js first. */
 export async function exportScene(app, ws, format, { strict = false } = {}) {
   const name = ws.doc.name || t("Scene");
   const busy = activity.begin({ label: t("Exporting {name}…", { name }) });
   try {
     await busy.painted();
-    const { model: flat, meshes, warnings } = await evaluateAll(ws.project.model, stackRunner(() => ws.project.model));
-    // glTF and OBJ know images, not nodes
-    const { model, baked } = ["glb", "gltf", "obj"].includes(format) ? await bakeForExport(flat, { scene: ws.scene, meshOf: (n) => (meshes.has(n.id) ? fromMeshData(meshes.get(n.id)) : kernelMesh(n, flat)), imagesFor: (m, mat) => imagesFor(m, mat, 2048), ...bakeWorkers, whole: ws.view.bake, onProgress: (p) => busy.update({ label: t("Baking materials…"), progress: p }) }) : { model: flat, baked: [] };
-    for (const b of baked) warnings.push(b.layout === "object" ? t("The nodes of “{name}” were baked into images of {n} pixels.", { name: b.name, n: b.size }) : t("The nodes of “{name}” were baked into a repeating image of {n} pixels.", { name: b.name, n: b.size }));
-    for (const b of baked) if (b.moves) warnings.push(t("“{name}” moves here; the file shows it as it is at the start of the timeline.", { name: b.name }));
-    busy.update({ label: t("Exporting {name}…", { name }) });
-    const { files, report } = await exportModel(model, { format, name, scene: ws.scene, evaluate: (node, data) => meshes.get(node.id) || data });
-    const ext = files.length > 1 ? "zip" : FORMATS[format].ext[0];
-    const bytes = files.length > 1 ? zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: 6 }]]))) : files[0].bytes;
-    busy.end(); // the dialog waits for the person
-    const res = await platform.saveFile({ suggestedName: downloadName(name, ext), bytes, mime: files.length > 1 ? "application/zip" : files[0].mime, filters: [{ name: files.length > 1 ? t("ZIP archive") : FORMATS[format].label, extensions: [ext] }] });
+    const out = await sceneFile(ws, format, { name, stage: (label, progress) => busy.update({ label, progress }) });
+    busy.end(); // the save window waits for the person
+    const res = await platform.saveFile({ suggestedName: downloadName(name, out.ext), bytes: out.bytes, mime: out.mime, filters: [{ name: out.label, extensions: [out.ext] }] });
     if (!res) return null;
     app.toast(t("Exported as {name}", { name: res.name }), "success", 2500);
-    tell(app, res.name, { ...report, warnings: [...warnings, ...(report.warnings || [])] });
+    if (out.notes.length) app.toast(`${res.name}: ${out.notes.join(" ")}`, "warning", 8000);
     return res.name;
   } catch (err) {
     if (strict) throw err;
