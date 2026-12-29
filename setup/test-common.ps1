@@ -30,7 +30,7 @@ public static class Win {
 $script:failed = 0
 $script:rows = @()
 function Test-That([string]$What, [bool]$Ok, [string]$Seen) {
-  Write-Output ("{0} {1}  {2}" -f $(if ($Ok) { 'ok  ' } else { 'FAIL' }), $What, $Seen)
+  Write-Host ("{0} {1}  {2}" -f $(if ($Ok) { 'ok  ' } else { 'FAIL' }), $What, $Seen)
   $script:rows += "| $What | $(if ($Ok) { 'passed' } else { '**failed**' }) | $($Seen -replace '[|\r\n]+', ' ') |"
   if (-not $Ok) { $script:failed++ }
 }
