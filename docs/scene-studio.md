@@ -303,6 +303,13 @@ only reads them; until then it shows the nearest one. The export draws every fra
 when the clip is scaled up. The film contains the whole scene, so it stays complete without the original file. A scene
 that cannot be read or drawn shows its last picture with a note, and the export says so.
 
+## Open a video directly
+
+*File ▸ Open*, a drop on the window, `openfini holiday.mp4` in a terminal and *Open with* in the file manager open MP4, M4V,
+MOV, WebM, MKV and OGV as a new film with the size, frame rate and length of the video. Dropped into an open film, the
+file goes in there. What can be played depends on the computer: Windows, for example, needs an extension from the
+Microsoft Store for HEVC (many phones record it). OpenFini says so when a file cannot be played. Videos and sound opened this way are held in memory and may have up to 500 MB.
+
 ## Referenced media
 
 In the **desktop app**, imported video and sound files are **referenced**: the project stores the file's path, its

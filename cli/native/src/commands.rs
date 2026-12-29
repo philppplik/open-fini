@@ -13,6 +13,7 @@ pub const COMMANDS: &[&str] = &[
     "extract",
     "ls",
     "new",
+    "open",
     "pack",
     "unpack",
     "diff",

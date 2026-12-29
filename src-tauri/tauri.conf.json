@@ -532,6 +532,128 @@
         "rank": "Alternate"
       },
       {
+        "ext": [
+          "mp4",
+          "m4v"
+        ],
+        "name": "MP4 Video",
+        "description": "MP4 Video",
+        "mimeType": "video/mp4",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mov"
+        ],
+        "name": "QuickTime Movie",
+        "description": "QuickTime Movie",
+        "mimeType": "video/quicktime",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "webm"
+        ],
+        "name": "WebM Video",
+        "description": "WebM Video",
+        "mimeType": "video/webm",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mkv"
+        ],
+        "name": "Matroska Video",
+        "description": "Matroska Video",
+        "mimeType": "video/x-matroska",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "ogv"
+        ],
+        "name": "Ogg Video",
+        "description": "Ogg Video",
+        "mimeType": "video/ogg",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "mp3"
+        ],
+        "name": "MP3 Audio",
+        "description": "MP3 Audio",
+        "mimeType": "audio/mpeg",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "WAV Audio",
+        "description": "WAV Audio",
+        "mimeType": "audio/wav",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "m4a"
+        ],
+        "name": "MPEG-4 Audio",
+        "description": "MPEG-4 Audio",
+        "mimeType": "audio/mp4",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "aac"
+        ],
+        "name": "AAC Audio",
+        "description": "AAC Audio",
+        "mimeType": "audio/aac",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "ogg",
+          "oga"
+        ],
+        "name": "Ogg Audio",
+        "description": "Ogg Audio",
+        "mimeType": "audio/ogg",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "opus"
+        ],
+        "name": "Opus Audio",
+        "description": "Opus Audio",
+        "mimeType": "audio/x-opus+ogg",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "FLAC Audio",
+        "description": "FLAC Audio",
+        "mimeType": "audio/flac",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
         "ext": [],
         "contentTypes": [
           "public.folder"

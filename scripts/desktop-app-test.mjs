@@ -957,6 +957,74 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   });
   else note("Sound Studio", "not in this version");
 
+  await step("Videos and music open: ofini open and Open with", async () => {
+    // a second of moving picture with a tone, recorded by the app's own web view
+    const made = await j.eval(async () => {
+      const type = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp8,opus"].find((t) => MediaRecorder.isTypeSupported(t));
+      const c = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
+      const g = c.getContext("2d");
+      const ac = new AudioContext();
+      const tone = ac.createOscillator();
+      const to = ac.createMediaStreamDestination();
+      tone.connect(to);
+      tone.start();
+      await ac.resume();
+      const parts = [];
+      const rec = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...to.stream.getTracks()]), { mimeType: type });
+      rec.ondataavailable = (e) => parts.push(e.data);
+      rec.start();
+      for (let i = 0; i < 60; i++) {
+        g.fillStyle = `hsl(${i * 6} 90% 50%)`;
+        g.fillRect(0, 0, 640, 360);
+        await new Promise((r) => setTimeout(r, 33));
+      }
+      await new Promise((r) => ((rec.onstop = r), rec.stop()));
+      await ac.close();
+      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+      let text = "";
+      for (const b of bytes) text += String.fromCharCode(b);
+      return { type, data: btoa(text) };
+    });
+    const ext = made.type.slice(6, made.type.indexOf(";"));
+    const film = join(work, `Urlaub ä.${ext}`);
+    await writeFile(film, Buffer.from(made.data, "base64"));
+    const song = join(work, "Lied ö.wav");
+    const wav = Buffer.alloc(44 + 88200 * 2);
+    wav.write("RIFF"), wav.writeUInt32LE(wav.length - 8, 4), wav.write("WAVEfmt ", 8), wav.writeUInt32LE(16, 16), wav.writeUInt16LE(1, 20), wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(44100, 24), wav.writeUInt32LE(88200, 28), wav.writeUInt16LE(2, 32), wav.writeUInt16LE(16, 34), wav.write("data", 36), wav.writeUInt32LE(wav.length - 44, 40);
+    for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(Math.sin(i / 30) * 9000), i);
+    await writeFile(song, wav);
+
+    const opened = await terminal(`ofini open "${film}"`);
+    ok(opened.code === 0, `ofini open: exit code ${opened.code}: ${opened.text.slice(0, 300)}`);
+    await j.until(() => window.openfini.doc?.office?.kind === "scene" && !!window.openfini.sceneUI, "the film", 30000);
+    const facts = await j.eval(() => {
+      const m = window.openfini.doc.office.model;
+      const [file] = Object.values(m.media);
+      return { size: `${m.width}x${m.height}`, fps: m.fps, seconds: file.duration, path: file.path, clips: Object.values(m.clips).map((c) => c.type).sort().join() };
+    });
+    ok(facts.size === "640x360" && facts.clips === "audio,video" && facts.seconds > 1 && facts.path === film, JSON.stringify(facts));
+    await shot("video-opened");
+    const missing = await terminal("ofini open missing.mp4");
+    ok(missing.code === 3 && /no such file/.test(missing.text), `a missing file: ${missing.code} ${missing.text}`);
+
+    // "Open with": the command Windows runs for it, and OpenFini is only offered, never the default
+    const command = (await ps(`(Get-Item 'HKCU:\\Software\\Classes\\Applications\\openfini.exe\\shell\\open\\command').GetValue('')`)).trim();
+    ok(/openfini\.exe" "%1"$/i.test(command), `the command of Open with: ${command}`);
+    for (const type of [".mp4", ".mp3", ".wav"]) {
+      const own = (await ps(`$k = Get-Item 'HKCU:\\Software\\Classes\\${type}' -ErrorAction SilentlyContinue; if ($k) { $k.GetValue('') }`)).trim();
+      ok(!/openfini/i.test(own), `OpenFini made itself the default for ${type}: ${own}`);
+    }
+    await ps(`Start-Process -FilePath '${exe}' -ArgumentList '"${song}"'`);
+    if (await j.eval(() => !!window.openfini.prefs.labsSound)) {
+      await j.until(() => window.openfini.doc?.office?.kind === "sound" && !!window.openfini.soundUI, "the song", 30000);
+      ok((await j.eval(() => Object.values(window.openfini.doc.office.model.clips).map((c) => c.type).join())) === "audio", "no recording in the song");
+    } else await j.until(() => document.querySelector("sl-dialog[open]"), "the question about the Sound Studio", 30000);
+    await shot("music-opened");
+    await closeAll();
+    return `${made.type}, ${facts.fps} frames per second, ${facts.seconds.toFixed(1)} s`;
+  });
+
   await step("Vibe: a scripted run with sub-agents", async () => {
     await j.eval(() => window.openfini.setStudio("vibe"));
     await j.until(() => !!(window.openfini.vibe?.vs?.chat && window.openfini.vibeHub), "the chat", 20000);

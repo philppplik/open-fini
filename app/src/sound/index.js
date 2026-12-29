@@ -4,6 +4,7 @@
 //
 //   syncSound(app, area)                   newSound(app, { start, title }) → doc      isSound(doc)
 //   chooseSound(app)                       New ▸ Sound: the start screen as a dialog
+//   openSoundModel(app, model, { title })  a finished model as a new document (sound/import.js)
 //       start: "song" | "beat" | "speech" | "effect" (engine/sound/model.js ▸ starterModel) or "empty"
 //
 // App state it owns: app.soundUI (the workspace of the active document, or null). Emits "soundstatus".
@@ -58,8 +59,13 @@ let ready = false;
 export function newSound(app, { start = "song", title = "" } = {}) {
   const name = title || t("Untitled sound");
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const doc = new Doc({ name, studio: KIND, width: 1920, height: 1080, pages: 1 });
-  doc.office = new OfficeProject(protectMaster(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed })), KIND);
+  return openSoundModel(app, protectMaster(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed })), { title: name, start });
+}
+
+/** Opens a finished model as a new, unsaved document. */
+export function openSoundModel(app, model, { title, start = "song" }) {
+  const doc = new Doc({ name: title, studio: KIND, width: 1920, height: 1080, pages: 1 });
+  doc.office = new OfficeProject(model, KIND);
   doc.history.clear();
   doc.saved = false;
   app.setStudio(KIND);

@@ -50,6 +50,18 @@ export async function cmdSetup(flags, args, ctx) {
   return s.error ? EXIT.IO : 0;
 }
 
+/** Files are opened by the installed program itself (cli/native/src/route.rs); only what it leaves arrives here. */
+export const OPEN_COMMAND = {
+  summary: "Open files or a folder in the app: projects, pictures, videos, music, Office files",
+  usage: "ofini open <file...>",
+  flags: {},
+  examples: ["ofini open poster.ofini", "ofini open holiday.mp4", "ofini open song.mp3", "ofini open ."],
+  async run(_flags, args) {
+    if (!args.length) throw new UsageError("Which file? Example: ofini open holiday.mp4");
+    throw new CliError("This ofini runs with Node.js from the repository. The command that comes with the OpenFini app opens files.", EXIT.UNSUPPORTED);
+  },
+};
+
 export const SETUP_COMMAND = {
   summary: "Check, repair or remove the installed commands (ofini, openfini)",
   usage: "ofini setup [status|install|repair|remove] [--dry-run]",

@@ -69,6 +69,13 @@ fn main() {
             route::Route::Cli => {}
         }
     }
+    if let Some(files) = route::files_to_open(&args) {
+        if let Some(file) = files.iter().find(|p| !route::is_there(p)) {
+            eprintln!("error: {file}: no such file.");
+            std::process::exit(3);
+        }
+        std::process::exit(route::open_app(files));
+    }
     term::init();
     let code = std::thread::Builder::new()
         .stack_size(STACK)

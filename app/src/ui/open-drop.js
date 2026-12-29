@@ -6,6 +6,7 @@
 //   * an HTML page dropped alone that loads local files offers to open its folder instead.
 // Everything else opens as before (app.openFile per file).
 import { h } from "../core/util.js";
+import { isTooLarge } from "../platform/common.js";
 import { t } from "../i18n/index.js";
 import { openDialog } from "./dialogs.js";
 import { planHtmlDrop, projectFromZip } from "../engine/web/open-plan.js";
@@ -101,7 +102,7 @@ export async function openDroppedFiles(app, list) {
   }
   for (const { file } of rest) {
     try {
-      await app.openFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type });
+      await app.openFile({ name: file.name, size: file.size, bytes: isTooLarge(file.name, file.size) ? null : new Uint8Array(await file.arrayBuffer()), mime: file.type, dropped: true });
     } catch (err) {
       app.toast(err.message, "danger", 6000);
     }
