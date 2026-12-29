@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Everything that is connected to the audio device also goes to a recorder: window.recorded(from) → { rate, left, right }. */
-const tap = async () => {
+export const tap = async () => {
   const code = `registerProcessor("tap", class extends AudioWorkletProcessor {
     process([input]) { const [l, r] = input; this.port.postMessage(l ? [l.slice(), (r || l).slice()] : [new Float32Array(128), new Float32Array(128)]); return true; }
   });`;

@@ -12,13 +12,14 @@ const PALETTE_EXTS = ["gpl", "ase", "aco"];
 const OFFICE_DOC_EXTS = ["docx", "odt", "rtf", "dotx", "ott", "fodt", "doc", "pages", "gdoc"];
 /** Spreadsheets, presentations, whiteboards and their cloud shortcuts (opened by the Office Suite registry). */
 const OFFICE_SUITE_EXTS = ["xlsx", "xlsm", "xltx", "ods", "ots", "csv", "tsv", "pptx", "potx", "odp", "otp", "excalidraw", "tldraw", "gsheet", "gslides"];
+export const AUDIO_FILTER = { name: N_("Music and recordings"), extensions: AUDIO_EXTS };
 export const OPEN_FILTERS = [
   { name: N_("All supported files"), extensions: ["ofini", "pdf", "ai", "psd", "psb", "idml", "sketch", "svg", ...IMAGE_EXTS, ...MORE_IMAGE_EXTS, ...PALETTE_EXTS, ...TEXT_DOC_EXTS, ...OFFICE_DOC_EXTS, ...OFFICE_SUITE_EXTS, ...MEDIA_EXTS, "zip"] },
   { name: N_("Word and text documents (DOCX, ODT, RTF)"), extensions: OFFICE_DOC_EXTS },
   { name: N_("Spreadsheets, presentations, whiteboards"), extensions: OFFICE_SUITE_EXTS },
   { name: N_("Text and code (Markdown, LaTeX, JSON, YAML, …)"), extensions: TEXT_DOC_EXTS },
   { name: N_("Videos"), extensions: VIDEO_EXTS },
-  { name: N_("Music and recordings"), extensions: AUDIO_EXTS },
+  AUDIO_FILTER,
   { name: "OpenFini documents", extensions: ["ofini"] },
   { name: N_("Photoshop (PSD, PSB)"), extensions: ["psd", "psb"] },
   { name: "InDesign (IDML)", extensions: ["idml"] },

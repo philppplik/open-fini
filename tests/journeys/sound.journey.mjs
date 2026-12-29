@@ -38,7 +38,7 @@ export const journeys = [
       await j.shot("card");
       const before = await j.eval(model);
       await j.click(".of-labscard sl-button[variant=primary]");
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 4, "the song after turning the studio on");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 4, "the song after turning the studio on");
       j.equal(await j.eval(model), before, "opening changes nothing");
     },
   },
@@ -51,19 +51,19 @@ export const journeys = [
       await j.until(() => document.querySelectorAll(".of-sound-start__card").length === 3, "the start screen");
       await j.shot("start");
       await j.click('[data-start="song"]');
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 4, "four tracks");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 4, "four tracks");
       j.equal(await j.eval(() => [document.querySelectorAll(".of-sound-coming").length, !!document.querySelector(".of-sound-transport__note")]), [0, false], "no placeholders, and no note about missing sound");
       const first = await j.eval(model);
-      await j.click(".of-sound-tracks [role=option]");
+      await j.click(".of-sound-tracks .of-sound-row__name");
       await j.until(() => document.querySelector(".of-sound-details__name"), "the details");
       await j.shot("song");
       // a track with notes instead of drums has rows by pitch, without mute and solo
-      await j.click(".of-sound-tracks [role=option]:nth-child(2)");
+      await j.click(".of-sound-tracks [role=row]:nth-child(2) .of-sound-row__name");
       await j.click("text=Schrittraster");
       await j.until(() => /^[A-G]#?\d$/.test(document.querySelector(".of-steps__name")?.textContent), "the notes of the bass");
-      await j.click(".of-sound-tracks [role=option]");
+      await j.click(".of-sound-tracks .of-sound-row__name");
       await j.run("sound.track.duplicate");
-      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=option]").length === 5, "the copy");
+      await j.until(() => document.querySelectorAll(".of-sound-tracks [role=row]").length === 5, "the copy");
       await j.key("Mod+Z");
       j.equal(await j.eval(model), first, "undo brings back the same song");
       await j.key("Mod+Shift+Z");
@@ -124,6 +124,20 @@ export const journeys = [
       j.equal(await j.eval(model), before, "one undo takes the recording back");
 
       // a kit and a pattern from the panel, then a song
+      // listening to a pattern changes nothing; a second press ends it, and so does the song
+      const listen = (name) => j.eval((n) => [...document.querySelectorAll(".of-library__row")].find((r) => r.textContent.includes(n)).querySelector(".of-library__listen").click(), name);
+      const heard = () => j.eval(() => [...document.querySelectorAll(".of-library__row")].filter((r) => r.querySelector(".of-library__listen.active")).map((r) => r.querySelector("b").textContent));
+      const patterns = await j.eval(() => JSON.stringify(window.openfini.soundUI.model().patterns));
+      await listen("Open Doors");
+      j.equal(await heard(), ["Open Doors"], "it is heard");
+      j.equal(await j.eval(() => [window.openfini.soundUI.transport.playing, JSON.stringify(window.openfini.soundUI.model().patterns)]), [false, patterns], "the song stands still and is unchanged");
+      await j.eval(() => document.querySelector(".of-library__listen.active").scrollIntoView({ block: "center" }));
+      await j.shot("listening");
+      await listen("Open Doors");
+      j.equal(await heard(), [], "stopped");
+      await listen("Open Doors");
+      await j.eval(() => window.openfini.soundUI.transport.start());
+      j.equal(await heard(), [], "the song takes over");
       await j.eval(() => [...document.querySelectorAll(".of-library__item")].find((b) => /Open Doors/.test(b.textContent)).click());
       await j.until(() => window.openfini.doc.office.model.tempo[0].bpm === 124, "the pattern with its tempo");
       await j.run("sound.pattern.vary");
@@ -308,7 +322,7 @@ export const journeys = [
       const clips = () => JSON.stringify([window.openfini.doc.office.model, window.other.model].map((m) => [m.clips.c1.at, m.clips.c2.name]));
       await j.until(() => window.other.model.clips.c1.at === 3840, "my edit at the other person");
       j.equal(await j.eval(clips), '[[3840,"Theirs"],[3840,"Theirs"]]', "both edits are in both songs");
-      await j.until(() => [...document.querySelectorAll(".of-sound-clip")].some((c) => c.textContent === "Theirs"), "their edit on the screen");
+      await j.until(() => window.openfini.soundUI.timeline.clips("t2").some((x) => x.c.name === "Theirs"), "their edit on the screen");
       await j.eval(() => window.openfini.doc.undo());
       await j.until(() => window.other.model.clips.c1.at === 0, "my undo at the other person");
       j.equal(await j.eval(clips), '[[0,"Theirs"],[0,"Theirs"]]', "undo takes back only my step");

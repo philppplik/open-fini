@@ -18,6 +18,7 @@
 - [[Office Studio]]
 - [[Presentation App]]
 - [[Scene Studio]]
+- [[Sound Studio]]
 - [[Spreadsheet]]
 - [[Whiteboard]]
 

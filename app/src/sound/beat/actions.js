@@ -50,7 +50,7 @@ export function chooseKit(ws, kit) {
   if (!track) return;
   const beat = beatOf(ws);
   if (beat.instrument().preset !== kitPreset(kit)) beat.edit(kitOps(ws.model(), track, kit, t), N_("Choose Kit"));
-  if (!ws.transport.playing) ws.transport.start();
+  if (!ws.transport.active) ws.transport.start();
 }
 
 export function choosePattern(ws, preset) {
@@ -61,7 +61,7 @@ export function choosePattern(ws, preset) {
   if (!p) return;
   const alone = Object.keys(m.patterns).length === 1; // a beat on its own takes the tempo as well
   beat.edit([...patternOps(m, p.id, preset, { tempo: alone }), ...fitClip(ws, p.id, preset.pattern.len)], N_("Choose Pattern"));
-  if (!ws.transport.playing) ws.transport.start();
+  if (!ws.transport.active) ws.transport.start();
 }
 
 /** While a beat is one clip, the clip holds whole turns of the pattern: the loop would stumble otherwise. */
@@ -141,11 +141,12 @@ export async function makeSong(ws) {
     return ws.app.toast(err.message, "warning", 6000);
   }
   if (!made.ops.length) return ws.app.toast(t("There is no pattern to make a song from yet."), "neutral", 4000);
+  await beat.record(false, { quiet: true });
   beat.edit(made.ops, N_("Make a Song"));
   beat.set({ pattern: shown });
   ws.set({ clips: [] });
   await ws.transport.seek(0);
-  ws.app.toast(t("Your song has {n} bars: intro, verses, choruses and an end. One undo brings back the loop.", { n: made.bars }), "success", 6000);
+  ws.app.toast(t("Your song has {n} bars.", { n: made.bars }), "success", 5000, { label: t("Undo"), run: () => ws.app.run("edit.undo") });
 }
 
 export const canMakeSong = (ws) => {

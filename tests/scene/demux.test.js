@@ -133,3 +133,11 @@ test("reversing a video turns its linked sound; sound clips reverse on their own
   // the voice now covers composition time [1, 4): played backwards it is source [1, 4) of the 5 s range [1, 5)
   assert.ok(Math.abs(v.in - 1) < 1e-9 && Math.abs(v.dur - 3) < 1e-9, `in ${v.in} dur ${v.dur}`);
 });
+
+test("an ordinary MP4 from another program is read (H.264 and AAC, tests/fixtures/media)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const t = demuxVideo(new Uint8Array(await readFile(new URL("../fixtures/media/clip.mp4", import.meta.url))), "video/mp4");
+  assert.deepEqual([t.width, t.height, t.codec], [640, 360, "avc1.4d001e"]);
+  // where the two pictures of this film meet, the encoder wrote two frames with the same time
+  assert.ok(t.samples.length > 50 && t.samples[0].key && t.times.every((x, i) => !i || x >= t.times[i - 1]));
+});

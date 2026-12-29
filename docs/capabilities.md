@@ -20,11 +20,11 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Scene | 72 | 65 | 9 | 65 | 12 | 65 | 4 |
 | Proto | 92 | 34 | 8 | 34 | 15 | 43 | 15 |
 | World | 225 | 15 | 4 | 15 | 9 | 15 | 26 |
-| Sound | 12 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Sound | 53 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 82 | 69 | 44 | — | 18 | 34 | 29 |
-| **Total** | **1129** | **455** | **157** | — | **109** | **385** | **94** |
+| **Total** | **1170** | **455** | **157** | — | **109** | **385** | **94** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -38,7 +38,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 363 of 455.
 * Assistant tools no skill names: 123 of 455.
 * Size of all tool definitions together: about 106k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1129. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1170. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -151,7 +151,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 ### Sound
 
-* Commands, sound (12): `sound.export`, `sound.pattern.fill`, `sound.pattern.new`, `sound.pattern.vary`, `sound.play`, `sound.record`, `sound.song`, `sound.toStart`, `sound.track.delete`, `sound.track.drums`, `sound.track.duplicate`, `sound.track.pattern`
+* Commands, sound (53): `sound.automation`, `sound.automation.point`, `sound.clip.crossfade`, `sound.clip.duplicate`, `sound.clip.open`, `sound.clip.repeat`, `sound.clip.split`, `sound.copy`, `sound.cut`, `sound.delete`, `sound.export`, `sound.follow`, `sound.import`, `sound.loop`, `sound.loop.part`, `sound.loop.song`, `sound.marker`, `sound.marker.next`, `sound.marker.previous`, `sound.metronome`, `sound.mixer`, `sound.mixer.wide`, `sound.mute`, `sound.paste`, `sound.pattern.fill`, `sound.pattern.new`, `sound.pattern.vary`, `sound.play`, `sound.record`, `sound.rename`, `sound.restart`, `sound.rows.lower`, `sound.rows.taller`, `sound.section`, `sound.selectAll`, `sound.snap`, `sound.solo`, `sound.solo.clear`, `sound.song`, `sound.tap`, `sound.toStart`, `sound.track.audio`, `sound.track.bus`, `sound.track.delete`, `sound.track.down`, `sound.track.drums`, `sound.track.duplicate`, `sound.track.pattern`, `sound.track.up`, `sound.zoom.fit`, `sound.zoom.in`, `sound.zoom.out`, `sound.zoom.selection`
 * Assistant tools (0): none
 * Skills (0): none
 * Assistant tools not offered over MCP (0): none
