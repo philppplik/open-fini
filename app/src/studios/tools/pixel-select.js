@@ -108,6 +108,7 @@ export function installAnts(app) {
     const view = st.view;
     const page = st.page;
     const list = contoursFor(st);
+    const [mx, my] = st.maskShift || [0, 0]; // while the selection is being moved
     const off = (performance.now() / 70) % 8;
     ctx.save();
     ctx.lineWidth = 1;
@@ -115,7 +116,7 @@ export function installAnts(app) {
     for (const c of list) {
       const p = c.points;
       for (let i = 0; i < p.length; i += 2) {
-        const [x, y] = view.toScreen(p[i] + page.x, p[i + 1] + page.y);
+        const [x, y] = view.toScreen(p[i] + page.x + mx, p[i + 1] + page.y + my);
         if (i) ctx.lineTo(Math.round(x) + 0.5, Math.round(y) + 0.5);
         else ctx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5);
       }

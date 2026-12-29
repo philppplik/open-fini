@@ -16,9 +16,35 @@ function actionButton(app, id, extra = {}) {
 export function createContextBar(app) {
   const el = h("div.of-contextbar", { role: "toolbar", "aria-label": t("Context") });
   let sig = "";
+  let form = null; // the options of the tool
+  let more = null; // the menu for options that do not fit
+
+  /** Options that belong to another one (`when: {ratio: "custom"}`) show only while they have an effect. */
+  function syncOptions(id) {
+    const values = app.toolOptions(id);
+    form.update(values);
+    for (const f of form.fields) if (f.when) f.el.hidden = !Object.entries(f.when).every(([k, v]) => values[k] === v);
+    fit();
+  }
+
+  /** Moves the last options into a menu until the rest fits: the buttons of the tool are never cut off. */
+  function fit() {
+    if (!form || !el.clientWidth || more.dd.open) return;
+    form.append(...more.box.children);
+    more.dd.hidden = true;
+    const kids = [...form.children].filter((c) => !c.hidden);
+    while (el.scrollWidth > el.clientWidth && kids.length) {
+      more.dd.hidden = false;
+      more.box.prepend(kids.pop());
+    }
+  }
+  const sizes = new ResizeObserver(fit); // of the bar, and of its content once the lists have drawn themselves
 
   function build() {
     empty(el);
+    form = null;
+    sizes.disconnect();
+    sizes.observe(el);
     if (app.studio === "vibe" || app.studio === "office") return; // these workspaces have no context bar content
     if (app.studio === "code") {
       // the Code studio brings its own toolbar (views, page, breakpoints, zoom)
@@ -42,12 +68,13 @@ export function createContextBar(app) {
       left.append(h("span.of-contextbar__title", t(Cls.label)));
       const options = Cls.getOptions ? Cls.getOptions(app.studio) : Cls.options;
       if (options?.length) {
-        left.append(
-          buildControls(options, app.toolOptions(Cls.id), {
-            onInput: (k, v) => app.setToolOption(Cls.id, k, v),
-            onChange: (k, v) => app.setToolOption(Cls.id, k, v),
-          }),
-        );
+        const set = (k, v) => app.setToolOption(Cls.id, k, v);
+        form = buildControls(options, app.toolOptions(Cls.id), { onInput: set, onChange: set });
+        const box = h("div.of-form.of-contextbar__more");
+        const dd = h("sl-dropdown", { hoist: true, distance: 6, hidden: true }, h("sl-button", { slot: "trigger", size: "small", caret: true }, t("More options")), h("div.of-popover", box));
+        dd.addEventListener("sl-after-hide", (e) => e.target === dd && fit());
+        more = { dd, box };
+        left.append(form, dd);
       }
       const custom = tool.contextBar?.();
       if (custom) left.append(custom);
@@ -79,6 +106,7 @@ export function createContextBar(app) {
     }
     el.append(right);
     refreshStates();
+    if (form) syncOptions(Cls.id), sizes.observe(left);
   }
 
   function actionButtonToggle(app2, id, icon) {
@@ -107,6 +135,7 @@ export function createContextBar(app) {
 
   for (const ev of ["studio", "tool", "selection", "doc", "codeui"]) app.on(ev, () => maybeBuild(false));
   app.on("contextbar", () => maybeBuild(true));
+  app.on("toolopts", ({ id }) => form && id === app.tool?.id && syncOptions(id));
   app.on("docchange", () => refreshStates());
   maybeBuild(true);
   return { el, rebuild: () => maybeBuild(true) };

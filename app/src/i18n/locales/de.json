@@ -3214,7 +3214,6 @@
   "Auto Contrast": "Auto-Kontrast",
   "Auto Levels": "Auto-Tonwertkorrektur",
   "Auto White Balance": "Automatischer Weißabgleich",
-  "Photo Edits": "Fotobearbeitung",
   "Reduce Noise": "Rauschen reduzieren",
   "Refers to": "Bezieht sich auf",
   "Remove Background": "Hintergrund entfernen",
@@ -12960,5 +12959,13 @@
   "The values of the table for Excel, Numbers and other programs, without its design.": "Die Werte der Tabelle für Excel, Numbers und andere Programme, ohne ihre Gestaltung.",
   "This element was made by a script. It has no place in the code of the page.": "Dieses Element hat ein Skript erzeugt. Im Code der Seite gibt es keine Stelle dafür.",
   "This element was made by a script. The code shows the element it is in.": "Dieses Element hat ein Skript erzeugt. Der Code zeigt das Element, in dem es liegt.",
-  "This element was made by a script. The code shows the element it was copied from.": "Dieses Element hat ein Skript erzeugt. Der Code zeigt das Element, von dem es kopiert wurde."
+  "This element was made by a script. The code shows the element it was copied from.": "Dieses Element hat ein Skript erzeugt. Der Code zeigt das Element, von dem es kopiert wurde.",
+  "Move Selected Pixels": "Ausgewählte Pixel verschieben",
+  "Move Selection": "Auswahl verschieben",
+  "Refine selection": "Auswahl verfeinern",
+  "The layer now has {w} × {h} px and keeps its size in the document. Document ▸ Resize makes the document larger.": "Die Ebene hat jetzt {w} × {h} px und behält ihre Größe im Dokument. Mit Dokument ▸ Dokumentgröße ändern wird das Dokument größer.",
+  "This layer is locked.": "Diese Ebene ist gesperrt.",
+  "Applying the transform…": "Transformation wird angewendet…",
+  "Already aligned.": "Schon ausgerichtet.",
+  "Edit adjustment": "Korrektur bearbeiten"
 }
