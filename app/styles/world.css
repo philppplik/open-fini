@@ -1,7 +1,7 @@
 /* OpenFini — World Studio (Labs preview): the 3D viewport with its toolbar, and the Outliner, Properties, Scene and
    Assets panels. The scene itself is drawn by the GPU canvas and the overlay canvas (world/view.js). */
 
-.of-layout[data-studio="world"] { --of-tools-w: 0px; grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h); }
+.of-layout[data-studio="world"] { --of-tools-w: 0px; --of-context-row: 0px; }
 .of-layout[data-studio="world"] :is(.of-toolbox, .of-contextbar, .cv, .of-codearea, .of-codeside-host, .of-officearea, .of-scenearea, .of-vibearea, .of-welcome) { display: none !important; }
 .of-layout[data-studio="world"] .of-worldarea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="world"] :is(.of-status__range, .of-status__zoom, .of-status__right .of-ibtn) { display: none; }

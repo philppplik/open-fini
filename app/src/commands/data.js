@@ -1,14 +1,12 @@
 // Table and chart commands (Layout studio): insert, edit rows / columns / cells, import / export CSV, flow across
 // pages, chart data. The heavy UI (dialogs, panel) is loaded on first use.
-import { t } from "../i18n/index.js";
-import { downloadName } from "../core/util.js";
+import { t, N_ } from "../i18n/index.js";
 import { pick } from "../engine/hit.js";
 import { toLocal } from "../core/transform.js";
 import { isTable, isChart } from "../core/data-nodes.js";
 import * as A from "../core/table-actions.js";
 import { cellAt } from "../engine/layout/table-render.js";
 import { originOf, looksTabular, parseTextMatrix, tableToCSV, expandRect } from "../engine/layout/table-model.js";
-import { platform } from "../platform/index.js";
 
 // a table or chart node needs a design page; documents of Office have their own commands (office.insertTable, office.insertChart)
 const hasDoc = (a) => !!a.doc && !a.doc.office;
@@ -59,10 +57,13 @@ export function registerDataCommands(app) {
   def("table.exportCSV", "Export Table as CSV…", async (a) => {
     const node = A.activeTable(a);
     if (!node) return;
-    const text = tableToCSV(node, { mode: "values" });
-    const bytes = new TextEncoder().encode(`﻿${text}\n`);
-    const r = await platform.saveFile({ suggestedName: downloadName(node.name || "table", "csv"), bytes, mime: "text/csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
-    if (r) a.toast(t("Exported the table to {name}.", { name: r.name }), "success");
+    const { askExport } = await import("../ui/export-ask.js");
+    askExport(a, {
+      title: N_("Export Table as CSV"),
+      name: node.name || "table",
+      formats: [{ id: "csv", label: "CSV", ext: "csv", mime: "text/csv", hint: N_("The values of the table for Excel, Numbers and other programs, without its design.") }],
+      make: async () => ({ bytes: new TextEncoder().encode(`\uFEFF${tableToCSV(node, { mode: "values" })}\n`) }),
+    });
   }, { enabled: hasTable });
 
   def("chart.editData", "Edit Chart Data…", async (a) => (await dialogs()).chartDataDialog(a, a.selection[0]), { enabled: hasChart });

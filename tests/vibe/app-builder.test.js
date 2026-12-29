@@ -145,7 +145,7 @@ test("the compact tool list shows the App builder and the Code tools while an ap
   s.on("propose", (p) => p.resolve(null));
   vibeStore.settings.compactTools = true;
   try {
-    await send("Draw a circle", "Done.");
+    await send("Draw a circle", "How large?");
     await send("Build a to-do app", [PLAN], "What should be different?");
   } finally {
     vibeStore.settings.compactTools = false;

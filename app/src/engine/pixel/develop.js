@@ -8,7 +8,7 @@
 // are skipped, and an all-default parameter set returns the image untouched.
 
 import { clamp, clamp01, smoothstep } from "./image.js";
-import { rgbToHsl, hslToRgb, HSL_OUT, RGB_OUT, SRGB_TO_LINEAR, linearToSrgb, encodeSrgbFast } from "./color.js";
+import { HUE_BANDS, rgbToHsl, hslToRgb, HSL_OUT, RGB_OUT, SRGB_TO_LINEAR, linearToSrgb, encodeSrgbFast } from "./color.js";
 import { gaussianBlurPlane, guidedFilter, guidedFilterSelf, transposePlane } from "./blur.js";
 import { gaussianTable } from "./fx-detail.js";
 import { buildCurveFloat, whiteBalanceGains } from "./adjustments.js";
@@ -256,17 +256,6 @@ function clarityStage(P, w, h, amount, sigma) {
   }
 }
 
-const HSL_BANDS = [
-  ["red", 0],
-  ["orange", 30],
-  ["yellow", 60],
-  ["green", 120],
-  ["aqua", 180],
-  ["blue", 240],
-  ["purple", 270],
-  ["magenta", 300],
-];
-
 function colorStage(P, n, vibrance, saturation, bands, skip) {
   const { R, G, B } = P;
   const v = vibrance / 100;
@@ -312,10 +301,10 @@ function colorStage(P, n, vibrance, saturation, bands, skip) {
       if (cw > 0) {
         // locate hue between two band centers
         let k0 = 0;
-        for (let q = 0; q < 8; q++) if (hue >= HSL_BANDS[q][1]) k0 = q;
+        for (let q = 0; q < 8; q++) if (hue >= HUE_BANDS[q][1]) k0 = q;
         const k1 = (k0 + 1) % 8;
-        const h0 = HSL_BANDS[k0][1];
-        const h1 = k0 === 7 ? 360 : HSL_BANDS[k1][1];
+        const h0 = HUE_BANDS[k0][1];
+        const h1 = k0 === 7 ? 360 : HUE_BANDS[k1][1];
         const t = (hue - h0) / (h1 - h0);
         const dh = bh[k0] + (bh[k1] - bh[k0]) * t;
         const ds = bs[k0] + (bs[k1] - bs[k0]) * t;
@@ -469,7 +458,7 @@ function developApply(img, p, ctx) {
   {
     const hue = new Float64Array(8), sat = new Float64Array(8), lum = new Float64Array(8);
     let any = false;
-    HSL_BANDS.forEach(([name], i) => {
+    HUE_BANDS.forEach(([name], i) => {
       const cap = name[0].toUpperCase() + name.slice(1);
       hue[i] = (clamp(p["hsl" + cap + "Hue"] || 0, -100, 100) / 100) * 30;
       sat[i] = clamp(p["hsl" + cap + "Sat"] || 0, -100, 100) / 100;
@@ -542,7 +531,7 @@ function developControls() {
   g("Presence", range("vibrance", "Vibrance", -100, 100, 0));
   g("Presence", range("saturation", "Saturation", -100, 100, 0));
   g("Tone Curve", { key: "toneCurve", label: "Tone Curve", type: "curve", default: [[0, 0], [1, 1]] });
-  for (const [name] of HSL_BANDS) {
+  for (const [name] of HUE_BANDS) {
     const cap = name[0].toUpperCase() + name.slice(1);
     g("HSL " + cap, range("hsl" + cap + "Hue", "Hue", -100, 100, 0));
     g("HSL " + cap, range("hsl" + cap + "Sat", "Saturation", -100, 100, 0));

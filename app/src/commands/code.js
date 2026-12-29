@@ -39,12 +39,11 @@ export function registerCodeCommands(app) {
   def("code.previewFile", "Preview File…", () => import("../ui/code/local-preview.js").then((m) => m.previewFileDialog(app)), { enabled: () => true, icon: "eye" });
   const tex = (a) => live(a) && /\.(tex|latex)$/i.test(a.codeUI.editors.active || "");
   def("code.latexCompile", "Compile LaTeX", () => ws().docPreview.compile(), { enabled: tex, icon: "file-earmark-pdf" });
-  def("code.latexExportPdf", "Export LaTeX as PDF…", () => ws().docPreview.compile({ save: true }), { enabled: tex, icon: "file-earmark-arrow-down" });
+  def("code.latexExportPdf", "Export LaTeX as PDF…", () => ws().docPreview.exportPdf(), { enabled: tex, icon: "file-earmark-arrow-down" });
   def("code.measure", "Measure Tool", () => {
     if (ws().view === "code") ws().setView("split");
     ws().preview.setMeasure(!ws().preview.measuring);
   }, { shortcut: "M", checked: (a) => !!a.codeUI?.preview?.measuring, icon: "rulers" });
-  def("code.previewScrollbar", "Show Scrollbar in the Preview", () => ws().preview.setScrollbar(!ws().preview.showScrollbar), { checked: (a) => !!a.codeUI?.preview?.showScrollbar, icon: "layout-sidebar-inset-reverse" });
   def("code.rulers", "Show Rulers and Breakpoint Markers", () => ws().preview.setRulers(!ws().preview.rulersOn), { checked: (a) => a.codeUI?.preview?.rulersOn !== false, icon: "rulers" });
   def("code.viewportRotate", "Rotate Preview (Swap Width and Height)", () => ws().preview.rotate(), { icon: "arrow-repeat" });
   for (const [id, label, icon] of [["codeLeft", t("Split Layout: Code Left, Preview Right"), "layout-sidebar"], ["codeRight", t("Split Layout: Preview Left, Code Right"), "layout-sidebar-inset-reverse"], ["codeTop", t("Split Layout: Code Above, Preview Below"), "layout-text-window"], ["codeBottom", t("Split Layout: Preview Above, Code Below"), "layout-text-window-reverse"]]) {
@@ -72,7 +71,7 @@ export function registerCodeCommands(app) {
   def("code.libraries", "Libraries…", () => import("../ui/code/libraries-ui.js").then((m) => m.openLibrariesDialog(ws())), { icon: "stack" });
   def("code.showLibraries", "Show Libraries", () => ws().showSide("libs"), { icon: "stack" });
   const docKind = (a) => live(a) && !!a.codeUI.documentKind;
-  def("code.docExportHtml", "Document: Export Preview as HTML Page", () => ws().docPreview.exportToProject(), { enabled: docKind, icon: "code-slash" });
+  def("code.docExportHtml", "Document: Export Preview as HTML Page…", () => ws().docPreview.exportToProject(), { enabled: docKind, icon: "code-slash" });
   def("code.docPrint", "Document: Print or Save Preview as PDF", () => ws().docPreview.print(), { enabled: docKind, icon: "file-earmark-text" });
   def("code.docSave", "Document: Save This File to Your Computer…", () => ws().docPreview.saveSource(), { enabled: docKind, icon: "download" });
   def("code.buildMarkdownSite", "Build Pages from Markdown (content/ and layouts/)", () => import("../ui/code/mdsite.js").then((m) => m.buildNow(ws(), { toast: true })), { icon: "journal-text", enabled: (a) => live(a) && a.codeUI.web.paths.some((p) => p.startsWith("content/")) });

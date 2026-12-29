@@ -1,6 +1,6 @@
 /* OpenFini — Sound Studio (Labs preview): transport, timeline and panels. */
 
-.of-layout[data-studio="sound"] { --of-tools-w: 0px; grid-template-rows: var(--of-bar-h) var(--of-tabs-h) 0 minmax(0, 1fr) var(--of-dockb-h, 0px) var(--of-status-h); }
+.of-layout[data-studio="sound"] { --of-tools-w: 0px; --of-context-row: 0px; }
 .of-layout[data-studio="sound"] :is(.of-toolbox, .of-contextbar, .cv, .of-codearea, .of-codeside-host, .of-officearea, .of-scenearea, .of-protoarea, .of-worldarea, .of-vibearea, .of-welcome) { display: none !important; }
 .of-layout[data-studio="sound"] .of-soundarea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="sound"] :is(.of-status__range, .of-status__zoom, .of-status__right .of-ibtn) { display: none; }
