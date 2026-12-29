@@ -228,6 +228,28 @@ export const CASES = {
     await w.b.do("add", "b14");
     return verify(w, { "Ada's work": has("a14"), "Ben's work": has("b14"), "Cleo's work": has("c1") }, [w.a, w.b, w.c]);
   },
+  "a counter that jumps wins nothing": async (w) => {
+    const base = w.studio === "sheet" ? "office" : "tree";
+    await w.a.do("add", "a41");
+    await w.room.settle();
+    // Ben's app sends a change with a counter near the end of the numbers, past its own code
+    await w.b.eval(async (id, kind) => {
+      const { session } = window.openfini.collab;
+      const b = (await window.openfini.collab.live()).bindings.get(id);
+      if (kind === "tree") await session.op({ doc: id, kind, ops: [{ o: "set", id: [...b.crdt.entries.keys()].find((k) => b.crdt.entry(k).props.get("name")?.v === '"a41"'), f: "name", v: "taken", c: 2 ** 47 }] });
+      else {
+        const [k, e] = Object.entries(b.sync.crdt.toJSON().map).at(-1);
+        await session.op({ doc: id, kind, ops: [{ k, v: e.v, c: 2 ** 47, s: session.id }] });
+      }
+    }, w.room.doc, base);
+    await sleep(800);
+    const far = await w.a.eval(async (id, kind) => {
+      const b = (await window.openfini.collab.live()).bindings.get(id);
+      return (kind === "tree" ? b.crdt.lamport : b.sync.crdt.clock) > 1e6;
+    }, w.room.doc, base);
+    await w.a.do("change", "a41", "red");
+    return [...(far ? ["Ada's counter jumped"] : []), ...(await verify(w, { "Ada's next change": is("a41", "v", "red") }))];
+  },
   "the host leaves": async (w) => {
     await w.a.eval(() => window.openfini.collab.leave(true));
     await sleep(500);

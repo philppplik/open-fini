@@ -22,8 +22,9 @@
 //   .implicit(ch, sender)                     a file of an older version, which sends the text only
 //   .channelFor(path)  .contested(ch)  .toJSON()  static fromJSON(json, site, versions)
 import { checkShared, foldPath, freePath } from "./shared-path.js";
+import { CLOCK_JUMP, inReach } from "./clock.js";
 
-export const FILE_LIMITS = Object.freeze({ files: 2000, entries: 10_000, fileBytes: 25 * 1024 * 1024, totalBytes: 200 * 1024 * 1024, jump: 100_000, clock: 2 ** 48, seen: 256 });
+export const FILE_LIMITS = Object.freeze({ files: 2000, entries: 10_000, fileBytes: 25 * 1024 * 1024, totalBytes: 200 * 1024 * 1024, jump: CLOCK_JUMP, clock: 2 ** 48, seen: 256 });
 
 const FIELDS = { add: ["f", "p"], mv: ["f", "p"], bin: ["f", "p", "mime", "size", "sha"], del: ["f", "seen"], dir: ["p", "on"] };
 const SITE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -121,8 +122,7 @@ export class FileTree {
 
   /** Applies a validated op of `sender`. Null when it was known or older than what is there. */
   apply(op, sender) {
-    // a counter far ahead of ours would win for good; honest members never jump, because every op they see moves theirs
-    if (op.c > this.clock + FILE_LIMITS.jump) fail("the clock is far ahead");
+    if (!inReach([op.c], this.clock)) fail("the clock is far ahead");
     if (op.f && !this.files.has(op.f)) {
       if (this.files.size >= FILE_LIMITS.entries) fail("too many files");
       if ((op.o === "add" || op.o === "bin") && this.count() >= FILE_LIMITS.files) fail("too many files");

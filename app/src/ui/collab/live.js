@@ -42,6 +42,7 @@ import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
 import { RecentWrites, mapOffset, rebaseValue } from "../../collab/merge3.js";
 import { compareBack } from "../../collab/reconnect.js";
 import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
+import { inReach } from "../../collab/clock.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
 import { paraText } from "../../engine/office/model.js";
 import { plainText } from "../../engine/layout/text-model.js";
@@ -445,6 +446,15 @@ class LiveManager {
     if (doc.office && pend.mode !== "copy") await loadAdapter(doc); // the binding needs the app's adapter
     if (doc.web) doc.web.gitFiles = null; // the data of version control is never shared
     if (doc.web && pend.mode !== "copy") await learnFiles(doc.web);
+    const known = this.bindings.get(doc.id);
+    if ((pend.mode === "resync" || pend.mode === "catch-up") && known && !known.follows(state)) {
+      // with such a counter the others would refuse everything I write from now on: somebody else is asked
+      log.warn("collab", "Refused a live state: its counter is far ahead");
+      this.behind.set(doc.id, (this.behind.get(doc.id) || new Set()).add(pend.from));
+      for (const m of pend.buffer) known.receive(m.sender, m.msg);
+      this.#catchUp();
+      return this.changed();
+    }
     if (pend.mode === "resync") {
       const b = this.bindings.get(doc.id);
       b?.replaceState(doc, state);
@@ -787,6 +797,9 @@ class TreeBinding extends BaseBinding {
   stateJSON() {
     return this.crdt.toJSON();
   }
+  counters(state) {
+    return [[state?.l, this.crdt.lamport]];
+  }
 
   flush() {
     clearTimeout(this.timer);
@@ -969,6 +982,7 @@ class TreeBinding extends BaseBinding {
       log.warn("collab", `Rejected a live edit: ${e.message}`);
       return;
     }
+    if (sender !== this.site && !inReach(ops.map((op) => op.c), this.crdt.lamport)) return void log.warn("collab", "Rejected a live edit: the clock is far ahead");
     this.flush(); // my pending edits first, so the diff base stays exact
     const changed = new Set();
     const lost = [];
@@ -1107,6 +1121,9 @@ class OfficeBinding extends BaseBinding {
   stateJSON() {
     return this.sync.stateJSON();
   }
+  counters(state) {
+    return [[state?.clock, this.sync.crdt.clock]];
+  }
 
   places() {
     const { map } = this.sync.stateJSON();
@@ -1161,6 +1178,7 @@ class OfficeBinding extends BaseBinding {
       }
     }
     if (!ops.length) return;
+    if (sender !== this.site && !inReach(ops.map((op) => op.c), this.sync.crdt.clock)) return void log.warn("collab", "Rejected a live edit: the clock is far ahead");
     this.flush();
     const r = this.sync.remote(ops, this.doc.office.model, { site: sender, merge: this.canEdit && !this.replaying });
     this.send({ doc: this.doc.id, kind: "office" }, r.ops);
