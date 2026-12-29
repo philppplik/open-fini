@@ -28,7 +28,7 @@ const status = (state, more = {}) => ({ state, progress: { ms: 65000, steps: 3 }
 const now = { text: "Placing the headline", step: "Step 1 of 3" };
 
 test("the state line: what happens, and an honest word after a silence", () => {
-  assert.deepEqual(lineOf({ status: status("calling"), now }), { tone: "work", text: "Placing the headline", more: "Step 1 of 3", time: "1:05", hint: "", act: null });
+  assert.deepEqual(lineOf({ status: status("calling"), now }), { tone: "work", text: "Placing the headline", more: "Step 1 of 3", time: "1:05", hint: "", act: null, other: false });
   assert.equal(lineOf({ status: status("thinking"), now, quiet: 5000 }).hint, "");
   assert.match(lineOf({ status: status("thinking"), now, quiet: 25000 }).hint, /^Quiet for 0:25/);
   assert.match(lineOf({ status: status("thinking"), now, quiet: 100000 }).hint, /^Nothing heard .* 1:40/);

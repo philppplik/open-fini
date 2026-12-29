@@ -38,6 +38,8 @@ import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
 import { RunControl, levelOf } from "./run-control.js";
 import { effectOf } from "./claims.js";
+import { isFree, noteSpeed } from "./service-limits.js";
+import { sleep } from "../ai/util.js";
 import { MessageQueue } from "./message-queue.js";
 import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
@@ -163,6 +165,27 @@ export class VibeSession extends Emitter {
   }
   retryNow() {
     this.control?.retryNow();
+  }
+
+  /** Another model for this chat, also in the middle of a job: what is done stays, and the job goes on with the new one. */
+  async switchModel({ providerId, model }) {
+    this.switching = this.running ? model : ""; // the chat then says "goes on with", not "stopped"
+    this.abort();
+    try {
+      while (this.running || this.starting) await sleep(20);
+    } finally {
+      this.switching = "";
+    }
+    this.setOverrides({ activeProvider: providerId, model });
+    if (this.chat.run?.canContinue) await this.continueRun();
+  }
+
+  /** A program on this computer may have to load the model first: that can take minutes, and the person is told so. */
+  #tellLoading(provider, model) {
+    const { asked } = this.status_;
+    provider.isLoaded?.(model).then((yes) => {
+      if (!yes && this.status_.asked === asked) this.status_.progress({ loading: true });
+    }, () => {}); // the request itself says what is wrong
   }
 
   /** "Now": the model reads the message at its next step. Without a run it is sent at once. */
@@ -891,6 +914,7 @@ export class VibeSession extends Emitter {
       return !!effectOf(byName.get(name), name);
     };
     this.blind = () => provider.sees?.(model) === false;
+    const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(vibeStore.provider(providerId)?.baseUrl || "");
     const control = (this.control = new RunControl({
       status: this.status_,
       settings: s,
@@ -904,10 +928,11 @@ export class VibeSession extends Emitter {
       facts: () => this.#facts(tools),
       canList: () => byName.has("task_ledger") && (!small || small.names.has("task_ledger")) && (!this.restrict || this.restrict.has("task_ledger")),
       quick: this.hidden,
+      model,
       prices: s.runCost > 0 ? await this.#prices(provider, model) : null,
-      local: /^https?:\/\/(localhost|127\.|\[::1\])/i.test(vibeStore.provider(providerId)?.baseUrl || ""),
+      local,
     }));
-    this.status_.progress({ limits: control.limits, points: settled(this.chat.ledger) });
+    this.status_.progress({ who: { model, local }, limits: control.limits, points: settled(this.chat.ledger) });
     const lists = small ? null : this.#advertise(s);
     const startedIn = this.#context();
     let instructions = system;
@@ -922,6 +947,8 @@ export class VibeSession extends Emitter {
       runLog?.event(ev);
       control.event(ev, kindOf, effect);
       this.status_.event(ev);
+      if (local && (ev.type === "step" || ev.type === "request")) this.#tellLoading(provider, model);
+      if (ev.type === "timing" && providerId !== "demo" && !glue) noteSpeed(providerId, model, ev);
       if (LIVE_TYPES.has(ev.type)) this.#keepLive(ev);
       const was = this.activity;
       if (ev.type === "model_limit") this.#tellLimit(ev);
@@ -958,7 +985,8 @@ export class VibeSession extends Emitter {
         budget,
         prefix,
         signal,
-        settings: { maxConcurrent: s.maxAgents ?? 3, maxSteps: s.agentSteps ?? 40, budgetSteps: s.agentBudgetSteps ?? 400, budgetTokens: s.agentBudgetTokens ?? 6000000 },
+        // free models refuse requests that come at the same time
+        settings: { maxConcurrent: isFree(agentModel) ? 1 : s.maxAgents ?? 3, maxSteps: s.agentSteps ?? 40, budgetSteps: s.agentBudgetSteps ?? 400, budgetTokens: s.agentBudgetTokens ?? 6000000 },
         onEvent: emitEvent,
         approve,
         guideFor: (st) => ai.studioGuide(st),

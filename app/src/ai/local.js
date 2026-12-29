@@ -94,6 +94,7 @@ export const keepGraphics = (graphics, processor) => graphics > processor * 1.2;
  */
 export function createLocalProvider({ core = tauriCore(), onStart, slow = SLOW } = {}) {
   if (!core) throw new Error(t("Models on this device need the OpenFini desktop app."));
+  let starting = false;
   const send = async (_url, init = {}) => {
     const modelId = JSON.parse(init.body).model;
     const body = localBody(init.body);
@@ -101,7 +102,8 @@ export function createLocalProvider({ core = tauriCore(), onStart, slow = SLOW }
     let timer;
     const event = (m) => {
       clearTimeout(timer);
-      if (m.type !== "starting" || !onStart) return;
+      starting = m.type === "starting";
+      if (!starting || !onStart) return;
       onStart(false);
       timer = setTimeout(() => onStart(true), slow * 1000);
     };
@@ -112,6 +114,7 @@ export function createLocalProvider({ core = tauriCore(), onStart, slow = SLOW }
       return refusal(e.message, "local_model");
     } finally {
       clearTimeout(timer);
+      starting = false;
     }
     if (res.ok) return res;
     const text = await res.text();
@@ -126,6 +129,8 @@ export function createLocalProvider({ core = tauriCore(), onStart, slow = SLOW }
     embed: undefined,
     listModels: async () => (await state()).models.filter((m) => m.installed).map((m) => ({ id: m.id, name: m.name, context: m.context || undefined, vision: false })),
     contextOf: async (id) => (await state()).models.find((m) => m.id === id)?.context || USEFUL_CONTEXT,
+    /** The engine says that it starts a model only after a request has come. */
+    isLoaded: () => new Promise((r) => setTimeout(() => r(!starting), 1000)),
     /** Writes a fixed number of tokens; resolves with the speed in tokens per second, as the engine measured it. */
     async trial(model, { signal } = {}) {
       const ask = async (n) => {
