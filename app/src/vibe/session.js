@@ -838,8 +838,12 @@ export class VibeSession extends Emitter {
     const small = vibeStore.provider(providerId)?.preset === "openfini-local" ? (await import("../ai/local.js")).planFor(tools, this.#context(), await (await this.providerFor(providerId)).contextOf(model), TOOL_GROUPS, this.#appPrompts().join("").length) : null;
     this.lean = !small && this.#isSmall(s, text, goingOn);
     if (this.lean || small) {
-      const open = await openNow(app, text);
-      if (open) userMsg.open = small ? open.slice(0, 2400) : open;
+      const on = new Set(tools.map((x) => x.name));
+      const open = vibeStore.settings.sendOpen === false ? "" : await openNow(app, text, (name) => on.has(name));
+      if (open) {
+        userMsg.open = small ? open.slice(0, 2400) : open;
+        this.emit("open", userMsg); // the chat says what went along
+      }
     }
     const jobNote = goingOn && hasContent(this.chat.ledger) ? ledgerText(this.chat.ledger) : earlier ? `${ledgerText(earlier, { title: "An earlier job of this chat that was not finished" })}\nThe user has written something new. Go on with the earlier job only when they ask for it.` : "";
     this.jobNote = small ? jobNote.slice(0, 1200) : jobNote;
@@ -965,7 +969,7 @@ export class VibeSession extends Emitter {
         provider,
         model,
         system: () => (turns === 1 ? instructions : this.#systemPrompt(ai, s, mem.selected)), // later turns: the app is open now
-        messages: withOpen(this.chat.messages),
+        messages: withOpen(this.chat.messages, vibeStore.settings.sendOpen !== false),
         tools: ordered,
         ...control.hooks(),
         onFailure,

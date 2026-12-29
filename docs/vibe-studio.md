@@ -246,6 +246,11 @@ A wrong guess costs one request. The full instructions and the longer list come 
 for a tool or a skill, calls one that is not listed, a call fails, the work moves to another studio, you send a message in between, or
 six steps were not enough.
 
+**What is sent along.** Only when the request is about the document ("What is the capital of France?" takes nothing along): the open page,
+the selection, up to 24 layers, and the open comments when you mention them. The chat shows it under your message ("Sent along: index.html, 1 comment"), word for
+word when you open it. Files that usually hold keys or passwords are never sent this way, not even a line that a comment points at. If you switched a reading
+tool off, what it would read is not sent along either. *Settings ▸ Artificial intelligence ▸ Tools ▸ Send along what is open* turns all of it off.
+
 The safety rules are the same in the short and in the long instructions (`tests/ai/safety-rules.test.js`).
 
 *Settings ▸ Artificial intelligence ▸ Tools* shows the groups. **When needed** is the normal choice, **Always** sends a group with every

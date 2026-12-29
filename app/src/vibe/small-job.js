@@ -3,6 +3,7 @@
 // Whatever it does not know is large. And a wrong guess costs one request: `outgrown` ends the small job at the first sign.
 //
 //   isSmallJob(text) → boolean
+//   aboutDocument(text) → boolean     it is about what is open, so the page or the comments may go along (tools/open-now.js)
 //   outgrown(event, { listed, known }) → boolean      an event of the agent loop (ai/agent.js) says that more is needed
 import { isBigJob } from "./completion.js";
 
@@ -45,6 +46,14 @@ export function isSmallJob(text) {
   if (!s || s.length > MAX || s.includes("\n") || isBigJob(s) || NOT_SMALL.test(s)) return false;
   if ((s.match(/,|;|\band\b|\bund\b/gi) || []).length > 2) return false;
   return PLAIN.test(s) || QUESTION.test(s);
+}
+
+/** Things a document has, or "make this blue": general knowledge, small talk and other places have none of them. */
+const THING = /\b(page|site|headline|heading|title|text|paragraph|button|link|image|picture|logo|icon|box|shape|layer|circle|rectangle|line|frame|section|header|footer|menu|colou?r|font|background|border|spacing|margin|padding|comment|note|feedback|remark|thread|file|document|artboard|selection|element|card|column|row|star|arrow)s?\b|(?<!\p{L})(seiten?|überschrift\w*|titel|texte?s?|absatz|absätze|knopf|knöpfe|link|bild\w*|logo|symbol|kasten|kästchen|formen?|ebenen?|kreise?s?|rechtecke?s?|linien?|rahmen|abschnitt\w*|kopfzeile|fußzeile|menü|farben?|schrift\w*|hintergrund\w*|rand|abstand|abstände|kommentare?s?|anmerkung\w*|notiz\w*|hinweise?|datei\w*|dokument\w*|auswahl|elemente?s?|karten?|spalten?|zeilen?|stern\w*|pfeile?)(?!\p{L})/iu;
+const THIS = new RegExp(`\\b(make|color|colour)\\b.*\\b(it|this|that|these)\\b.*\\b(${COLORS}|${DEGREES})|(^|[^\\p{L}])(mach\\w*|färb\\w*)\\s+(es|das|dies\\w*|ihn|sie)(?!\\p{L}).*(${COLORS}|${DEGREES})`, "iu");
+export function aboutDocument(text) {
+  const s = String(text || "").split("\n\n[Vibe context]\n")[0].replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, "“…”");
+  return THING.test(s) || THIS.test(s);
 }
 
 /** Tools that look for more: another tool, a skill. Whoever calls them has too little. */

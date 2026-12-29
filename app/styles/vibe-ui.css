@@ -272,3 +272,4 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-vsteps__row[data-state="undone"] .of-vsteps__text, .of-vsteps__row[data-state="gone"] .of-vsteps__text { color: var(--of-text-dim); text-decoration: line-through; }
 .of-vsteps__note { flex: 1 0 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--of-text-dim); }
 .of-vsteps__note:empty { display: none; }
+.of-vsent .of-btn { margin-top: 6px; }

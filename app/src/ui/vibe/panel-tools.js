@@ -48,6 +48,10 @@ export function createToolsPanel(vs) {
       }
       builtin.append(h("div.of-vgrouprow", det, how));
     }
+    const along = h("sl-switch", { size: "small" }, tr("Send along what is open"));
+    along.checked = s.sendOpen !== false;
+    along.addEventListener("sl-change", () => vibeStore.saveSettings({ sendOpen: along.checked }));
+    el.append(h("div.of-vcard", along, h("p.of-hint", tr("A small request takes the open page, the selection and the open comments along when it is about them, so the answer comes sooner. The chat shows what was sent. Files that usually hold keys or passwords are never sent this way."))));
     el.append(builtin);
 
     // ---- tools added by extensions (always ask for approval; the origin is shown)

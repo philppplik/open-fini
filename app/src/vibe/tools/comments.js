@@ -13,6 +13,7 @@
 import { tool, S, requireDoc, nodeInfo } from "./helpers.js";
 import { describeThread, excerptLines } from "../../collab/comment-context.js";
 import { filterThreads } from "../../collab/comments.js";
+import { hiddenFile } from "../disk-files.js";
 
 /** Comments show text as written: no Markdown marks. */
 const plain = async (s) => (await import("../../engine/office/ai-text.js")).aiPlain(s);
@@ -71,6 +72,13 @@ export async function commentEnv(app, doc) {
   };
 }
 
+/** A comment on a file with keys: its words are read, the lines of the file are not (as in read_file). */
+function shown(app, doc, out) {
+  const path = out.target.path || out.target.file;
+  if (typeof path !== "string" || !doc.web || !hiddenFile(app, doc.web, path)) return out;
+  return { ...out, target: { type: out.target.type, path, line: out.target.line ?? out.target.startLine, note: "This file usually holds keys or passwords, so its content is not sent to the AI provider." } };
+}
+
 const findThread = (c, doc, id) => {
   const th = c.threads(doc).find((t) => t.id === id);
   if (!th) throw new Error(`There is no comment thread “${id}”. Call list_comments first.`);
@@ -98,7 +106,7 @@ export function commentTools(app) {
       const c = await host(app);
       const env = await commentEnv(app, doc);
       const threads = filterThreads(c.threads(doc), { status: a.status || "open" }).sort((x, y) => x.ts - y.ts);
-      return { document: doc.name, count: threads.length, threads: threads.slice(0, 100).map((th) => describeThread(th, env)) };
+      return { document: doc.name, count: threads.length, threads: threads.slice(0, 100).map((th) => shown(app, doc, describeThread(th, env))) };
     }, { readOnly: true }),
 
     tool("get_comment_context", "Returns the full context of ONE comment thread: the thread, the resolved target and more around it: for layer/region anchors a cropped screenshot of the commented area (with the layer's details), for code the surrounding lines, for Office the paragraph and its neighbours, for website elements the element's HTML. Call it before editing so the change is precise.", {
@@ -110,7 +118,7 @@ export function commentTools(app) {
       const c = await host(app);
       const th = findThread(c, doc, a.thread_id);
       const env = await commentEnv(app, doc);
-      const out = describeThread(th, env);
+      const out = shown(app, doc, describeThread(th, env));
       const tg = out.target;
       if (tg.type === "code" && tg.exists) {
         const n = Math.min(40, Math.max(0, a.lines ?? 8));

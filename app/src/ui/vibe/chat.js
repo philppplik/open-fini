@@ -16,6 +16,7 @@ import { markContext } from "../context-menu/index.js";
 import { registerVibeContext } from "./context.js";
 import { createMentions, layerChip } from "./composer-mentions.js";
 import { parseContextBlocks } from "./mentions.js";
+import { sentAlong } from "./sent-along.js";
 import { messageToolbar } from "./message-actions.js";
 import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../../vibe/chat-ops.js";
 import { badgeText } from "./changes.js";
@@ -223,6 +224,7 @@ export function createChat(vs) {
         if (p.chips.length) body.append(h("div.of-mchips.of-mchips--sent", { role: "list", "aria-label": t("Targets sent with this message") }, p.chips.map((c) => h("span.of-mchip", { role: "listitem", class: `of-mchip--${c.kind}` }, iconEl(CHIP_ICON[c.kind] || "at"), h("span", c.kind === "tool" ? `!${c.label}` : c.kind === "skill" ? `/${c.label}` : `@${c.label}`)))));
       } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: t("Attached image") }));
     }
+    if (msg.open) body.append(sentAlong(msg.open, { off: stopSending }));
     const index = session.chat.messages.indexOf(msg);
     const uel = markContext(h("div.of-vmsg.of-vmsg--user", body), "vibe-message", { role: "user", index, el: body });
     if (msg.steer) body.prepend(h("small.of-vmsg__steer", t("said while Vibe was working")));
@@ -231,6 +233,11 @@ export function createChat(vs) {
     body.append(messageToolbar(vs, { role: "user", index: () => session.chat.messages.indexOf(msg), el: uel, getText: () => parseContextBlocks(textOfMessage(msg)).text, getMarkdown: () => messageMarkdown(msg), onEdit: () => editMessage(msg) }));
     thread.append(uel);
     follow();
+  }
+  /** What is open stays here from now on; the switch is in the settings of the tools. */
+  async function stopSending() {
+    await vibeStore.saveSettings({ sendOpen: false });
+    app.toast(t("What is open is no longer sent along. Vibe reads it with its tools when it needs it. You can change this under Settings ▸ Artificial intelligence ▸ Tools."), "primary", 6000);
   }
   /** Puts a sent message back into the composer; sending it continues the conversation from that turn. */
   function editMessage(msg) {
@@ -963,6 +970,12 @@ export function createChat(vs) {
     if (!session.running) runSummary(vs.hub.active?.runId), resume();
     paintPills();
     suggest();
+  });
+  session.on("open", (m) => {
+    const body = thread.querySelector(`.of-vmsg--user[data-index="${session.chat.messages.indexOf(m)}"] .of-vmsg__body`);
+    if (!body || body.querySelector(".of-vsent")) return;
+    body.insertBefore(sentAlong(m.open, { off: stopSending }), body.lastElementChild);
+    follow();
   });
   session.on("message", (m) => {
     if (thread.querySelector(".of-vempty")) empty(thread);

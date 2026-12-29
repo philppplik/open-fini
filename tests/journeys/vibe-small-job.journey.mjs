@@ -39,6 +39,13 @@ export const journeys = [
       j.equal(r.status, "resolved", "the comment is resolved");
       j.equal(r.seen.length, 2, "two requests");
       j.ok(r.seen[0].size < 4000, `the first request has ${Math.round(r.seen[0].size)} tokens: ${r.seen[0].parts} ${r.seen[0].names}`);
+      // the chat says what went along, word for word when opened
+      await j.eval(() => window.openfini.setStudio("vibe"));
+      await j.until(() => /index\.html/.test(document.querySelector(".of-vsent summary")?.textContent || ""), "the line about what was sent along");
+      await j.shot("sent-along");
+      await j.eval(() => (document.querySelector(".of-vsent").open = true));
+      j.ok(await j.eval(() => /<h1>Welcome<\/h1>/.test(document.querySelector(".of-vsent pre").textContent)), "the page as it was sent");
+      await j.shot("sent-along-open");
       await j.eval(async () => (await import("/src/ui/vibe/settings-ai.js")).openAiSettings?.(window.openfini, "tools"));
       await j.until(() => !!document.querySelector(".of-vgrouprow select")?.offsetWidth, "the groups with their choice");
       await j.shot("groups");
