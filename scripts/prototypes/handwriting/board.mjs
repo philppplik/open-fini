@@ -95,10 +95,23 @@ export function createBoard({ width = 1130, height = 520, hand = "clear", seed =
     return { points: samples.map((s, i) => [s.x * size, -s.y * size, pressure[i], start + s.t]), width: H.pen.width * size * 1.35 * thin };
   };
   const after = (list) => (list.length ? list[list.length - 1].points.at(-1)[3] + 0.13 * tempo : 0);
-  const dashes = (a, b, { dash = size * 0.62, gap = size * 0.42, thin = 0.85 } = {}) => {
+  /**
+   * Dashes from a to b: a dash at each end and one over the middle. `cross` = distance from both ends at which the line
+   * meets an outline: the count is chosen so that a dash, not a gap, lies there.
+   */
+  const dashes = (a, b, { dash = size * 0.62, gap = size * 0.42, thin = 0.85, cross = 0 } = {}) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(2, Math.round((len + gap) / (dash + gap)));
-    const step = (len + gap) / n;
+    const usual = (len + gap) / (dash + gap);
+    const share = dash / (dash + gap);
+    let n = 0;
+    let best = Infinity;
+    for (let k = 3; k < usual * 1.4 + 3; k += 2) {
+      const at = ((cross * k) / len) % 1; // where in its step the outline is met: the middle of the dash is best
+      const cost = Math.abs(k / usual - 1) * 2 + (cross ? Math.max(0, Math.abs(at - share / 2) - share / 4) * 3 : 0);
+      if (cost < best) [n, best] = [k, cost];
+    }
+    const step = len / (n - 1 + share);
+    gap = step * (1 - share);
     const at = (d) => [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
     const list = [];
     for (let i = 0; i < n; i++) {
@@ -166,9 +179,10 @@ export function createBoard({ width = 1130, height = 520, hand = "clear", seed =
     /** A name for a side; it stands outside, at the true middle of the side. */
     label: ({ label, side, of, px = size, gap = size * 0.55 }) => {
       const [x, y, w, h] = thing(of).box;
-      // the script is known in advance: where an axis will leave the figure, the name makes room for it
-      const free = coming.some((q) => q.axis !== undefined && q.of === of) ? 0.27 : 0.5;
-      const [spot, ax, ay] = { below: [[x + w * free, y + h + gap], 0.5, 0], above: [[x + w * free, y - gap], 0.5, 1], left: [[x - gap, y + h * free], 1, 0.5], right: [[x + w + gap, y + h * free], 0, 0.5] }[side];
+      // the script is known in advance: where an axis will leave the figure, the name stands behind its end
+      const across = side === "above" || side === "below" ? "vertical" : "horizontal";
+      if (coming.some((q) => q.axis === across && q.of === of)) gap += size * 1.1;
+      const [spot, ax, ay] = { below: [[x + w / 2, y + h + gap], 0.5, 0], above: [[x + w / 2, y - gap], 0.5, 1], left: [[x - gap, y + h / 2], 1, 0.5], right: [[x + w + gap, y + h / 2], 0, 0.5] }[side];
       put(text(label, spot, { px, ax, ay }).strokes);
     },
     /** An axis of symmetry. It is computed and checked first; a line that is none is refused. */
@@ -183,7 +197,7 @@ export function createBoard({ width = 1130, height = 520, hand = "clear", seed =
       const q = (angle * Math.PI) / 180;
       const [dx, dy] = [Math.cos(q), Math.sin(q)];
       const reach = Math.min(Math.abs(dx) > 1e-9 ? w / 2 / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-9 ? h / 2 / Math.abs(dy) : Infinity) + over;
-      put(dashes([c[0] - dx * reach, c[1] - dy * reach], [c[0] + dx * reach, c[1] + dy * reach]));
+      put(dashes([c[0] - dx * reach, c[1] - dy * reach], [c[0] + dx * reach, c[1] + dy * reach], { cross: over }));
     },
     /** Shows folding over an axis: a bent arrow from one half to the mirrored point of the other. */
     fold: ({ fold, of }) => {

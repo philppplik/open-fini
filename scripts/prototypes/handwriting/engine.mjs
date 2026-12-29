@@ -417,7 +417,7 @@ export function createMarks({ hand = "clear", seed = 1, size = 24 } = {}) {
       return draw([[[near(x - 0.2 * s, 0.12 * s), near(b, 0.06 * s)], [x + w * 0.5, near(b + 0.08 * s, 0.05 * s)], [near(x + w + 0.25 * s, 0.15 * s), near(b - 0.04 * s, 0.07 * s)]]], t);
     },
     circle: ([x, y, w, h], t = 0) => {
-      const [cx, cy, a, b] = [x + w / 2, y + h / 2, w / 2 + 0.52 * s, h / 2 + 0.42 * s];
+      const [cx, cy, a, b] = [x + w / 2, y + h / 2, (w / 2) * 1.1 + 0.62 * s, (h / 2) * 1.22 + 0.5 * s];
       // starts at the upper left, runs over its own beginning, never closes exactly
       const from = -2.2 + r.normal() * 0.12;
       return draw([Array.from({ length: 10 }, (_, i) => {

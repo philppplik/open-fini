@@ -58,7 +58,7 @@ function symmetryScene() {
   b.run([
     { write: "Symmetrie eines Rechtecks", id: "title", at: [40, 24], px: 27 },
     { underline: "title" },
-    { draw: "rect", id: "r", size: figure, at: [110, 165] },
+    { draw: "rect", id: "r", size: figure, at: [130, 160] },
     { label: "a", side: "below", of: "r" },
     { label: "b", side: "left", of: "r" },
     { wait: 0.4 },
