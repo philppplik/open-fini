@@ -8,6 +8,7 @@
 // Invariants: one workspace per document, created on first activation and destroyed when the document closes; a
 // document that is not a design never mounts a workspace. Edits are undo steps of the document (doc.tx), so Undo,
 // the History panel, autosave and session restore work as for every other document.
+import { mounted } from "../studios/mounted.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
@@ -134,6 +135,7 @@ export async function syncProto(app, into = area) {
     const m = mounts.get(doc);
     live.delete(doc);
     mounts.delete(doc);
+    mounted.delete(doc);
     try {
       m?.inst?.destroy();
     } catch {
@@ -160,6 +162,7 @@ export async function syncProto(app, into = area) {
     area.replaceChildren(el); // the workspace measures its stage, so it mounts attached
     m = { el, inst: mountProto(el, doc, app) };
     mounts.set(doc, m);
+    mounted.set(doc, m.inst);
     live.add(doc);
   }
   if (app.protoUI && app.protoUI !== m.inst) app.protoUI.deactivate();

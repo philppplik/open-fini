@@ -111,13 +111,32 @@ the first 5000.
 A live preview of the active document: zoom (Fit, 50, 100, 200 %, wheel, `+`/`−`/`0`), pan by dragging or the arrow
 keys, a page switcher, a **layers outline** (click to select, eye and lock toggles, `H`/`L` keys, `A` adds the layer to
 the composer, drag onto the composer), rings around the layers the AI touched in the last run plus **Touched by AI**
-chips, the before/after slider, **Open in …** (split button: Vector, Pixel, Layout, Code, Office), **Export…** and the
+chips, the before/after slider, **Open in …** (the studios that can edit the document), **Export…** and the
 document size, pages and layer count. Website projects show the live preview with Desktop / Tablet / Phone widths;
 apps fill the panel in their real size and have **Reload**.
 Office Suite documents render with each app's own helpers (`office/preview.js`, loaded on first use): word-processor
 pages, the grid of a spreadsheet sheet, presentation slides and whiteboard pages; the page menu then lists pages,
 sheets, slides or board pages, and the preview follows edits live. The preview renders only while the panel is visible
 (a render skipped while it was hidden runs when it becomes visible), debounced and at most 1800 px on the long side.
+
+Every other studio has a view, too (`canvas-views.js`):
+
+| Document | Picture | Page menu | Play |
+|---|---|---|---|
+| World | through a camera; still while nothing moves | cameras | the animation, coarser while it runs |
+| Scene | the frame at the slider | – | the pictures, without sound |
+| Proto | one screen | screens of all pages | the prototype, in its player |
+| Sound | tracks, or the pads of a pattern | tracks and patterns | the song, with sound |
+
+A World scene that its studio has open is drawn by that studio's renderer (`studios/mounted.js`), any other one by the app's one offline
+renderer, which is released after a minute without work. Rings mark what the last run changed in Proto, Sound and slides; Scene and World have none.
+Before / after draws the document as it was before the run at the same screen, camera and moment. With no document open, the panel offers
+a new one for each studio.
+
+A new studio needs a view there: `tests/ui/vibe-canvas-views.test.js` fails until it has one.
+
+**Where your words go.** The line under the message box and the status bar name the service of the chosen model and its fallbacks ("What you
+send goes to OpenRouter."). They say "stays on this device" only for the demo and the models built into OpenFini.
 
 ## Watching the assistant work
 
@@ -859,7 +878,7 @@ developer** (also in the Troubleshooting dialog). Format: [ai-logging.md](ai-log
 | Studio UI | `app/src/ui/vibe/` (chat list `chat-list.js`, skills `panel-skills.js`, settings host `settings-ai.js`), `app/styles/vibe.css`, `app/styles/vibe-engine.css`, `app/styles/vibe-ui.css` |
 | Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, toolbars `message-actions.js` |
 | Change sets and diffs | pure `changes.js` (snapshots, layer/file/paragraph diffs, per-hunk revert), recorder `change-recorder.js` (hooked via `hub.changeProbe` in `VibeSession#wrap`), drawer `diff-view.js` |
-| Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after) |
+| Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after, time), one view per studio in `canvas-views.js` |
 | Single steps | `app/src/vibe/checkpoints.js` with `step-ops.js` (pages, layers) and `merge.js` (other content, files), list `ui/vibe/step-list.js` ([ADR 0043](adr/0043-vibe-steps-and-live-view.md)) |
 | Live view | `ui/vibe/live-view.js` (line, marks, *Follow*), `now-text.js` (wording), `places.js`, one adapter per studio in `live-adapters.js`; lines `now-line.js` and `app/src/ui/ai-pill.js` |
 | Model routing | pure `app/src/ai/routing.js`; glue `vibe/routing-glue.js`, presets `vibe/route-presets.js`, tools `vibe/tools/routing.js`, editor `ui/vibe/panel-routes.js` ([ADR 0014](adr/0014-model-routing-fallback.md)) |

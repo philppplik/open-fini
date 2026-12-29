@@ -10,6 +10,8 @@
 //   rec.call(toolCallId)              → record | null
 //   rec.run(runId)                    → { id, doc, calls, set, stat, beforeThumb, afterThumb } | null (aggregated)
 //   rec.lastRun(sessionId)            → the newest run of a chat with changes
+//   rec.modelRun(sessionId, runId?)   → { id, doc, model } | null: an Office, Proto, Scene, World or Sound document as it was
+//                                     before the newest run that changed it (models are immutable, so this costs nothing)
 //   rec.afterThumb(runId)             → Promise<url|null> (renders the current page once and caches it)
 //   rec.revertLayer(doc, change) / rec.revertFile(doc, file) / rec.revertHunk(doc, file, k) / rec.revertOffice(doc, office)
 //
@@ -25,6 +27,7 @@ import { snapshotNodes, touchedOnly, sameLayer, computeSet, combineCalls, statOf
 
 const MAX_CALLS = 400;
 const THUMB = 360;
+const MODELS = 8; // runs whose document before is kept
 
 let instance = null;
 
@@ -72,6 +75,11 @@ export function getChangeRecorder(app, hub) {
       if (!run) return null;
       const snap = capture(doc);
       const r = runOf(run, session, doc);
+      if (!r.model && doc?.office?.model) {
+        r.model = doc.office.model;
+        r.modelDoc = doc;
+        for (const x of [...runs.values()].filter((y) => y.model).slice(0, -MODELS)) x.model = x.modelDoc = null;
+      }
       // the run's "before" picture: rendered once, before its first mutating call
       if (!r.beforeThumbP && doc === app.doc) r.beforeThumbP = thumbOf(app, doc, app.page).then((u) => (r.beforeThumb = u));
       if (r.beforeThumbP) await r.beforeThumbP;
@@ -122,6 +130,10 @@ export function getChangeRecorder(app, hub) {
       let last = null;
       for (const r of runs.values()) if (r.sessionId === sessionId && r.calls.length) last = r;
       return last ? api.run(last.id) : null;
+    },
+    modelRun(sessionId, runId = null) {
+      const r = [...runs.values()].reverse().find((x) => (runId ? x.id === runId : x.sessionId === sessionId) && x.model && x.modelDoc.office?.model !== x.model);
+      return r ? { id: r.id, doc: r.modelDoc, model: r.model } : null;
     },
     async afterThumb(runId) {
       const r = runs.get(runId);

@@ -7,6 +7,7 @@ import { ta, tspan } from "../../i18n/dom.js";
 import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
 import { vibeStore } from "../../vibe/store.js";
+import { whereItGoes } from "./where-it-goes.js";
 import { platform } from "../../platform/index.js";
 import { showContextMenu } from "../menus.js";
 import { createToolCards } from "./tool-cards.js";
@@ -581,7 +582,8 @@ export function createChat(vs) {
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
   const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), laterBtn, stopBtn, sendBtn), mentions.popover, mentions.live);
-  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()) }), createQueueList(session, { note }), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
+  const whereEl = h("p.of-composer__hint");
+  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()) }), createQueueList(session, { note }), box, whereEl));
 
   // grows with the text up to 40% of the panel height (max 220 px), then scrolls inside
   const autosize = () => {
@@ -897,7 +899,10 @@ export function createChat(vs) {
   // ------------------------------------------------------------ pills
   const MODES = { careful: N_("Ask for every change"), balanced: N_("Ask for risky steps"), auto: N_("Auto-apply") };
   const THINKING = { off: N_("Thinking off"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high") };
+  app.vibeWhere = () => whereItGoes(session);
   function paintPills() {
+    whereEl.textContent = `${t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z.")} ${whereItGoes(session)}`;
+    app.emit("vibestatus");
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
