@@ -3,7 +3,8 @@
 // and the playback cache decode a file front to back instead of seeking a <video> element for every frame
 // (scene/decode.js). Pure (no DOM); unit-tested in tests/scene/demux.test.js against scene/mux.js output.
 //
-//   demuxVideo(bytes, mime?) → track | null
+//   demuxVideo(bytes, mime?, { total }) → track | null     `total`: size of the file when `bytes` holds only its "moov"
+//   demuxSound(bytes, { total }) → { rateIndex, channels, samples } | null     the AAC track of an MP4 / MOV
 //   track: { container: "mp4" | "webm", codec (WebCodecs string), width, height, description (Uint8Array | null),
 //            samples: [{ ts, dur, key, offset, size }] in decode order (ts = presentation time in microseconds,
 //            offset / size = the sample's bytes in `bytes`), times: sorted presentation times (µs) }
@@ -107,7 +108,38 @@ function sampleEntry(b, stsd) {
   return null;
 }
 
-function demuxMp4(b) {
+/** What an ADTS header says about an AAC track: from the decoder configuration in its "esds" box. */
+function soundEntry(b, stsd) {
+  const [e] = boxes(b, stsd.start + 8, stsd.end);
+  if (e?.type !== "mp4a") return null;
+  const extra = { 1: 16, 2: 36 }[u16(b, e.start + 8)] || 0; // QuickTime sound descriptions of version 1 and 2
+  const inside = { start: e.start + 28 + extra, end: e.end };
+  const esds = child(b, inside, "esds") || path(b, inside, "wave", "esds");
+  if (!esds) return null;
+  for (let o = esds.start + 4; o + 2 < esds.end; ) {
+    const tag = b[o++];
+    let len = 0;
+    for (let i = 0; i < 4; i++) {
+      const v = b[o++];
+      len = (len << 7) | (v & 127);
+      if (!(v & 128)) break;
+    }
+    if (tag === 3) o += 3 + (b[o + 2] & 0x80 ? 2 : 0) + (b[o + 2] & 0x20 ? 2 : 0); // the flags of an ES descriptor
+    else if (tag === 4) {
+      if (b[o] !== 0x40) return null; // not MPEG-4 audio, for example MP3
+      o += 13;
+    } else if (tag === 5) {
+      const type = b[o] >> 3;
+      const rateIndex = ((b[o] & 7) << 1) | (b[o + 1] >> 7);
+      const channels = (b[o + 1] >> 3) & 15;
+      // low complexity, or the same with the additions of HE-AAC, which decoders find by themselves
+      return len >= 2 && [2, 5, 29].includes(type) && rateIndex < 13 && channels > 0 && channels < 8 ? { rateIndex, channels } : null;
+    } else o += len;
+  }
+  return null;
+}
+
+function demuxMp4(b, total = b.length, kind = "vide") {
   let moov = null;
   for (const x of boxes(b, 0, b.length)) {
     if (x.type === "moov") moov = x;
@@ -120,14 +152,14 @@ function demuxMp4(b) {
     if (trak.type !== "trak") continue;
     const mdia = child(b, trak, "mdia");
     const hdlr = mdia && child(b, mdia, "hdlr");
-    if (!hdlr || fourcc(b, hdlr.start + 8) !== "vide") continue;
+    if (!hdlr || fourcc(b, hdlr.start + 8) !== kind) continue;
     const mdhd = child(b, mdia, "mdhd");
     const scale = mdhd ? (u8(b, mdhd.start) === 1 ? u32(b, mdhd.start + 20) : u32(b, mdhd.start + 12)) : 0;
     const stbl = path(b, mdia, "minf", "stbl");
     if (!scale || !stbl) return null;
     const get = (t) => child(b, stbl, t);
     const stsd = get("stsd");
-    const entry = stsd && sampleEntry(b, stsd);
+    const entry = stsd && (kind === "soun" ? soundEntry(b, stsd) : sampleEntry(b, stsd));
     if (!entry) return null;
     const stsz = get("stsz");
     const stts = get("stts");
@@ -223,9 +255,10 @@ function demuxMp4(b) {
     const samples = new Array(n);
     for (let i = 0; i < n; i++) {
       const ts = Math.round(((dts[i] + cts[i] - shift) / scale + delay) * 1e6);
-      if (offsets[i] + size(i) > b.length) return null;
+      if (offsets[i] + size(i) > total) return null;
       samples[i] = { ts, dur: 0, key: keys ? keys[i] === 1 : true, offset: offsets[i], size: size(i) };
     }
+    if (kind === "soun") return n ? { ...entry, samples } : null;
     return finish({ container: "mp4", ...entry, samples });
   }
   return null;
@@ -397,12 +430,21 @@ function finish(track) {
 }
 
 /** The video track of an MP4 / MOV or WebM / MKV file, or null (see the header). */
-export function demuxVideo(bytes, mime = "") {
+export function demuxVideo(bytes, mime = "", { total } = {}) {
   try {
     if (!(bytes instanceof Uint8Array) || bytes.length < 16) return null;
     const ebml = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
-    if (ebml || /webm|matroska/.test(mime)) return ebml ? demuxWebm(bytes) : null;
-    return demuxMp4(bytes);
+    if (ebml || /webm|matroska/.test(mime)) return ebml && total === undefined ? demuxWebm(bytes) : null;
+    return demuxMp4(bytes, total);
+  } catch {
+    return null;
+  }
+}
+
+/** The AAC track of an MP4 / MOV file, or null (also for other codecs). */
+export function demuxSound(bytes, { total } = {}) {
+  try {
+    return bytes.length < 16 || bytes[0] === 0x1a ? null : demuxMp4(bytes, total, "soun");
   } catch {
     return null;
   }

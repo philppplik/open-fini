@@ -8,7 +8,8 @@
 // Scene Studio. A file this computer cannot play is explained, never opened as an empty document.
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
-import { typeOfName } from "../platform/file-types.js";
+import { LARGE_MEDIA, typeOfName } from "../platform/file-types.js";
+import { platform } from "../platform/index.js";
 import { openDialog } from "./dialogs.js";
 
 const stem = (name) => name.replace(/\.[^.]+$/, "") || name;
@@ -22,8 +23,14 @@ export function commonRate(fps) {
 
 /** Frames per second of a video, measured from the times of its frames; 30 when they cannot be read. */
 async function frameRate(file) {
-  const { demuxVideo } = await import("../scene/demux.js");
-  const times = demuxVideo(file.bytes, file.mime)?.times;
+  const [{ demuxVideo }, { headOf }] = await Promise.all([import("../scene/demux.js"), import("../scene/media-data.js")]);
+  const head = file.source ? await headOf(file.source) : file.bytes;
+  const times = head && demuxVideo(head, file.mime, file.source ? { total: file.source.size } : {})?.times;
+  // a WebM / MKV in parts: the length of a frame stands in the header of the track (DefaultDuration, nanoseconds)
+  if (!times && file.source && head) {
+    const at = head.findIndex((b, i) => b === 0x23 && head[i + 1] === 0xe3 && head[i + 2] === 0x83 && head[i + 3] === 0x84);
+    if (at >= 0) return commonRate(1e9 / new DataView(head.buffer, head.byteOffset).getUint32(at + 4));
+  }
   return commonRate(times?.length > 1 ? ((times.length - 1) * 1e6) / (times.at(-1) - times[0]) : 0);
 }
 
@@ -41,7 +48,7 @@ async function newFilm(app, file, video) {
   const [{ probeMedia }, { referTo }, M, { newScene }] = await Promise.all([import("../scene/media.js"), import("../scene/media-refs.js"), import("../scene/model.js"), import("../scene/host.js")]);
   let item;
   try {
-    item = await probeMedia(file.bytes, file.name, file.mime);
+    item = await probeMedia(file.source || file.bytes, file.name, file.mime);
   } catch {
     return cannotPlay(file.name, video);
   }
@@ -74,6 +81,28 @@ function askForSound(app, file) {
     ],
   });
   return null;
+}
+
+/**
+ * A large video that was dropped has no path on the desktop, so it could only be copied into memory: the person picks it
+ * once more in the file dialog. Returns null for files that can be read as they are.
+ */
+export function pickInstead(app, file) {
+  if (!platform.streams || file.size < LARGE_MEDIA || typeOfName(file.name)?.kind !== "video") return null;
+  const type = file.name.split(".").pop().toLowerCase();
+  return new Promise((done) => {
+    let next = null;
+    openDialog({
+      title: t("“{name}” is a large file", { name: file.name }),
+      body: h("p.of-dialog__text", t("Choose it once more, so OpenFini can play it from where it is instead of copying it into memory.")),
+      width: 480,
+      onClose: () => done(next),
+      buttons: [
+        { label: t("Cancel"), onClick: (close) => close() },
+        { label: t("Choose the File…"), variant: "primary", onClick: (close) => ((next = platform.openFiles({ accept: [{ name: file.name, extensions: [type] }], large: true })), close()) },
+      ],
+    });
+  }).then((picked) => picked || []);
 }
 
 export async function openMedia(app, file) {

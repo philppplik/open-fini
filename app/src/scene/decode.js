@@ -4,7 +4,7 @@
 // instead of seeking a <video> element for every frame; the playback cache of time-remapped clips (reverse, ramps)
 // keeps every frame a decode run passes, so a reversed clip decodes each group of pictures once.
 //
-//   createFrameReader(bytes, mime) → Promise<reader | null>   null: no WebCodecs, a container or codec it cannot
+//   createFrameReader(data, mime) → Promise<reader | null>   null: no WebCodecs, a container or codec it cannot
 //                                                             read; the caller seeks the element instead
 //   reader.frameAt(seconds, { keep }) → Promise<VideoFrame | null>   the frame shown at that time; valid until the
 //       next call or close(). `keep(frame)` receives a clone of EVERY frame decoded on the way (the caller closes it).
@@ -16,6 +16,9 @@
 // ahead, restarts at the key frame before it; frames are matched by their timestamps (the sample times of the
 // container), so B-frame reordering is handled by the decoder. A decoder error closes the reader (null afterwards).
 import { demuxVideo, frameIndexAt } from "./demux.js";
+import { headOf, isSource, slice } from "./media-data.js";
+
+const WINDOW = 4 << 20; // read ahead in a file that is not in memory
 
 export function planPrefetch(times, seconds, direction, span) {
   const i0 = frameIndexAt(times, Math.round(seconds * 1e6));
@@ -28,9 +31,10 @@ export function planPrefetch(times, seconds, direction, span) {
   return out;
 }
 
-export async function createFrameReader(bytes, mime = "") {
+export async function createFrameReader(data, mime = "") {
   if (typeof VideoDecoder !== "function" || typeof EncodedVideoChunk !== "function") return null;
-  const track = demuxVideo(bytes, mime);
+  const head = isSource(data) ? await headOf(data) : data;
+  const track = head && demuxVideo(head, mime, isSource(data) ? { total: data.size } : {});
   if (!track) return null;
   const config = { codec: track.codec, codedWidth: track.width || undefined, codedHeight: track.height || undefined, ...(track.description ? { description: track.description } : {}) };
   try {
@@ -99,9 +103,17 @@ export async function createFrameReader(bytes, mime = "") {
     next = from;
     fedKey = from;
   }
-  const feed = () => {
+  let near = { from: 0, bytes: new Uint8Array(0) }; // the piece of the file around the last frame
+  async function bytesOf(s) {
+    if (!isSource(data)) return data.subarray(s.offset, s.offset + s.size);
+    if (s.offset < near.from || s.offset + s.size > near.from + near.bytes.length) near = { from: s.offset, bytes: await slice(data, s.offset, s.offset + Math.max(WINDOW, s.size)) };
+    return near.bytes.subarray(s.offset - near.from, s.offset - near.from + s.size);
+  }
+  const feed = async () => {
     const s = samples[next++];
-    decoder.decode(new EncodedVideoChunk({ type: s.key ? "key" : "delta", timestamp: s.ts, duration: s.dur, data: bytes.subarray(s.offset, s.offset + s.size) }));
+    const bytes = await bytesOf(s);
+    if (closed) throw new Error("The reader was closed.");
+    decoder.decode(new EncodedVideoChunk({ type: s.key ? "key" : "delta", timestamp: s.ts, duration: s.dur, data: bytes }));
   };
   const nap = (ms) => new Promise((r) => {
     wake = r;
@@ -121,16 +133,16 @@ export async function createFrameReader(bytes, mime = "") {
     let idle = 0;
     while (!ready.has(ts)) {
       if (error) throw error;
-      if (next < samples.length && next <= di + 4 && decoder.decodeQueueSize < 8) feed();
+      if (next < samples.length && next <= di + 4 && decoder.decodeQueueSize < 8) await feed();
       else if (decoder.decodeQueueSize > 0) await nap(20);
       else if (next < samples.length && idle < 3) {
         // the decoder holds frames back (reordering, pipelining): give it more input
-        feed();
+        await feed();
         idle++;
       } else if (next < samples.length) {
         await nap(10);
         idle = 0;
-        if (decoder.decodeQueueSize === 0) feed();
+        if (decoder.decodeQueueSize === 0) await feed();
       } else if (!flushed) {
         await decoder.flush();
         flushed = true;

@@ -119,7 +119,7 @@ export function registerFileCommands(app) {
   app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto) || (d?.office?.kind === "sound" && !app.prefs.labsSound)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
-    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true });
+    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true, large: true });
     for (const f of files) {
       try {
         await openFile(f);

@@ -442,7 +442,7 @@ export function normalizeScene(raw) {
   for (const [id, x] of Object.entries(raw?.media || {})) {
     if (!isId(id) || !x) continue;
     const kind = MEDIA_KINDS.includes(x.kind) ? x.kind : /^video\//.test(x.mime) ? "video" : /^audio\//.test(x.mime) ? "audio" : "image";
-    media[id] = { id, kind, mime: String(x.mime || ""), name: String(x.name || ""), duration: Math.max(0, num(x.duration)), w: Math.max(0, num(x.w)), h: Math.max(0, num(x.h)), hasAudio: x.hasAudio ?? (kind === "video" || kind === "audio"), ...(x.bytes ? { bytes: x.bytes } : {}), ...refFields(x) };
+    media[id] = { id, kind, mime: String(x.mime || ""), name: String(x.name || ""), duration: Math.max(0, num(x.duration)), w: Math.max(0, num(x.w)), h: Math.max(0, num(x.h)), hasAudio: x.hasAudio ?? (kind === "video" || kind === "audio"), ...(x.bytes ? { bytes: x.bytes } : {}), ...(x.source ? { source: x.source } : {}), ...refFields(x) };
   }
   const normSeq = (s, shell) => {
     const m = { ...shell, fps: base.fps, media };
@@ -1192,7 +1192,7 @@ function refFields(x) {
 export function addMedia(m, item) {
   const id = isId(item.id) && !m.media[item.id] ? item.id : newId("md");
   const kind = MEDIA_KINDS.includes(item.kind) ? item.kind : "image";
-  const md = { id, kind, mime: String(item.mime || ""), name: String(item.name || "Media").slice(0, 200), duration: Math.max(0, num(item.duration)), w: Math.max(0, num(item.w)), h: Math.max(0, num(item.h)), hasAudio: item.hasAudio ?? (kind === "video" || kind === "audio"), ...(item.bytes ? { bytes: item.bytes } : {}), ...refFields(item) };
+  const md = { id, kind, mime: String(item.mime || ""), name: String(item.name || "Media").slice(0, 200), duration: Math.max(0, num(item.duration)), w: Math.max(0, num(item.w)), h: Math.max(0, num(item.h)), hasAudio: item.hasAudio ?? (kind === "video" || kind === "audio"), ...(item.bytes ? { bytes: item.bytes } : {}), ...(item.source ? { source: item.source } : {}), ...refFields(item) };
   return { model: { ...m, media: { ...m.media, [id]: md } }, id };
 }
 
@@ -1204,8 +1204,8 @@ export function relinkMedia(m, id, item) {
   const old = m.media[id];
   if (!old) throw new Error(`There is no media item “${id}”.`);
   if (item.kind && item.kind !== old.kind) throw new Error(`“${item.name || "The file"}” is not a ${old.kind} file like “${old.name}”.`);
-  const { path: _p, size: _s, hash: _h, rel: _r, bytes: _b, ...keep } = old;
-  const md = { ...keep, mime: String(item.mime || old.mime), duration: Math.max(0, num(item.duration, old.duration)), w: Math.max(0, num(item.w, old.w)), h: Math.max(0, num(item.h, old.h)), hasAudio: item.hasAudio ?? old.hasAudio, ...(item.bytes ? { bytes: item.bytes } : {}), ...refFields(item) };
+  const { path: _p, size: _s, hash: _h, rel: _r, bytes: _b, source: _d, ...keep } = old;
+  const md = { ...keep, mime: String(item.mime || old.mime), duration: Math.max(0, num(item.duration, old.duration)), w: Math.max(0, num(item.w, old.w)), h: Math.max(0, num(item.h, old.h)), hasAudio: item.hasAudio ?? old.hasAudio, ...(item.bytes ? { bytes: item.bytes } : {}), ...(item.source ? { source: item.source } : {}), ...refFields(item) };
   const fit = (clips) => {
     let out = clips;
     for (const c of Object.values(clips)) {

@@ -15,6 +15,7 @@
 // Speed: video sources are decoded front to back with WebCodecs (scene/decode.js: MP4 / MOV and WebM / MKV with a
 // codec the browser decodes); other files are seeked frame by frame (about real time for HD). `fast: false` forces
 // seeking. Limits: frame rates above the sequence's are not interpolated.
+import { dataOf } from "./media-data.js";
 import { t } from "../i18n/index.js";
 import { duration } from "./model.js";
 import { createExactRenderer } from "./frames.js";
@@ -220,7 +221,7 @@ async function exportFrames(store, model, opts) {
   const fps = Math.max(1, Math.min(model.fps, opts.fps || model.fps));
   const notes = [];
   // referenced media that is offline (scene/media-refs.js) renders like a missing source: say so instead of a silent gap
-  if (Object.values(model.media || {}).some((x) => typeof x.path === "string" && x.path && !x.bytes?.length)) notes.push(N_("Some linked media files are offline; their clips are missing from the export. Relink them in the Media panel."));
+  if (Object.values(model.media || {}).some((x) => typeof x.path === "string" && x.path && !dataOf(x))) notes.push(N_("Some linked media files are offline; their clips are missing from the export. Relink them in the Media panel."));
   const renderer = createExactRenderer(store, { fast: opts.fast !== false });
   const look = { samples: opts.samples, signal, ...(opts.transparent && (format === "png" || format === "frames") ? { background: false } : {}) };
   const frameCount = Math.max(1, Math.round((to - from) * fps));

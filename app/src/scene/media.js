@@ -1,7 +1,8 @@
 // Scene Studio media store (docs/scene-studio.md ▸ Media): everything that turns the bytes of a media item into
 // something drawable or audible. One store per open scene document; nothing here is saved.
 //
-//   probeMedia(bytes, name, mime)        → { kind, mime, name, duration, w, h, hasAudio, bytes }   (import)
+//   probeMedia(data, name, mime)         → { kind, mime, name, duration, w, h, hasAudio, bytes | source }   (import;
+//                                          `data`: bytes or a source of scene/media-data.js)
 //   createMediaStore(getModel, onReady, { preference })  → store   `preference()`: the renderer for 3D scene clips
 //     store.source(mediaId, time, clip)  → <video> | ImageBitmap | null   the compositor's provider (viewer)
 //     store.setPlaying(playing, rate)    video elements follow the transport; time-remapped clips play from a cache
@@ -22,6 +23,7 @@
 // is offline or not read yet, scene/media-refs.js) is treated as not ready, and nothing is cached for it.
 
 import { createFrameReader, planPrefetch } from "./decode.js";
+import { dataOf, headOf, isSource, sizeOf, soundBytes } from "./media-data.js";
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|mkv|ogv)$/i;
 const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba)$/i;
@@ -91,12 +93,12 @@ export function hasSoundTrack(bytes) {
 }
 
 /** Reads what the timeline needs to know about a file. Throws a readable error when the browser cannot decode it. */
-export async function probeMedia(bytes, name, mime = "") {
+export async function probeMedia(data, name, mime = "") {
   const kind = mediaKind(name, mime);
   if (!kind) throw new Error(`“${name}” is not a video, audio or image file.`);
   const type = mimeOf(name, mime);
-  const item = { kind, mime: type, name, duration: 0, w: 0, h: 0, hasAudio: kind === "audio", bytes };
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const item = { kind, mime: type, name, duration: 0, w: 0, h: 0, hasAudio: kind === "audio", ...(isSource(data) ? { source: data } : { bytes: data }) };
+  const url = isSource(data) ? data.url : URL.createObjectURL(new Blob([data], { type }));
   let el = null;
   try {
     if (kind === "image") {
@@ -109,6 +111,7 @@ export async function probeMedia(bytes, name, mime = "") {
       el = document.createElement(kind);
       el.preload = "metadata";
       el.muted = true;
+      if (isSource(data)) el.crossOrigin = "anonymous";
       el.src = url;
       await once(el, "loadedmetadata", "error");
       if (!Number.isFinite(el.duration)) {
@@ -121,7 +124,7 @@ export async function probeMedia(bytes, name, mime = "") {
         item.w = el.videoWidth;
         item.h = el.videoHeight;
         if (!item.w) throw new Error(`“${name}” has no picture this browser can decode.`);
-        item.hasAudio = el.mozHasAudio ?? (el.audioTracks ? el.audioTracks.length > 0 : hasSoundTrack(bytes) ?? true); // refined when the sound is decoded
+        item.hasAudio = el.mozHasAudio ?? (el.audioTracks ? el.audioTracks.length > 0 : hasSoundTrack(isSource(data) ? (await headOf(data)) || new Uint8Array(0) : data) ?? true); // refined when the sound is decoded
       }
     }
   } finally {
@@ -130,9 +133,18 @@ export async function probeMedia(bytes, name, mime = "") {
       el.removeAttribute("src");
       el.load();
     }
-    URL.revokeObjectURL(url);
+    if (!isSource(data)) URL.revokeObjectURL(url);
   }
   return item;
+}
+
+/** Drops the first `skip` seconds of a sound (encoders put a lead-in there), or puts silence before it. */
+function shifted(buffer, skip) {
+  const n = Math.round(skip * buffer.sampleRate);
+  if (!n || n >= buffer.length) return buffer;
+  const out = new AudioBuffer({ numberOfChannels: buffer.numberOfChannels, length: buffer.length - n, sampleRate: buffer.sampleRate });
+  for (let c = 0; c < buffer.numberOfChannels; c++) out.copyToChannel(buffer.getChannelData(c).subarray(Math.max(0, n)), c, Math.max(0, -n));
+  return out;
 }
 
 export function createMediaStore(getModel, onReady = () => {}, { preference = () => "auto" } = {}) {
@@ -165,8 +177,9 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
   const urlOf = (id) => {
     if (!urls.has(id)) {
       const md = getModel().media[id];
-      if (!md?.bytes) return null;
-      urls.set(id, URL.createObjectURL(new Blob([md.bytes], { type: md.mime })));
+      const data = dataOf(md);
+      if (!data) return null;
+      urls.set(id, isSource(data) ? data.url : URL.createObjectURL(new Blob([data], { type: md.mime })));
     }
     return urls.get(id);
   };
@@ -198,6 +211,7 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
     el.muted = true; // sound comes from the audio engine (decoded buffers), so picture and sound share one clock
     el.playsInline = true;
     el.preload = "auto";
+    el.crossOrigin = "anonymous"; // a file read from the disk in parts has an address of its own
     el.src = urlOf(id);
     return el;
   }
@@ -252,7 +266,7 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
     let r = map.get(id);
     if (!r) {
       const md = getModel().media[id];
-      r = { p: md?.bytes ? createFrameReader(md.bytes, md.mime).catch(() => null) : Promise.resolve(null), r: undefined };
+      r = { p: dataOf(md) ? createFrameReader(dataOf(md), md.mime).catch(() => null) : Promise.resolve(null), r: undefined };
       r.p.then((x) => {
         r.r = x;
         if (dead || map.get(id) !== r) x?.close();
@@ -345,7 +359,7 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
     const md = getModel().media[id];
     if (!md) return Promise.resolve(null);
     if (md.kind === "world") return useWorlds().then((w) => w.frame(id, time, { width: md.w, height: md.h, ...world }));
-    if (fast && md.kind === "video" && md.bytes) {
+    if (fast && md.kind === "video" && dataOf(md)) {
       const rd = readerOf(readers, id);
       return rd.p.then(async (reader) => {
         if (reader && !reader.closed) {
@@ -402,12 +416,15 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
   function audio(id) {
     if (buffers.has(id)) return buffers.get(id);
     const md = getModel().media[id];
-    if (md && !md.bytes) return Promise.resolve(null); // referenced media not read yet (or offline): try again later
+    if (md && !dataOf(md)) return Promise.resolve(null); // referenced media not read yet (or offline): try again later
     const p = (async () => {
-      if (!md?.bytes || md.kind === "image" || md.bytes.length > 600e6) return null;
+      const data = dataOf(md);
+      if (!data || md.kind === "image" || (!isSource(data) && sizeOf(data) > 600e6)) return null;
       try {
         actx ||= new (globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext)(2, 1, 48000);
-        return await actx.decodeAudioData(md.bytes.slice().buffer);
+        if (!isSource(data)) return await actx.decodeAudioData(data.slice().buffer);
+        const sound = await soundBytes(data, md.mime); // only the sound of a large film
+        return sound && shifted(await actx.decodeAudioData(sound.bytes.buffer), sound.skip);
       } catch {
         return null; // no sound track, or a codec the browser cannot decode
       }
@@ -417,7 +434,7 @@ export function createMediaStore(getModel, onReady = () => {}, { preference = ()
   }
 
   function peaks(id) {
-    if (getModel().media[id] && !getModel().media[id].bytes) return Promise.resolve(null);
+    if (getModel().media[id] && !dataOf(getModel().media[id])) return Promise.resolve(null);
     if (!peakCache.has(id)) {
       peakCache.set(id, audio(id).then((buf) => {
         if (!buf) return null;

@@ -17,6 +17,7 @@ import { t } from "../i18n/index.js";
 import { commitOffice } from "../core/office.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { platform } from "../platform/index.js";
+import { LARGE_MEDIA } from "../platform/file-types.js";
 import { promptDialog, confirmDialog } from "../ui/dialogs.js";
 import * as M from "./model.js";
 import { isTrack, valueAt } from "./keyframes.js";
@@ -24,7 +25,8 @@ import { sourceTime } from "./evaluate.js";
 import { createCompositor, contentGeom } from "./render.js";
 import { resizeSeq } from "./format.js";
 import { createMediaStore, probeMedia, mediaKind } from "./media.js";
-import { isOffline, isReferenced, referTo, resolveMedia, matchFolder, sameFile, baseName, joinPath } from "./media-refs.js";
+import { dataOf, sizeOf, slice } from "./media-data.js";
+import { attach, isOffline, isReferenced, referTo, resolveMedia, matchFolder, sameFile, baseName, joinPath } from "./media-refs.js";
 import { createAudioEngine } from "./audio.js";
 import { createTimeline } from "./timeline.js";
 import { createInspector } from "./inspector.js";
@@ -129,7 +131,7 @@ export function mountScene(host, doc, app) {
     binKey = "";
     requestDraw();
     try {
-      const res = await resolveMedia(rootModel(), { docPath: doc.path, read: (p) => platform.readFile(p) });
+      const res = await resolveMedia(rootModel(), { docPath: doc.path, read: (p) => (platform.readMedia || platform.readFile)(p) });
       for (const id of res.changed) refs.changed.add(id);
       if (res.moved.length) doc.saved = false; // found next to the project: the new paths are written with the next save
       const left = res.missing.length + res.changed.length;
@@ -720,7 +722,7 @@ export function mountScene(host, doc, app) {
       api.commitSeq("Change Sequence Size", M.normalizeScene(next));
     },
     async importDialog() {
-      const files = await platform.openFiles({ accept: [{ description: "Media", extensions: ["mp4", "m4v", "mov", "webm", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "flac", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "srt", "vtt"] }], multiple: true }).catch(() => []);
+      const files = await platform.openFiles({ accept: [{ description: "Media", extensions: ["mp4", "m4v", "mov", "webm", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "flac", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "srt", "vtt"] }], multiple: true, large: true }).catch(() => []);
       if (files?.length) await api.importFiles(files);
     },
     /** Imports files into the bin ({ name, bytes, mime }[]). Subtitle files become caption clips. @returns media ids */
@@ -735,7 +737,7 @@ export function mountScene(host, doc, app) {
             continue;
           }
           if (!mediaKind(f.name, f.mime)) throw new Error(t("“{name}” is not a video, audio or image file.", { name: f.name }));
-          const item = await probeMedia(f.bytes, f.name, f.mime);
+          const item = await probeMedia(dataOf(f), f.name, f.mime);
           await referTo(item, f);
           const r = M.addMedia(model(), item);
           let next = r.model;
@@ -755,10 +757,10 @@ export function mountScene(host, doc, app) {
       const md = rootModel().media[id];
       if (!md) return;
       const ext = md.kind === "video" ? ["mp4", "m4v", "mov", "webm", "mkv", "ogv"] : md.kind === "audio" ? ["mp3", "wav", "m4a", "aac", "ogg", "oga", "opus", "flac", "weba"] : ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp"];
-      const [f] = await platform.openFiles({ accept: [{ description: md.name, extensions: ext }], multiple: false }).catch(() => []);
+      const [f] = await platform.openFiles({ accept: [{ description: md.name, extensions: ext }], multiple: false, large: true }).catch(() => []);
       if (!f) return;
       try {
-        const item = await probeMedia(f.bytes, f.name, f.mime);
+        const item = await probeMedia(dataOf(f), f.name, f.mime);
         await referTo(item, f);
         api.commit("Relink Media", M.relinkMedia(rootModel(), id, item));
         refs.changed.delete(id);
@@ -787,9 +789,9 @@ export function mountScene(host, doc, app) {
         let n = 0;
         for (const { id, path } of hits) {
           const md = rootModel().media[id];
-          const bytes = await platform.readFile(path).catch(() => null);
+          const bytes = await (platform.readMedia || platform.readFile)(path).catch(() => null);
           if (!bytes || !(await sameFile(md, bytes))) continue;
-          md.bytes = bytes; // in place, like the automatic lookup when the scene opens (every undo state shares the item)
+          attach(md, bytes);
           md.path = path;
           refs.changed.delete(id);
           n++;
@@ -819,6 +821,8 @@ export function mountScene(host, doc, app) {
     collectMedia() {
       const m = rootModel();
       const next = M.embedMedia(m);
+      const large = Object.values(next.media).filter((x) => isReferenced(x) && x.source).length;
+      if (large) app.toast(t("{n, plural, one {# large file stays} other {# large files stay}} where it is. Use Save Project with Media to put everything into one folder.", { n: large }), "primary", 7000);
       if (next === m) return;
       let bytes = 0;
       for (const x of Object.values(m.media)) if (isReferenced(x) && x.bytes) bytes += x.bytes.length;
@@ -854,9 +858,10 @@ export function mountScene(host, doc, app) {
       try {
         app.status?.(t("Copying media…"));
         for (const x of Object.values(m.media)) {
-          if (!isReferenced(x) || !x.bytes) continue;
+          if (!isReferenced(x) || !dataOf(x)) continue;
           const target = joinPath(dir, free(baseName(x.path) || `${x.id}`));
-          await platform.saveFileTo(target, x.bytes);
+          const data = dataOf(x);
+          for (let at = 0, step = 32 << 20; at < sizeOf(data); at += step) await platform.saveFileTo(target, await slice(data, at, Math.min(sizeOf(data), at + step)), { append: at > 0 });
           media[x.id] = { ...x, path: target };
         }
         m = { ...m, media };
@@ -1099,8 +1104,13 @@ export function mountScene(host, doc, app) {
     if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();
-    const loaded = await Promise.all(files.map(async (f) => ({ name: f.name, mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) })));
-    api.importFiles(loaded, { place: !timeline.el.contains(e.target) ? false : true });
+    const place = timeline.el.contains(e.target);
+    const loaded = [];
+    for (const f of files) {
+      const picked = f.size >= LARGE_MEDIA ? await (await import("../ui/open-media.js")).pickInstead(app, f) : null;
+      loaded.push(...(picked || [{ name: f.name, mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) }]));
+    }
+    api.importFiles(loaded, { place });
   };
   root.addEventListener("drop", onDropFiles, true);
   mediaPanel.addEventListener("drop", onDropFiles, true); // the Media panel may be docked outside the editor

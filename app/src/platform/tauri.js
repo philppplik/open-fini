@@ -19,6 +19,7 @@ import {
 } from "./common.js";
 import { platform as web } from "./web.js";
 import { createOpenBuffer, normalizeOpenItems, pathName } from "./open-paths.js";
+import { LARGE_MEDIA, typeOfName } from "./file-types.js";
 
 /** @typedef {import("./index.js").PlatformFile} PlatformFile */
 
@@ -58,12 +59,28 @@ async function readPath(path) {
   }
 }
 
+/** WebKitGTK does not play a <video> from an address of the app, so on Linux films are read as a whole. */
+const streams = detectDesktopOs() !== "linux";
+
+/**
+ * Like readPath, but a large video or recording comes without bytes: `source` { size, url } is read in parts from where
+ * the file lies (src-tauri/src/media_files.rs, scene/media-data.js). Only for callers that know what to do with it.
+ */
+async function readMedia(path) {
+  const name = basename(path);
+  if (streams && ["video", "audio"].includes(typeOfName(name)?.kind)) {
+    const size = await api().fs.stat(path).then((s) => s.size, () => 0);
+    if (size >= LARGE_MEDIA) return { name, path, mime: mimeFromName(name), source: { size, url: api().core.convertFileSrc(path, "ofmedia") } };
+  }
+  return readPath(path);
+}
+
 /** Reads several paths; unreadable ones are reported and skipped. */
 async function readPaths(paths) {
   const files = [];
   for (const path of paths) {
     try {
-      files.push(await readPath(path));
+      files.push(await readMedia(path));
     } catch (err) {
       console.warn("OpenFini:", err);
     }
@@ -71,9 +88,9 @@ async function readPaths(paths) {
   return files;
 }
 
-async function writePath(path, bytes) {
+async function writePath(path, bytes, append = false) {
   try {
-    await api().fs.writeFile(path, await toUint8Array(bytes));
+    await api().fs.writeFile(path, await toUint8Array(bytes), { append });
   } catch (err) {
     throw asError(err, `Could not write ${path}`);
   }
@@ -139,7 +156,8 @@ export const platform = {
   isDesktop: true,
   os: detectDesktopOs(),
 
-  async openFiles({ accept = [], multiple = false } = {}) {
+  /** `large`: the caller takes large videos and recordings without bytes (see readMedia). */
+  async openFiles({ accept = [], multiple = false, large = false } = {}) {
     let picked;
     try {
       picked = await api().dialog.open({ multiple: Boolean(multiple), directory: false, filters: toDialogFilters(accept) });
@@ -148,7 +166,7 @@ export const platform = {
     }
     if (picked == null) return [];
     const paths = Array.isArray(picked) ? picked : [picked];
-    const files = await Promise.all(paths.map(readPath));
+    const files = await Promise.all(paths.map((p) => (large ? readMedia(p) : readPath(p))));
     if (paths.length > 0) lastDirectory = dirname(paths[0]) || lastDirectory;
     return files;
   },
@@ -194,6 +212,15 @@ export const platform = {
     return (await readPath(path)).bytes;
   },
 
+  /** Large videos and recordings are played from where they lie. */
+  streams,
+
+  /** The bytes of a file, or { size, url } for a large video or recording (see readMedia). */
+  async readMedia(path) {
+    const f = await readMedia(path);
+    return f.source || f.bytes;
+  },
+
   /** Files below a folder as { path, size } (no contents; dot folders skipped, symbolic links not followed). */
   async listFiles(root, { maxDepth = 4, maxFiles = 20000 } = {}) {
     const { fs } = api();
@@ -236,8 +263,9 @@ export const platform = {
     return writePath(path, bytesFor ? await bytesFor(basename(path)) : bytes);
   },
 
-  async saveFileTo(path, bytes) {
-    return writePath(path, bytes);
+  /** `append`: adds to the file, for contents that are written in parts. */
+  async saveFileTo(path, bytes, { append = false } = {}) {
+    return writePath(path, bytes, append);
   },
 
   async setTitle(title) {

@@ -12939,5 +12939,9 @@
   "Opens as a song in the Sound Studio.": "Öffnet sich als Song im Sound Studio.",
   "The Sound Studio opens music and recordings. It is a preview and is switched off.": "Musik und Aufnahmen öffnet das Sound Studio. Es ist eine Vorschau und ausgeschaltet.",
   "This computer cannot play “{name}”": "Dieser Computer kann „{name}“ nicht abspielen",
-  "Videos": "Videos"
+  "Videos": "Videos",
+  "{n, plural, one {# large file stays} other {# large files stay}} where it is. Use Save Project with Media to put everything into one folder.": "{n, plural, one {# große Datei bleibt} other {# große Dateien bleiben}} an ihrem Ort. Mit „Projekt mit Medien speichern“ kommt alles in einen Ordner.",
+  "“{name}” is a large file": "„{name}“ ist eine große Datei",
+  "Choose it once more, so OpenFini can play it from where it is instead of copying it into memory.": "Wähle sie noch einmal aus, damit OpenFini sie von ihrem Ort abspielt, statt sie in den Arbeitsspeicher zu kopieren.",
+  "Choose the File…": "Datei wählen…"
 }

@@ -83,6 +83,9 @@ export const FILE_TYPES = [
   { id: "flac", name: "FLAC Audio", ext: ["flac"], mime: "audio/flac", role: "Viewer", own: false, kind: "audio" },
 ];
 
+/** From this size on the desktop app reads a video or recording in parts instead of holding it in memory. */
+export const LARGE_MEDIA = 64 * 1024 * 1024;
+
 /** Every extension OpenFini registers, in table order (lower case, no dot). */
 export function allExtensions() {
   return FILE_TYPES.flatMap((t) => t.ext);

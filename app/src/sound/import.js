@@ -10,6 +10,7 @@ import { applyAll } from "../engine/sound/ops.js";
 import { emptyModel, newId, protectMaster } from "../engine/sound/model.js";
 import { framesToTicks } from "../engine/sound/time.js";
 import { typeOfName } from "../platform/file-types.js";
+import { slice } from "../scene/media-data.js";
 import { openSoundModel } from "./index.js";
 
 const MINUTES = 90;
@@ -32,15 +33,16 @@ function lengthOf(blob) {
 }
 
 async function trackOps(file, rate, at) {
-  if ((await lengthOf(new Blob([file.bytes], { type: file.mime }))) > MINUTES * 60) throw Object.assign(new Error(t("“{name}” is longer than {n} minutes. The Sound Studio cannot open files of that length yet.", { name: file.name, n: MINUTES })), { code: "too-long" });
+  const bytes = file.bytes || (await slice(file.source, 0)); // a song holds its recordings
+  if ((await lengthOf(new Blob([bytes], { type: file.mime }))) > MINUTES * 60) throw Object.assign(new Error(t("“{name}” is longer than {n} minutes. The Sound Studio cannot open files of that length yet.", { name: file.name, n: MINUTES })), { code: "too-long" });
   const ctx = new OfflineAudioContext(1, 1, rate);
-  const audio = await ctx.decodeAudioData(file.bytes.slice().buffer); // it takes the bytes away
+  const audio = await ctx.decodeAudioData(bytes.slice().buffer); // it takes the bytes away
   const [source, track] = [newId("s"), newId("t")];
   const name = stem(file.name).slice(0, 120);
   return {
     track,
     ops: [
-      { op: "source.create", id: source, fields: { rate, channels: Math.min(2, audio.numberOfChannels), frames: audio.length, name }, media: { mime: file.mime || typeOfName(file.name)?.mime || "audio/mpeg", name: file.name, bytes: file.bytes } },
+      { op: "source.create", id: source, fields: { rate, channels: Math.min(2, audio.numberOfChannels), frames: audio.length, name }, media: { mime: file.mime || typeOfName(file.name)?.mime || "audio/mpeg", name: file.name, bytes } },
       { op: "track.create", id: track, type: "audio", fields: { name } },
       { op: "clip.create", track, fields: { src: source, at } },
     ],

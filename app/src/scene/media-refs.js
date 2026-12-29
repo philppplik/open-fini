@@ -15,19 +15,21 @@
 //   resolveMedia(model, { docPath, read })   → Promise<{ found, missing, changed, moved }>   hydrates items in place
 //   matchFolder(model, files)                → [{ id, path }]    offline items found in a list of { path, size }
 //   relativePath(fromDir, to), joinPath(dir, rel), dirName(path), baseName(path)   path helpers (\ and /)
-// Invariants: pure apart from the injected `read`; `bytes` is the only field resolveMedia adds (runtime data, never
+// `read` may answer with a source (scene/media-data.js) for a file that is too large to be held in memory.
+// Invariants: pure apart from the injected `read`; `bytes` (or `source`) is the only field resolveMedia adds (runtime data, never
 // written for a referenced item), `path` is updated when the file was found somewhere else (saved next time); a file
 // whose size or fingerprint differs from the stored one is never used silently (reported as `changed`).
 
 import { relativeTo } from "../core/office.js";
+import { dataOf, isSource, sizeOf, slice } from "./media-data.js";
 
 const SAMPLE = 1 << 20; // bytes hashed at each end of the file
 
 /** Identity of a media file: SHA-256 over its size and its first and last MiB (fast for multi-GB video). */
-export async function fingerprint(bytes) {
-  const n = bytes.length;
-  const head = bytes.subarray(0, Math.min(n, SAMPLE));
-  const tail = n > SAMPLE * 2 ? bytes.subarray(n - SAMPLE) : bytes.subarray(head.length);
+export async function fingerprint(data) {
+  const n = sizeOf(data);
+  const head = await slice(data, 0, Math.min(n, SAMPLE));
+  const tail = await slice(data, n > SAMPLE * 2 ? n - SAMPLE : head.length, n);
   const size = new TextEncoder().encode(`${n}:`);
   const buf = new Uint8Array(size.length + head.length + tail.length);
   buf.set(size, 0);
@@ -40,11 +42,11 @@ export async function fingerprint(bytes) {
 /** A video or sound that came with a path (desktop) stays in its file: the item gets path, size and fingerprint. */
 export async function referTo(item, file) {
   if (!file.path || item.kind === "image") return item;
-  return Object.assign(item, { path: file.path, size: file.bytes.length, hash: await fingerprint(file.bytes) });
+  return Object.assign(item, { path: file.path, size: sizeOf(dataOf(file)), hash: await fingerprint(dataOf(file)) });
 }
 
 export const isReferenced = (md) => typeof md?.path === "string" && md.path.length > 0;
-export const isOffline = (md) => isReferenced(md) && !(md.bytes?.length > 0);
+export const isOffline = (md) => isReferenced(md) && !dataOf(md);
 
 const sepOf = (p) => (/^[a-zA-Z]:[\\/]|^\\\\/.test(p) || (p.includes("\\") && !p.includes("/")) ? "\\" : "/");
 const parts = (p) => String(p).split(/[\\/]+/).filter((s) => s.length);
@@ -100,9 +102,15 @@ export function candidatePaths(md, docPath = null) {
   return out;
 }
 
+/** Gives an item its content, in place: every state of the undo history shares the item. */
+export function attach(md, data) {
+  if (isSource(data)) md.source = data;
+  else md.bytes = data;
+}
+
 /** Checks bytes against an item's stored size and fingerprint (items written without them accept any file). */
 export async function sameFile(md, bytes) {
-  if (Number.isFinite(md.size) && md.size > 0 && bytes.length !== md.size) return false;
+  if (Number.isFinite(md.size) && md.size > 0 && sizeOf(bytes) !== md.size) return false;
   if (typeof md.hash === "string" && md.hash.startsWith("fp1:")) return (await fingerprint(bytes)) === md.hash;
   return true;
 }
@@ -124,12 +132,12 @@ export async function resolveMedia(model, { docPath = null, read, onItem = () =>
       } catch {
         continue;
       }
-      if (!bytes?.length) continue;
+      if (!bytes || !sizeOf(bytes)) continue;
       if (!(await sameFile(md, bytes))) {
         state = "changed";
         continue;
       }
-      md.bytes = bytes;
+      attach(md, bytes);
       if (p !== md.path) {
         md.path = p;
         res.moved.push(md.id);
