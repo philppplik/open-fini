@@ -68,6 +68,10 @@ export function createRunLog({ verbose = false, now = () => Date.now() } = {}) {
         rec.usage.input += ev.input || 0;
         rec.usage.output += ev.output || 0;
         if (ev.cachedInput != null) rec.usage.cachedInput = (rec.usage.cachedInput || 0) + ev.cachedInput;
+      } else if (ev.type === "timing") {
+        const x = (rec.waits ||= { wait: 0, first: 0, rest: 0, limited: 0, requests: 0 });
+        for (const k of ["wait", "first", "rest", "limited"]) x[k] += ev[k] || 0;
+        x.requests++;
       } else if (ev.type === "retry") rec.retries.push({ attempt: ev.attempt, status: ev.status ?? null, error: clipStr(redact(ev.error || ""), 300), delayMs: ev.delayMs });
       else if (ev.type === "route_retry") rec.retries.push({ attempt: ev.attempt, target: ev.target, category: ev.category, error: clipStr(redact(ev.reason || ""), 300), delayMs: ev.delayMs });
       else if (ev.type === "route_fallback") rec.fallbacks.push({ from: ev.from, to: ev.to, category: ev.category, reason: clipStr(redact(ev.reason || ""), 300) });

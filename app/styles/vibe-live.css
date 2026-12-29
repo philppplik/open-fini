@@ -73,6 +73,8 @@
   .of-vnow__row { gap: 8px; padding: 6px 8px; }
   .of-vnow .of-follow > span:last-child { display: none; }
   .of-vnow strong { white-space: normal; }
+  .of-vnow[data-tone="wait"] .of-vnow__row { flex-wrap: wrap; }
+  .of-vnow[data-tone="wait"] .of-vnow__text { flex-basis: 70%; }
   .of-vqueue__btn { width: 28px; height: 28px; }
   .of-vqueue__mode { min-width: 0; }
 }

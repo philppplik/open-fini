@@ -66,6 +66,7 @@ export class SessionView extends Emitter {
   get resumable() { return this.session.resumable; }
   continueRun() { return this.session.continueRun(); }
   retryNow() { return this.session.retryNow(); }
+  switchModel(choice) { return this.session.switchModel(choice); }
   steer(text, files) { return this.session.steer(text, files); }
   enqueue(text, files) { return this.session.enqueue(text, files); }
   queueEdit(id, text) { return this.session.queueEdit(id, text); }

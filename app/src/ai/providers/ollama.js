@@ -375,6 +375,13 @@ export function createOllamaProvider(opts = {}) {
     /** Capabilities of one model ({tools, vision, thinking, contextWindow, …}); {} when unknown. */
     capabilitiesOf: (model, signal) => show(model, signal),
 
+    /** Whether the model is in memory; when it is not, the first answer waits until it is. Ask before the request: a model that is being loaded counts as loaded. */
+    async isLoaded(model) {
+      if (cloudBase || isCloudModel(model)) return true;
+      const ps = await (await call("api/ps")).json();
+      return (ps.models || []).some((m) => [m.name, m.model].includes(model.includes(":") ? model : `${model}:latest`));
+    },
+
     async version({ signal } = {}) {
       return String((await (await call("api/version", undefined, signal)).json()).version || "");
     },
