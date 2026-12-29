@@ -108,13 +108,14 @@ test("a task that is too large and native errors come back as sentences, without
 
 test("the speed test writes a fixed number of tokens after a short first answer; a slow start is announced", async () => {
   let n = 0;
+  const seen = [];
   const c = core(async (a) => {
     a.onEvent.onmessage({ type: "starting" });
-    await new Promise((r) => setTimeout(r, n++ ? 0 : 60));
+    // the first start lasts until it is announced as slow, the second ends at once: no race with a busy computer
+    if (!n++) while (!seen.includes(true)) await new Promise((r) => setTimeout(r, 5));
     return [{ type: "head", status: 200, contentType: "application/json" }, data(JSON.stringify({ choices: [{ message: { content: "x" } }], timings: { predicted_per_second: n === 1 ? 3 : 40 } })), { type: "end" }];
   });
-  const seen = [];
-  assert.equal(await createLocalProvider({ core: c, onStart: (slow) => seen.push(slow), slow: 0.02 }).trial("m"), 40);
+  assert.equal(await createLocalProvider({ core: c, onStart: (slow) => seen.push(slow), slow: 0.5 }).trial("m"), 40);
   assert.deepEqual(seen, [false, true, false]);
   const sent = c.calls.map(([, a]) => JSON.parse(a.body));
   assert.deepEqual(sent.map((b) => [b.max_tokens, b.ignore_eos]), [[4, true], [64, true]]);
