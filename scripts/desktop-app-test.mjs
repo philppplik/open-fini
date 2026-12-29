@@ -558,12 +558,20 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       ui.app.run("world.anim.play");
       const began = performance.now();
       let frames = 0;
+      // the page can be smooth while no picture is drawn yet: the overlay is cleared once for every picture
+      let drawn = 0;
+      const { clearRect } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.clearRect = function (...a) {
+        if (this.canvas.className === "of-world__overlay") drawn++;
+        return clearRect.apply(this, a);
+      };
       while (performance.now() - began < 5000) await new Promise((r) => requestAnimationFrame(() => (frames++, r())));
       const ms = performance.now() - began;
+      CanvasRenderingContext2D.prototype.clearRect = clearRect;
       ui.app.run("world.anim.play");
       const r = ui.stage?.getBoundingClientRect?.() || document.querySelector(".of-world canvas, canvas").getBoundingClientRect();
       const be = st.backend || {};
-      return { triangles: st.triangles, backend: be.backend, chip: JSON.stringify(be.adapter || be.gl || {}).slice(0, 300), fps: (frames * 1000) / ms, rect: { x: r.x, y: r.y, w: r.width, h: r.height } };
+      return { triangles: st.triangles, backend: be.backend, chip: JSON.stringify(be.adapter || be.gl || {}).slice(0, 300), fps: (frames * 1000) / ms, drawn: (drawn * 1000) / ms, rect: { x: r.x, y: r.y, w: r.width, h: r.height } };
     });
     await shot("aurora-isle");
     ok(["webgpu", "webgl2"].includes(s.backend), `no graphics: ${s.backend}`);
@@ -584,7 +592,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       throw new Error(`the picture has only ${c.different} colors, ${log[2].colors} after five more seconds (aurora-isle.json)`);
     }
     await j.eval(() => window.openfini.closeDoc(window.openfini.doc));
-    return `${s.backend}, ${s.triangles} triangles, ${s.fps.toFixed(1)} frames per second${late > 2 ? `, the picture came ${late} s late` : ""}, ${s.chip}`;
+    return `${s.backend}, ${s.triangles} triangles, ${s.fps.toFixed(1)} frames per second, ${s.drawn.toFixed(1)} pictures drawn per second${late > 2 ? `, the picture came ${late} s late` : ""}, ${s.chip}`;
   }, { limit: 180000 });
 
   await step("Open a folder, edit, save", async () => {
@@ -728,6 +736,8 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     } finally {
       await guest?.leave().catch(() => {});
       await j.eval(() => window.openfini.collab?.leave()).catch(() => {});
+      // the notice covers the options of the panel below it and stays as long as the mouse rests on it
+      await j.eval(() => document.querySelectorAll("sl-alert").forEach((a) => a.hide())).catch(() => {});
       await relay.close();
     }
   }, { limit: 150000 });
