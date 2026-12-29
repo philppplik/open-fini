@@ -85,6 +85,9 @@ The print traffic light and catalogs from a table are planned in
 Live symmetry, repeating objects and strokes that change in width are planned in
 [concepts/vector-live.md](concepts/vector-live.md).
 
+Links between values without code, tracking, particles and time tools for Scene and World are planned in
+[concepts/motion-design.md](concepts/motion-design.md).
+
 Two more concepts cover building software in OpenFini: from a prompt to a running, tested and published app in the
 Vibe Studio ([concepts/vibe-studio-next.md](concepts/vibe-studio-next.md)), and the Code Studio as the IDE, with folder
 workspaces, language servers, a debugger, tests and a real terminal instead of a separate IDE studio

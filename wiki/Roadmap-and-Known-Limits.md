@@ -21,6 +21,7 @@ OpenFini is at 1.2: the studios, engines and tooling are real and tested, but a 
 - [docs/concepts/accessible-pdf.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/accessible-pdf.md): structure, reading order, checks and what we do not claim.
 - [docs/concepts/print-check.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/print-check.md): ready for print or not, with repairs, and pages from a table.
 - [docs/concepts/vector-live.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/vector-live.md): repeat, mirror, wheel and variable stroke width.
+- [docs/concepts/motion-design.md](https://github.com/philppplik/open-fini/blob/main/docs/concepts/motion-design.md): links between values, tracking, particles; what stays out.
 - [CHANGELOG.md](https://github.com/philppplik/open-fini/blob/main/CHANGELOG.md): what each release shipped.
 
 ## What is planned next
