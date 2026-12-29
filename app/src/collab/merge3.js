@@ -10,6 +10,7 @@
 //   mergeValue(base, mine, theirs, { mineFirst, key })   JSON values: objects field by field, lists of things with an id
 //                                                 by id, rich text (runs, paragraphs of runs, text with spans) by
 //                                                 characters with their formatting; anything else: theirs wins
+//   rebaseValue(cur, from, to)                    Undo/Redo of a step on a value others changed since
 //   mapOffset(prev, next, at)                     where a caret at `at` in prev is in next
 //   new RecentWrites()  .note(key, prev, next, own)   .resolve(key, theirs, { since, mineFirst }) → value | undefined
 import { log } from "../core/log.js";
@@ -244,6 +245,17 @@ function mergeIds(base, mine, theirs, opt) {
     out.push(M.has(id) && T.has(id) ? mergeValue(B.get(id) || {}, M.get(id), T.get(id), opt) : T.get(id) || M.get(id));
   }
   return out;
+}
+
+/**
+ * Undo/Redo of a step `from` → `to` on a value that others changed since: only the step is taken back, their work stays.
+ * What the step made (from or to is null) goes only while nobody else changed it.
+ */
+export function rebaseValue(cur, from, to) {
+  if (same(cur, from) || cur === undefined || cur === null) return to;
+  if (to === null || to === undefined) return cur;
+  if (from === null || from === undefined) return to;
+  return mergeValue(from, cur, to, { mineFirst: true });
 }
 
 export function mergeValue(base, mine, theirs, { mineFirst = false, key = "" } = {}) {

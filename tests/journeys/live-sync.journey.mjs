@@ -6,7 +6,7 @@ import { CASES, Work } from "./live-cases.mjs";
 const DROPS = "the connection drops, both go on";
 const BOTH = "both change the same without connection";
 const TEXT = "two write in the same paragraph";
-const CHOICE = { vector: [TEXT, DROPS, BOTH], pixel: [DROPS], layout: [DROPS], document: [TEXT, DROPS, BOTH], sheet: [DROPS], slides: [DROPS, BOTH], board: [DROPS], scene: [DROPS], proto: [DROPS], sound: [DROPS] };
+const CHOICE = { vector: [TEXT, DROPS, BOTH], pixel: [DROPS], layout: [DROPS], document: [TEXT, DROPS, BOTH], sheet: [DROPS], slides: [TEXT, DROPS, BOTH], board: [DROPS], scene: [DROPS], proto: [TEXT, DROPS], sound: [DROPS] };
 
 const inRoom = (name, fn) => async (j) => {
   const room = await new Room({ cdp: { send: j.page.send, listen: j.page.listen }, base: j.base, shots: j.shots, name }).start();

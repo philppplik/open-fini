@@ -39,7 +39,7 @@ import { applyView } from "../../collab/tree-apply.js";
 import { TextCRDT, textDiff, validateTextOp, TEXT_LIMITS } from "../../collab/text-crdt.js";
 import { validateRecordOp } from "../../collab/office-records.js";
 import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
-import { RecentWrites, mapOffset } from "../../collab/merge3.js";
+import { RecentWrites, mapOffset, rebaseValue } from "../../collab/merge3.js";
 import { compareBack } from "../../collab/reconnect.js";
 import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
@@ -869,6 +869,9 @@ class TreeBinding extends BaseBinding {
     this.stories = new RecentWrites(); // what was typed lately (collab/merge3.js)
     this.localWrites = new Map(); // `${id}|${field}` → time of my last write
     this.lastSnapshot = 0;
+    const rebase = (cur, from, to) => rebaseValue(cur, from, to); // Undo takes back my words, not those of the others
+    doc.rebaseStory = rebase;
+    this.offs.push(() => doc.rebaseStory === rebase && delete doc.rebaseStory);
     const flat = flattenDoc(doc, this.cache);
     this.crdt = opts.state ? TreeCRDT.fromJSON(opts.state, opts.site) : TreeCRDT.fromFlat(flat, opts.site);
     this.crdt.site = opts.site;

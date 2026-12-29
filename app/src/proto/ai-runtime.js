@@ -13,7 +13,7 @@
 //   imageHints(bytes, mime, { colors, ocr }) → { palette, text? }
 import { isProto } from "./host.js";
 import { ensureProto } from "./workspace.js";
-import { opStep } from "./controller.js";
+import { opStep, redone, undone } from "./controller.js";
 import { paintList, paintCanvas } from "./ai-render.js";
 import { meshPng } from "../engine/paint/mesh-image.js";
 import { pageList } from "../engine/proto/tree.js";
@@ -54,8 +54,8 @@ export function protoTarget(app, opts = {}) {
       if (!step) return null;
       doc.tx(name, () =>
         doc._do({
-          redo: () => prj.set(step.redo(prj.model), { origin: "redo", label: name }),
-          undo: () => prj.set(step.undo(prj.model), { origin: "undo", label: name }),
+          redo: () => prj.set(redone(prj, step), { origin: "redo", label: name }),
+          undo: () => prj.set(undone(prj, step), { origin: "undo", label: name }),
           meta: true,
           bytes: 256,
         }),

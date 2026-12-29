@@ -132,6 +132,22 @@ export const CASES = {
     const words = (list) => async (j) => list.every((x) => (seen[j.name] || "").includes(x)) || (((seen[j.name] = await j.text("read")), list.every((x) => seen[j.name].includes(x))));
     const seen = {};
     const out = await verify(w, { "Ada's words": words(["A1", "A3", "A5"]), "Ben's words": words(["B2", "B4", "B6"]), "the old text": words(["The quick fox"]) });
+    // Undo takes back my own words only, not what the other one wrote in the same text since
+    await caret(w.a, "End");
+    await w.a.type(" ZZ");
+    await sleep(400);
+    await w.a.key("Escape");
+    await w.room.settle();
+    await sleep(4500); // Ben has seen it
+    await caret(w.b, "Home");
+    await w.b.type("YY ");
+    await sleep(400);
+    await w.b.key("Escape");
+    await w.room.settle();
+    const all = (await words(["YY", "ZZ"])(w.a)) || (await words(["YY", "ZZ"])(w.a));
+    if (!all) out.push("lost: words written one after the other");
+    await w.a.undo();
+    out.push(...(await verify(w, { "what Ben wrote, after Ada's undo": words(["YY", "The quick fox"]), "Ada's undo": async (j) => !(await j.text("read")).includes("ZZ") })));
     if (out.length) out.push(`text: ${(await w.a.text("read")).slice(0, 160)}`);
     return out;
   },

@@ -35,7 +35,7 @@
 // Invariants: a remote op produces an outgoing op only when it replaced a value I wrote moments ago without knowing it; the same ops in any order give the same model on
 // every replica (as far as the adapter is deterministic); media chunk records are content-addressed and immutable.
 import { RecordsCRDT, RECORD_LIMITS } from "./office-records.js";
-import { RecentWrites } from "./merge3.js";
+import { RecentWrites, rebaseValue } from "./merge3.js";
 
 export const BLOB = "blob:";
 export const BLOB_CHUNK = 45 * 1024; // raw bytes per chunk: base64 plus the record's JSON stays below 64 KiB
@@ -229,9 +229,11 @@ export class OfficeSync {
   /** Undo/Redo: the change from `from` to `to`, applied on top of `cur` (remote edits made since stay). */
   rebase(cur, from, to) {
     if (cur === from) return to;
-    if (typeof this.a.rebase === "function") return this.a.rebase(cur, from, to);
+    const value = this.merges ? rebaseValue : (_now, _was, v) => v;
+    if (typeof this.a.rebase === "function") return this.a.rebase(cur, from, to, value);
     const changes = {};
-    for (const { k, v } of diffRecords(this.a.records(from), this.a.records(to))) changes[k] = v;
+    const [now, was] = [this.a.records(cur), this.a.records(from)];
+    for (const { k, v } of diffRecords(was, this.a.records(to))) changes[k] = value(now[k], was[k], v);
     return Object.keys(changes).length ? this.a.applyRecords(cur, changes) : cur;
   }
 

@@ -67,6 +67,10 @@ export function opStep(model, op, { apply = applyOp, random } = {}) {
   };
 }
 
+/** The model after Undo or Redo of a step. Edited together, only the step is taken back and the work of others stays. */
+export const undone = (prj, step) => (prj.rebase && prj.model !== step.after ? prj.rebase(prj.model, step.after, step.before) : step.undo(prj.model));
+export const redone = (prj, step) => (prj.rebase && prj.model !== step.before ? prj.rebase(prj.model, step.before, step.after) : step.redo(prj.model));
+
 export function createController({ model, commit, emit = () => {}, page = null }) {
   let sel = [];
   let pageId = page;
