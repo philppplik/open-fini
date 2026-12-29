@@ -211,3 +211,12 @@ test("a tool that the search has named can be called directly, as with the real 
   assert.deepEqual(asked, ["sheet_read_range"]);
   assert.equal((await t.call("read_skill", {})).result.isError, true);
 });
+
+test("pairs: both versions once for every task and repeat, mixed, and the same with the same seed", async () => {
+  const { plan, score } = await import("../../scripts/field/pairs.mjs");
+  const p = plan(["a", "b", "c", "d"], 3, 29);
+  assert.deepEqual(p, plan(["a", "b", "c", "d"], 3, 29));
+  assert.equal(new Set(p.pairs.map((x) => `${x.task} ${x.repeat}`)).size, 12);
+  assert.equal(new Set(p.pairs.map((x) => x.order[0])).size, 2);
+  assert.equal(score(p, join(tmpdir(), "no-such-runs")).pairs, 0);
+});

@@ -1,0 +1,26 @@
+--- a/app/src/engine/mcp/providers/suite.js
++++ b/app/src/engine/mcp/providers/suite.js
+@@ -15,6 +15,7 @@
+ //   profile(s) → { id, until }        sets?(s) → studios whose tools are listed from the start
+ //   approve?(s, question) → { answer: Promise<boolean>, take() }   asks the person (../approvals.js); missing without a window
+ import { validateSchema } from "../../../core/json-schema.js";
++import { repairInput } from "../../../ai/tool-args.js";
+ import { ASK_REASON, decide } from "../policy.js";
+ import { ERR, Handled, LIMITS, RpcError, SETTINGS_PATH, ToolError, fieldsOf, isObj, plain, splitUri } from "../protocol.js";
+ 
+@@ -195,6 +196,7 @@
+     note.title = t.title;
+     if (onlyRead && t.cls !== "read") throw new ToolError(`“${t.name}” ${does(t)}. Use run_tool for it.`, { code: "invalid_input" });
+     note.scope = t.cls === "read" ? "read" : "write";
++    input = repairInput(input, t.schema, { strict: !["read", "write"].includes(t.cls) }).input; // before the permission looks at it
+     note.input = input;
+     if (t.proto) {
+       note.silent = true; // the inner call writes the log entry
+@@ -245,6 +247,7 @@
+       const { document, version, ...input } = a;
+       return runNamed(s, { tool: t.direct, input, document, version }, note);
+     }
++    a = repairInput(a, t.schema, { strict: true }).input;
+     const problems = validateSchema(a, t.schema, "input");
+     if (problems.length) throw new ToolError(`${problems.slice(0, 4).join("; ")}.`, { code: "invalid_input", retry: true });
+     switch (t.entry.name) {

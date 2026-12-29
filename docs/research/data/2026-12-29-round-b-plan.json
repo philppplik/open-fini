@@ -1,0 +1,197 @@
+{
+ "seed": 29,
+ "pairs": [
+  {
+   "task": "proto-cart",
+   "repeat": 1,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "scene-title",
+   "repeat": 1,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "vector-center",
+   "repeat": 1,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "layout-page-numbers",
+   "repeat": 1,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "sheet-total",
+   "repeat": 1,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "code-footer",
+   "repeat": 1,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "layout-price-list",
+   "repeat": 1,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "world-ball",
+   "repeat": 1,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "vector-center",
+   "repeat": 2,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "scene-title",
+   "repeat": 2,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "sheet-total",
+   "repeat": 2,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "code-footer",
+   "repeat": 2,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "layout-price-list",
+   "repeat": 2,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "world-ball",
+   "repeat": 2,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "proto-cart",
+   "repeat": 2,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "layout-page-numbers",
+   "repeat": 2,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "world-ball",
+   "repeat": 3,
+   "order": [
+    "before",
+    "after"
+   ]
+  },
+  {
+   "task": "scene-title",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "vector-center",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "code-footer",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "layout-price-list",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "sheet-total",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "layout-page-numbers",
+   "repeat": 3,
+   "order": [
+    "after",
+    "before"
+   ]
+  },
+  {
+   "task": "proto-cart",
+   "repeat": 3,
+   "order": [
+    "before",
+    "after"
+   ]
+  }
+ ]
+}
