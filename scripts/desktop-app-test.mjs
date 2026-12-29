@@ -544,7 +544,8 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   });
 
   await step("World: Aurora Isle", async () => {
-    await j.eval(() => window.openfini.setStudio("world"));
+    // a first try may have left its document open, and then there is no start page
+    await j.eval(() => { [...window.openfini.docs].forEach((d) => window.openfini.closeDoc(d)); window.openfini.setStudio("world"); });
     await j.click('[data-starter="aurora-isle"]');
     await j.until(() => window.openfini.worldUI?.view.stats()?.triangles > 0, "the island", 120000);
     await sleep(6000);
@@ -563,7 +564,11 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     });
     await shot("aurora-isle");
     ok(["webgpu", "webgl2"].includes(s.backend), `no graphics: ${s.backend}`);
-    const c = await colors(s.rect);
+    // runners draw without a graphics card: the first picture may take a while there, but it has to come
+    const waiting = Date.now();
+    let c = await colors(s.rect);
+    while (c.different <= 300 && Date.now() - waiting < 45000) { await sleep(3000); c = await colors(s.rect); }
+    const late = Math.round((Date.now() - waiting) / 1000);
     if (c.different <= 300) {
       // keep what a later look needs: state, messages, and whether the picture comes with time
       const facts = async () => ({ at: new Date().toISOString(), colors: (await colors(s.rect)).different, state: await j.eval(() => { const v = window.openfini.worldUI?.view; const c = document.querySelector(".of-world canvas"); return { stats: v?.stats?.() ?? null, canvas: c && [c.width, c.height, c.isConnected], visible: document.visibilityState, focus: document.hasFocus() }; }) });
@@ -576,7 +581,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       throw new Error(`the picture has only ${c.different} colors, ${log[2].colors} after five more seconds (aurora-isle.json)`);
     }
     await j.eval(() => window.openfini.closeDoc(window.openfini.doc));
-    return `${s.backend}, ${s.triangles} triangles, ${s.fps.toFixed(1)} frames per second, ${s.chip}`;
+    return `${s.backend}, ${s.triangles} triangles, ${s.fps.toFixed(1)} frames per second${late > 2 ? `, the picture came ${late} s late` : ""}, ${s.chip}`;
   }, { limit: 180000 });
 
   await step("Open a folder, edit, save", async () => {
