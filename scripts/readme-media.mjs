@@ -96,6 +96,28 @@ class Recorder {
     await s("Animation.setPlaybackRate", { playbackRate: 1 });
   }
 
+  /** Records real time as the browser paints it: for the sound engine, whose clock cannot run slower. */
+  async live(seconds) {
+    const shots = [];
+    const { s, page } = this.j;
+    page.on((method, p) => {
+      if (method !== "Page.screencastFrame") return;
+      s("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
+      shots.push({ at: p.metadata.timestamp, png: Buffer.from(p.data, "base64") });
+    });
+    await s("Page.startScreencast", { format: "jpeg", quality: 95, everyNthFrame: 1 });
+    while (!shots.length || shots.at(-1).at - shots[0].at < seconds) await sleep(100);
+    await s("Page.stopScreencast");
+    const end = shots[0].at + seconds;
+    let from = null; // at most 15 pictures a second
+    for (const shot of shots.filter((x) => x.at < end)) {
+      if (from && shot.at - from.at < 0.06) continue;
+      if (from) await this.add(from.png, (shot.at - from.at) * 1000);
+      from = shot;
+    }
+    await this.add(from.png, (end - from.at) * 1000);
+  }
+
   /** Moves the pointer to a place in `steps` pictures, with a soft start and end. */
   async move(target, { steps = 9, ms = 45, buttons = 0 } = {}) {
     const to = await this.j.at(target);
@@ -213,6 +235,18 @@ const website = (media) => `await tool("create_website", { name: "Café Aurora",
   for (const [path, data] of Object.entries(${JSON.stringify(Object.fromEntries(Object.entries(media).map(([n, b]) => [n, b64(b)])))})) openfini.doc.web.create(path, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
   await sleep(1500); await tool("set_code_layout", { layout: "bottom" }); await tool("set_viewport", { width: 1440, height: 900 }); await sleep(3000);`;
 
+const cafeMedia = async () => ({
+  "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")),
+  "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")),
+  "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")),
+});
+
+const NARROW = `@media (max-width: 1000px) {
+  main { grid-template-columns: 1fr; gap: 34px; padding: 40px 60px; }
+  h1 { font-size: 76px; }
+}
+`;
+
 const PARTS = {
   /** Pixel Studio: a curve is dragged in the Adjust panel, and the photo follows. */
   async curves(ctx) {
@@ -253,7 +287,7 @@ const PARTS = {
     for (let i = 0; i < frames; i++) {
       const on = looks.filter(([, a, b]) => i >= a && i <= b);
       last = await picture(on.at(-1)[0], i);
-      const ms = i === frames - 1 ? 900 : 72;
+      const ms = i === frames - 1 ? 800 : 70;
       if (on.length > 1) await rec.add(last, ms, await picture(on[0][0], i), (i - on[1][1] + 1) / (on[0][2] - on[1][1] + 2));
       else if (!i) await rec.add(last, ms);
       else rec.frames.push({ x: 0, y: 0, w: enc.size.width, h: enc.size.height, ms, webp: last }); // as it is
@@ -286,8 +320,7 @@ const PARTS = {
       await j.js(`${boardSetup(poster)} await sleep(6000);`);
     });
     await window("website", { studio: "code" }, async (j) => {
-      const media = { "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")), "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")), "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")) };
-      await j.js(website(media));
+      await j.js(website(await cafeMedia()));
       await sleep(2500);
     });
     const rec = new Recorder({ name: "suite" }, ctx.enc, { quality: 0.82 });
@@ -307,8 +340,8 @@ const PARTS = {
       const add = async (type, o) => JSON.parse(JSON.stringify(await tool("add_shape", { type, ...o })));
       await add("rect", { x: 0, y: 0, w: 1200, h: 800, radius: 0, name: "Sky", fill: "#dfe3ea" });
       await add("ellipse", { x: 90, y: 90, w: 150, h: 150, name: "Sun", fill: "#aeb6c2" });
-      await add("polygon", { sides: 3, x: 120, y: 420, w: 760, h: 380, name: "Hill", fill: "#8b95a5" });
-      await add("polygon", { sides: 3, x: 560, y: 340, w: 860, h: 460, name: "Mountain", fill: "#6d7789" });
+      await add("polygon", { sides: 3, x: 0, y: 420, w: 700, h: 380, name: "Hill", fill: "#8b95a5" });
+      await add("polygon", { sides: 3, x: 520, y: 340, w: 680, h: 460, name: "Mountain", fill: "#6d7789" });
       await tool("add_text", { text: "Harbor concert", x: 90, y: 300, fontSize: 96, color: "#2b303a", fontWeight: 800, name: "Title" });
       await sleep(400); openfini.run("edit.deselect"); openfini.dock.reveal("layers"); openfini.run("view.fit"); openfini.doc.history.clear();
       const { getVibeHub } = await import("/src/vibe/hub.js");
@@ -337,7 +370,7 @@ const PARTS = {
     const first = await rec.png();
     await rec.add(first, 700);
     await j.eval(() => void window.recHub.active.send("Make it a warm evening and add the date below the title."));
-    await rec.watch(9, 5, () => !window.recHub.running.length);
+    await rec.watch(9, 14, () => !window.recHub.running.length);
     j.equal(await j.eval(() => window.recFailed), [], "no step failed");
     await sleep(4000);
     const last = await rec.png();
@@ -357,6 +390,8 @@ const PARTS = {
       await tool("add_text", { text: "One coffee", x: 270, y: 300, fontSize: 92, color: "#f8ecda", fontWeight: 700, name: "Title" });
       await tool("add_text", { text: "on the house, at Café Aurora", x: 274, y: 430, fontSize: 38, color: "#7fe3c8", fontWeight: 500, name: "Line" });
       await sleep(400); openfini.run("edit.deselect"); openfini.run("view.fit"); await sleep(600);`);
+    const split = await j.at(".of-dock__split");
+    await j.drag(split, { x: split.x, y: split.y + 110 }); // more room for the upper panels
     await j.pointer();
     await j.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 420, y: 560, button: "none" });
     j.mouse = { x: 420, y: 560 };
@@ -365,18 +400,18 @@ const PARTS = {
     await rec.add(first, 500);
     await j.eval(() => void window.openfini.run("help.showMe", { question: "How do I round the corners?" }));
     await j.until(() => !!document.querySelector(".of-coach.is-guide"), "the card");
-    await rec.watch(1.6, 5);
+    await rec.watch(1.7, 10);
     await rec.move(await j.point(300, 560), { steps: 6 });
     await rec.press();
     await rec.release();
-    await rec.watch(1.8, 5);
+    await rec.watch(1.6, 10);
     const field = '[data-field="Corner radius"] input';
     await rec.move(field, { steps: 9 });
     for (let i = 1; i <= 3; i++) for (const type of ["mousePressed", "mouseReleased"]) await j.s("Input.dispatchMouseEvent", { type, ...j.mouse, button: "left", clickCount: i });
     await rec.frame(200);
     for (const c of "48") await j.type(c), await rec.frame(200);
     await j.key("Enter");
-    await rec.watch(1, 5);
+    await rec.watch(0.8, 10);
     const last = await rec.png();
     await rec.add(last, 1300);
     await rec.close(first, last);
@@ -415,20 +450,51 @@ const PARTS = {
     await j.until(() => document.querySelectorAll(".of-steps__row").length === 16, "the grid");
     await sleep(1500);
     await j.click(".of-sound-transport__play");
-    await j.until(() => window.openfini.soundUI.transport.position() > 24000, "the beat playing");
+    await j.until(() => window.openfini.soundUI.transport.position() > 24000, "the beat playing", 40000).catch(async (err) => {
+      if (STILLS) await writeFile(join(STILLS, "sound-failed.png"), await new Recorder(j, ctx.enc).png());
+      throw new Error(`${err.message} ${JSON.stringify(await j.eval(() => ({ playing: window.openfini.soundUI.transport.playing, at: window.openfini.soundUI.transport.position() })))} ${j.errors.join("; ")}`);
+    });
+    await j.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 230, button: "none" }); // no tooltip
+    await sleep(600);
     const rec = new Recorder(j, ctx.enc);
-    await rec.watch(6, 1);
+    await rec.live(5.217); // two bars at 92 beats a minute
     await rec.save("sound-steps");
     await j.close();
   },
 
-  /** Code Studio: the page of the café with its files. */
+  /** Code Studio: words typed in the code change the page at once. */
   async code(ctx) {
     const j = await open(ctx, "code", { studio: "code", theme: "light" });
-    const media = { "media/film.mp4": await readFile(join(STORIES, "cafe", "film.en.mp4")), "media/film.jpg": await readFile(join(STORIES, "cafe", "film.en.webp")), "fonts/domitian.woff2": await readFile(join(root, "site", "fonts", "domitian-latin-400-normal.woff2")) };
-    await j.js(website(media));
-    await sleep(2500);
-    await ctx.enc.still(await new Recorder(j, ctx.enc).png(), "code-website");
+    await j.js(website(await cafeMedia()));
+    // the page of the café gets rules for narrow windows, and the panels at the sides are closed
+    await j.js(`const web = openfini.doc.web; await tool("write_file", { path: "css/style.css", content: web.text("css/style.css") + ${JSON.stringify(NARROW)} });
+      openfini.run("code.toggleSidebar"); openfini.dock.toggleRegion("right", true); await tool("set_code_layout", { layout: "left" }); await tool("set_viewport", { width: 820, height: 800 }); await sleep(3500);`);
+    await j.pointer();
+    await j.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: 420, y: 430, button: "none" });
+    j.mouse = { x: 420, y: 430 };
+    const rec = new Recorder(j, ctx.enc);
+    const first = await rec.png();
+    await rec.add(first, 900);
+    await rec.click(await j.eval(() => { // behind the last word of the headline
+      const line = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.includes("<h1>"));
+      const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) if (walk.currentNode.data.includes("light")) break;
+      const range = document.createRange();
+      range.setStart(walk.currentNode, walk.currentNode.data.indexOf("light") + 5);
+      const r = range.getBoundingClientRect();
+      return { x: r.x, y: r.y + r.height / 2 };
+    }), 400);
+    for (const key of [..."\b\b\b\b\b", ..."café"]) {
+      if (key === "\b") await j.key("Backspace");
+      else await j.type(key);
+      await sleep(500); // the preview follows
+      await rec.frame(key === "\b" ? 110 : 190);
+    }
+    const last = await rec.png();
+    j.ok(await j.eval(() => window.openfini.doc.web.text("index.html").includes("<h1>The harbor has a new café</h1>")), "the words are in the file");
+    await rec.add(last, 1600);
+    await rec.close(first, last);
+    await rec.save("code-website");
     await j.close();
   },
 };
@@ -440,7 +506,7 @@ async function main() {
   const server = createServer({ root: join(root, "app") });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await launchBrowser(GPU);
+  const browser = await launchBrowser([...GPU, "--disable-audio-output"]); // the sound engine runs on a computer without a sound device, too
   try {
     const enc = await encoder(browser, base);
     for (const name of only) await PARTS[name]({ browser, base, enc });
