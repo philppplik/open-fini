@@ -57,14 +57,20 @@ export function t(a, b, c) {
   return formatMessage(msg, params, active);
 }
 
+/** The translation of a text that comes from outside the code (an error, the page), or null. The text itself is never read as a
+ *  message with placeholders: only what the catalog holds for it is. */
+function translated(text) {
+  const own = active === SOURCE_LOCALE || showKeys ? "" : catalog[text];
+  return typeof own === "string" && own ? formatMessage(own, null, active) : null;
+}
+
 let finished = null; // finds the template of a finished message (./finished.js, loaded with the first translated language)
 
 /** Translates a message that was put together in English ("“a.txt” is a file."): errors, warnings and undo step names. */
 export function tm(message) {
   if (typeof message !== "string") return message == null ? "" : String(message);
   if (active === SOURCE_LOCALE || showKeys) return message;
-  if (typeof catalog[message] === "string") return t(message);
-  return finished?.(message, catalog, active, tm) ?? message;
+  return translated(message) ?? finished?.(message, catalog, active, tm) ?? message;
 }
 
 export const locale = () => active;
@@ -172,10 +178,10 @@ export function translateDom(root = globalThis.document) {
   for (const el of root.querySelectorAll("[data-i18n]")) {
     let key = el.getAttribute("data-i18n");
     if (!key) el.setAttribute("data-i18n", (key = el.textContent.trim())); // remember the English source
-    el.textContent = t(key);
+    el.textContent = translated(key) ?? key;
   }
   for (const [data, attr] of ATTRS) {
-    for (const el of root.querySelectorAll(`[${data}]`)) el.setAttribute(attr, t(el.getAttribute(data)));
+    for (const el of root.querySelectorAll(`[${data}]`)) el.setAttribute(attr, translated(el.getAttribute(data)) ?? el.getAttribute(data));
   }
 }
 

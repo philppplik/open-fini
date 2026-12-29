@@ -26,12 +26,12 @@ test("compact tool list: core tools plus the set of what is open", () => {
   assert.ok(sheet.has("sheet_write_range") && sheet.has("office_screenshot") && sheet.has("web_search"));
   assert.ok(!sheet.has("add_shape"));
   assert.ok(advertisedTools(TOOL_GROUPS, "code").has("preview_interact"));
-  assert.deepEqual([...advertisedTools(TOOL_GROUPS, "vibe")].sort(), [...vec].sort(), "an unknown context falls back to the vector set");
+  assert.deepEqual([...advertisedTools(TOOL_GROUPS, "unknown")].sort(), [...vec].sort(), "an unknown context falls back to the vector set");
 });
 
 test("compact tool list: every name exists and every studio stays inside the budget", () => {
   const { by } = setup();
-  assert.ok(CORE_TOOLS.length <= 13);
+  assert.ok(CORE_TOOLS.length <= 15);
   for (const [studio, list] of Object.entries(STUDIO_TOOLSETS)) {
     assert.ok(list.length <= 20, `${studio}: ${list.length} tools`);
     for (const n of [...CORE_TOOLS, ...list]) assert.ok(by.has(n), `${studio}: ${n}`);

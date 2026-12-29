@@ -1,7 +1,7 @@
 {
   "name": "OpenFini",
   "short_name": "OpenFini",
-  "description": "A lightweight, open-source creative suite with Vector, Pixel, Layout and Code studios. Works offline.",
+  "description": "A free, open creative suite: drawings, photos, layouts, websites, documents and video in one app. Works offline.",
   "lang": "en-US",
   "dir": "ltr",
   "start_url": "./",

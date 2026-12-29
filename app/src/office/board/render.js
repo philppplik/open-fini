@@ -147,6 +147,18 @@ export function wrapText(text, width, size, measure) {
   return out;
 }
 
+/** Box of the text on a sticky note, inside the note. */
+export const stickyBox = (el) => ({ x: 12, y: 12, w: el.w - 24, h: el.h - 24 });
+
+/** The size a text is shown at so that it stays inside `box`: its own size, or smaller when it is too long. */
+export function fitTextSize(text, box, size, measure, min = 6) {
+  if (!text || box.w <= 0 || box.h <= 0) return size;
+  const fits = (s) => wrapText(text, box.w, s, measure).length * s * 1.25 <= box.h;
+  let s = size;
+  while (s > min && !fits(s)) s = Math.max(min, Math.round(s * 9.2) / 10);
+  return s;
+}
+
 /** A text item: lines laid out in a box (align left/center/right, vertically centered when `middle`). */
 function textItem(lines, { x, y, w, h, size, font, color, align = "left", middle = false, measure }) {
   const lh = size * 1.25;
@@ -200,7 +212,8 @@ function build(el, ctx) {
   };
   const label = (box) => {
     if (!el.text) return;
-    const size = el.fontSize || 20;
+    const wish = el.fontSize || 20;
+    const size = el.type === "sticky" ? fitTextSize(el.text, box, wish, (t, sz) => ctx.measure(t, sz, el.font)) : wish;
     const lines = wrapText(el.text, box.w, size, (t, sz) => ctx.measure(t, sz, el.font));
     const it = textItem(lines, { ...box, size, font: el.font, color: el.type === "sticky" ? "#1e1e1e" : el.stroke || "#1e1e1e", align: el.align || "center", middle: true, measure: (t, sz) => ctx.measure(t, sz, el.font) });
     if (it) items.push({ ...it, m });
@@ -268,7 +281,7 @@ function build(el, ctx) {
       items.push(path(polyD([[3, 5], [w + 3, 5], [w + 3, h + 5], [3, h + 5]], true), solid("#000000", 0.12), null, m));
       const poly = rough ? [[0, 0], [w, 0], [w, h - 2], [w - 2, h], [0, h]] : [[0, 0], [w, 0], [w, h], [0, h]];
       items.push(path(polyD(poly, true), solid(el.fill || "#fff3a0"), null, m));
-      label({ x: 12, y: 12, w: w - 24, h: h - 24 });
+      label(stickyBox(el));
       break;
     }
     case "image": {

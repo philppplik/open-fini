@@ -109,16 +109,14 @@ export function debounce(fn, ms) {
  * Children may be strings, numbers, nodes, arrays (flattened) or null/false (skipped).
  */
 export function h(tag, attrs, ...children) {
-  let name = tag;
   let cls = "";
   let id = "";
   const m = /^([a-zA-Z][\w-]*)?((?:[.#][\w-]+)*)$/.exec(tag);
-  if (m) {
-    name = m[1] || "div";
-    for (const part of m[2].match(/[.#][\w-]+/g) || []) {
-      if (part[0] === ".") cls += (cls ? " " : "") + part.slice(1);
-      else id = part.slice(1);
-    }
+  if (!m) throw new TypeError("h() needs an element name with classes and an id, for example div.card#first");
+  const name = m[1] || "div";
+  for (const part of m[2].match(/[.#][\w-]+/g) || []) {
+    if (part[0] === ".") cls += (cls ? " " : "") + part.slice(1);
+    else id = part.slice(1);
   }
   const el = document.createElement(name);
   if (cls) el.className = cls;

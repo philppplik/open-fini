@@ -25,6 +25,7 @@ import { createNowLine } from "./now-line.js";
 import { createQueueList } from "./queue-list.js";
 import { createStream } from "./stream-text.js";
 import { endCard, resumeCard } from "./run-end.js";
+import { refusalCard } from "./native-help.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
 
@@ -122,7 +123,7 @@ export function createChat(vs) {
 
   let msgIndex = -1; // index in session.chat.messages of the message being rendered (-1: live, not stored yet)
   registerVibeContext(vs);
-  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, t("Cancelled by you.")), describe: (call) => (call.name === "ask_user" ? t("A question for you") : vs.hub.describeTool?.(call)) });
+  const tools = createToolCards({ settings: () => vibeStore.settings, saveSettings: (p) => vibeStore.saveSettings(p), onGrow: follow, cancelAgent: (id) => vs.hub.active?.agentMgr?.cancel(id, t("Cancelled by you.")), describe: (call) => (call.name === "ask_user" ? t("A question for you") : vs.hub.describeTool?.(call)), describeRefusal: (r) => refusalCard(app, r) });
 
   // ------------------------------------------------------------ transcript
   let cur = null; // current assistant bubble { body, text, all, tail, group, thinking }
@@ -272,6 +273,8 @@ export function createChat(vs) {
       }
     }
   }
+  const chooseModel = () => vs.openModelPicker(modelPill);
+  const notice = (n) => note(n.text, n.kind === "mcp" ? "error" : "info", n.action === "model" ? { label: t("Choose another model"), run: chooseModel } : null);
   function note(text, kind = "info", action = null) {
     const el = h("div.of-vnote", { class: kind, role: kind === "error" ? "alert" : "status" }, iconEl(kind === "error" ? "exclamation-triangle" : "info-circle"), h("span.of-vnote__text", text));
     if (action) el.append(h("button.of-btn", { type: "button", onclick: () => { el.remove(); action.run(); } }, action.label));
@@ -323,6 +326,7 @@ export function createChat(vs) {
     finishBubble(cur, true);
     cur = null;
     msgIndex = -1;
+    for (const n of session.limitNotes.values()) notice(n);
     paintPins();
     toBottom();
   }
@@ -1033,7 +1037,7 @@ export function createChat(vs) {
   session.on("notice", (n) => {
     // auto-saved memories come with Undo (restores the previous text of an updated memory, else deletes it)
     if (n.kind === "memory" && n.memory) return note(n.text, "info", { label: t("Undo"), run: () => (n.memory.previous ? vibeStore.updateMemory(n.memory.id, n.memory.previous) : vibeStore.deleteMemory(n.memory.id)).catch(() => {}) });
-    note(n.text, n.kind === "mcp" ? "error" : "info");
+    notice(n);
   });
   session.on("suggestion", async (s) => {
     const { suggestCard } = await import("./suggest-card.js");
@@ -1051,7 +1055,7 @@ export function createChat(vs) {
     const status = session.runStatus;
     const card = endCard(session, status, { fail: (err) => note(err.message, "error") });
     if (!card) return false;
-    if (status.reason === "error") card.querySelector(".of-vend__acts")?.append(h("button.of-btn.of-btn--sm", { type: "button", onclick: () => (card.remove(), retryLast()) }, t("Start again")));
+    if (status.reason === "error") card.querySelector(".of-vend__acts")?.append(h("button.of-btn.of-btn--sm", { type: "button", onclick: () => (card.remove(), retryLast()) }, t("Start again")), h("button.of-btn.of-btn--sm", { type: "button", onclick: chooseModel }, t("Choose another model")));
     thread.append(card);
     follow();
     return true;

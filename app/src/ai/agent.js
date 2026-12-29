@@ -4,7 +4,7 @@
 import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
-import { closestTool, explain, repairInput } from "./tool-args.js";
+import { closestTool, explain, repairCall } from "./tool-args.js";
 
 export { validateSchema };
 
@@ -215,7 +215,7 @@ function normalizeResult(result, max, onLong) {
  * @param {string} o.model
  * @param {string} [o.system]
  * @param {{role:string,content:any}[]} o.messages existing transcript (not mutated)
- * @param {ToolDef[]} [o.tools]
+ * @param {ToolDef[]} [o.tools] the important ones first: some models take only so many (ai/model-limits.js)
  * @param {(tool: ToolDef) => boolean} [o.advertise] which tools are listed for the model (default: all)
  * @param {(r: {id: string, name: string, text: string}) => string|void} [o.onTruncated] called with the full text of a result that was cut; its return value is appended as a note
  * @param {number} [o.maxSteps=24] Infinity: the run ends for a reason of its own (see the hooks below)
@@ -288,12 +288,14 @@ export async function runAgent(o) {
   let steps = 0;
   const toolMap = new Map(tools.map((t) => [t.name, t]));
   // advertise(tool) === false keeps a tool callable but out of the list sent to the model (compact tool list)
-  const specs = tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
+  // asked before every step: another studio may be open by then
+  const listed = () => tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
   const guard = createProgressGuard();
   let stuck = false;
   let nudged = false;
   let callCount = 0;
   const failures = new Map(); // tool -> failed calls in a row
+  const told = new Set(); // ids of calls that were announced while they were being written
 
   const push = (m) => {
     history.push(m);
@@ -343,52 +345,77 @@ export async function runAgent(o) {
     let stopReason = "end";
     const callErrors = new Map();
     const calls = [];
-    for await (const ev of provider.stream(request, { signal })) {
-      if (aborted()) throw abortError(signal);
-      switch (ev.type) {
-        case "text":
-          text += ev.delta;
-          emit({ type: "text", delta: ev.delta });
-          break;
-        case "thinking":
-          thinking += ev.delta;
-          emit({ type: "thinking", delta: ev.delta });
-          break;
-        case "tool_call":
-          calls.push(ev);
-          if (ev.error) callErrors.set(ev.id, ev);
-          break;
-        case "usage": {
-          usage.input += ev.input || 0;
-          usage.output += ev.output || 0;
-          cachedTotal += ev.cachedInput || 0;
-          emit({ type: "usage", input: ev.input || 0, output: ev.output || 0, ...(ev.cachedInput != null ? { cachedInput: ev.cachedInput } : {}), total: { ...usage } });
-          break;
+    // calls that are still being written. For display only: nothing runs, is approved or counted because of them
+    const early = new Set();
+    const drop = () => {
+      for (const id of early) emit({ type: "tool_call_dropped", id });
+      early.clear();
+    };
+    try {
+      return await read();
+    } finally {
+      drop();
+    }
+
+    async function read() {
+      for await (const ev of provider.stream(request, { signal })) {
+        if (aborted()) throw abortError(signal);
+        switch (ev.type) {
+          case "tool_call_start": // the name comes from the model: only tools that exist, and each call once
+            if (toolMap.has(ev.name) && typeof ev.id === "string" && !told.has(ev.id)) {
+              told.add(ev.id);
+              early.add(ev.id);
+              emit({ type: "tool_call_start", id: ev.id, name: ev.name });
+            }
+            break;
+          case "text":
+            text += ev.delta;
+            emit({ type: "text", delta: ev.delta });
+            break;
+          case "thinking":
+            thinking += ev.delta;
+            emit({ type: "thinking", delta: ev.delta });
+            break;
+          case "tool_call":
+            calls.push(ev);
+            if (ev.error) callErrors.set(ev.id, ev);
+            else early.delete(ev.id);
+            break;
+          case "usage": {
+            usage.input += ev.input || 0;
+            usage.output += ev.output || 0;
+            cachedTotal += ev.cachedInput || 0;
+            emit({ type: "usage", input: ev.input || 0, output: ev.output || 0, ...(ev.cachedInput != null ? { cachedInput: ev.cachedInput } : {}), total: { ...usage } });
+            break;
+          }
+          case "route_fallback":
+          case "route_retry": // from a routed provider (ai/routing.js)
+          case "model_limit": // something was left out for this model (ai/model-limits.js)
+            drop(); // the answer begins again
+            emit(ev);
+            break;
+          case "done":
+            message = ev.message;
+            stopReason = ev.stopReason || "end";
+            break;
+          default:
+            break;
         }
-        case "route_fallback":
-        case "route_retry": // from a routed provider (ai/routing.js)
-          emit(ev);
-          break;
-        case "done":
-          message = ev.message;
-          stopReason = ev.stopReason || "end";
-          break;
-        default:
-          break;
       }
+      if (!message) {
+        const content = [];
+        if (thinking) content.push({ type: "thinking", text: thinking });
+        if (text) content.push({ type: "text", text });
+        for (const c of calls) content.push({ type: "tool_use", id: c.id, name: c.name, input: c.input || {} });
+        message = { role: "assistant", content };
+        if (calls.length) stopReason = "tool_use";
+      }
+      return { message, stopReason, callErrors };
     }
-    if (!message) {
-      const content = [];
-      if (thinking) content.push({ type: "thinking", text: thinking });
-      if (text) content.push({ type: "text", text });
-      for (const c of calls) content.push({ type: "tool_use", id: c.id, name: c.name, input: c.input || {} });
-      message = { role: "assistant", content };
-      if (calls.length) stopReason = "tool_use";
-    }
-    return { message, stopReason, callErrors };
   }
 
   async function callModel(view) {
+    const specs = listed();
     const request = { model, system, messages: view, tools: specs.length ? specs : undefined, maxTokens, temperature, reasoning, toolChoice };
     for (let attempt = 0; ; attempt++) {
       try {
@@ -396,7 +423,7 @@ export async function runAgent(o) {
       } catch (e) {
         if (isAbortError(e) || aborted()) throw abortError(signal);
         if (e?.category === "context_length") throw e;
-        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 60000);
+        const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000);
         if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
           emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
           continue;
@@ -446,14 +473,20 @@ export async function runAgent(o) {
       }
     }
     // before anything is shown, approved or run: from here on there is only the repaired call
+    let wrong = "";
     if (tool && !callErr) {
-      for (const step of [(x) => repairInput(x, tool.inputSchema), (x) => (tool.prepare && !validateSchema(x, tool.inputSchema).length ? tool.prepare(x) : null)]) {
-        const r = step(input);
-        if (!r?.notes.length) continue;
-        input = r.input;
-        notes.push(...r.notes);
+      try {
+        for (const step of [(x) => repairCall(tool, x), (x) => (tool.prepare && !validateSchema(x, tool.inputSchema).length ? tool.prepare(x) : null)]) {
+          const r = step(input);
+          if (!r?.notes.length) continue;
+          input = r.input;
+          notes.push(...r.notes);
+        }
+      } catch (e) {
+        wrong = e.message; // this call belongs to another tool
       }
     }
+    const again = guard.repeats({ name, input });
     const t0 = Date.now();
     emit({ type: "tool_start", id, name, input });
     if (notes.length) emit({ type: "tool_note", id, notes });
@@ -464,7 +497,11 @@ export async function runAgent(o) {
       content = msg;
       isError = true;
     };
-    if (!tool) {
+    if (again) {
+      fail(`Not run: this identical call has just failed ${again} times. Change the arguments, take another tool (find_tools), or ask the user.`);
+    } else if (wrong) {
+      fail(`Error: ${wrong}`);
+    } else if (!tool) {
       const names = [...toolMap.keys()];
       const { near } = closestTool(name, names);
       fail(`Unknown tool "${name}". ${names.length <= 20 ? `Available tools: ${names.join(", ") || "(none)"}.` : `${near.length ? `Closest: ${near.join(", ")}. ` : ""}Search with find_tools {"query": "what you want to do"}.`} Do not invent tools.`);
@@ -494,7 +531,7 @@ export async function runAgent(o) {
           }
         } catch (e) {
           if (isAbortError(e) || aborted()) fail("Aborted by the user.");
-          else fail(`Error: ${e && e.message ? e.message : String(e)}`);
+          else fail(e?.forAssistant || `Error: ${e && e.message ? e.message : String(e)}`);
         }
       }
     }

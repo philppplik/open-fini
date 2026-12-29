@@ -6,9 +6,47 @@ All notable changes to OpenFini are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A refused action says what helps**: when OpenFini, Windows, macOS or a rule of the computer refuses something the assistant wants to do, you see in plain words what was refused and by whom, with a button to the right place ([guide](docs/vibe-computer-use.md#when-something-is-refused)). The assistant gets the same reason and stops repeating the call.
+- **Test computer use and MCP** (*Settings ▸ Artificial intelligence ▸ Computer use* or *MCP server*) tries each step and names what is missing.
+- **The pointer of the assistant** ([user guide](docs/vibe-studio.md#watching-the-assistant-work)) travels live through the interface: to the tool or panel that belongs to an action, then to the object. It leaves while the assistant still writes the step, keeps up with quick work, and new objects come in together with it. When several helpers work at the same time, each has a pointer with its own color and name.
+- **Scene Studio: animated templates and single assets** ([guide](docs/scene-studio.md#templates)): 34 templates on the start screen and in the new *Templates* panel, for wide, vertical, square and portrait videos in English and German, from cut paper, a line that draws a whole trip and a departure board to short animations with a cat, a train and a whale; and 27 single assets (figures, drawn arrows and rings, speech bubbles, stickers, counters, charts) to add to any film. Change words, colors, values and pictures in Properties; everything inside stays editable. You can save your own compositions as template files.
+- **Scene Studio: the assistant designs** ([guide](docs/scene-studio.md#assistant)): ten new tools use the templates and fill them in, make templates of your compositions, animate text per letter or word, draw paths, build charts, repeat layers and use mattes and motion paths; three new skills cover videos from templates, data stories and drawn animations.
+- **`ofini scene`** ([docs](docs/cli.md#scene-templates)) makes videos from templates in the terminal and fills in their words and values.
+- **Scene Studio: motion design** ([guide](docs/scene-studio.md#motion-design)). Text moves by letter, word or line with ready styles; numbers count; lines draw themselves; you draw paths with points and handles in the viewer, also as masks and motion paths; charts build up from your values; layers repeat in rows, grids and circles, show through other layers, and fit around text. Fourteen new transitions and eight easing curves.
+
+### Changed
+- **The assistant works with a short list of tools** that fits what is open, and looks up the rest. Requests become about ten times
+  smaller, and free and small models choose the right tool more often. *Settings ▸ Artificial intelligence ▸ Models ▸ Engine*
+  switches back to the full list.
+- **The tool search understands everyday words in English and German**, for Vibe and for `ofini`.
+- **About OpenFini** says what the app is today: its studios, version and channel, copyright, license, and links to the website, the source code, what is new and the third-party notices.
+
 ### Fixed
-- **The assistant knows the real size of a text at once.** Until now a text counted as 0 × 0 px while several steps ran as one plan, so a "centered" headline could end up 400 px beside the center and the box "below" it on top of it.
-- New layers, slide shapes and whiteboard diagrams that the assistant adds without a position no longer lie exactly on each other; they go to a free place. The answer names the box, words that leave the page and words that are too high for their box.
+- **Computer use in a second window** (*New Window*, *Move Document to New Window*) failed with "not allowed by ACL". The second window now asks the main window, which keeps permission, pause and stop. A second window no longer tries to start the MCP server, and its settings page leads to the main window.
+- **Far fewer failed steps of the assistant**: numbers, lists and fields that nearly fit are put right instead of refused, for example
+  in *World* scenes, new Office files, spreadsheets and questions to you. Tools that delete, send or publish stay strict. A step that
+  failed twice in the same way is not repeated.
+- A table or text with an `index` but no `position` goes there and not to the end of the document.
+- `ofini mcp --file` can check a website for problems without the app, and says what it could not check. It also says that a change is saved.
+- The assistant can move lines and texts without a height, and says which layers it left out, for example locked ones.
+- **A picture no longer ends a chat with a model that cannot see.** Vibe goes on with the text, says so once and offers another model; the
+  picture stays in the chat, and chats that were stuck work again. The same holds for models that take only a limited number of tools.
+- When a free or busy model refuses, Vibe says what happened and what helps instead of showing only the words of the service.
+- **Scene Studio, found by cutting a film from start to finish:** double-clicked clips follow each other instead of piling up; a video with sound shows all its properties right after you place it; backgrounds fill the picture after a change of format; a wipe or slide between two clips no longer shows black in between; new text fits the picture, and a double-click edits it; videos without sound no longer get an empty sound clip; copies of layers keep their connections; the first frame of a video and its small pictures appear at once instead of staying black.
+- **Whiteboard**: clicking a note inside a selected frame picks the note; arrows drawn inside a frame no longer jump to
+  its edge; one press of `T` makes one text; the text of notes and shapes stays in the middle while you write, follows
+  the board when you scroll, and gets smaller when a note is full; `Escape` takes back a drag; what you draw or insert
+  in a frame moves with it; aligning keeps groups and frames together; style controls stay in the bar beside an open
+  panel; the focus frame shows only for the Tab key.
+- The first save writes the name you chose into the file: it no longer opens as "Untitled document".
+- Messages stay below the title bar and no longer cover the buttons of the window.
+- Redo in the Code editor works with Ctrl+Shift+Z and with Ctrl+Y on Windows and Linux.
+- Long labels on the cards of the local AI models stay inside their buttons.
+- The demo model draws what its own plan says when it hands tasks to sub-agents.
+- **Apps built with Vibe**: when something failed in the background of an app, the assistant was told "t is not defined" instead of the real reason, and could look for a fault that was not there.
+- **Pixel tools work on a photo right after opening it**: Eraser, Clone, Healing, Blur, Dodge, Liquify and twelve more silently worked on a new, empty layer when no layer was selected. An opened photo is now selected; otherwise a tool takes the picture under the pointer, or the one below a selected adjustment, and shows it as selected. If there is none, a message says what to do. No empty layer stays behind, and a stroke that starts a new layer is one undo step.
+- Presentation: no more flicker and lag while editing and when changing slides. Only what changed is drawn again, pictures stay decoded, and the small slides follow a moment later from small copies of the pictures.
 
 ## [1.4.0-beta.3] — Agents in every studio, first beats and German everywhere
 

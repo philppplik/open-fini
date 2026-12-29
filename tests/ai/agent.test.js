@@ -248,14 +248,16 @@ test("agent: tool calls with a max_tokens stop continue; plain max_tokens ends f
   assert.match(res[1].content, /cut off/);
 });
 
-test("agent: loop guard injects a hint after 3 identical failures", async () => {
+test("agent: an identical call that failed twice is not run a third time", async () => {
   const provider = scriptedProvider([toolTurn([{ id: "x", name: "bad", input: { a: 1 } }]), toolTurn([{ id: "y", name: "bad", input: { a: 1 } }]), toolTurn([{ id: "z", name: "bad", input: { a: 1 } }]), textTurn("stop")]);
-  const tool = { name: "bad", description: "", inputSchema: { type: "object" }, run: () => { throw new Error("nope"); } };
+  let ran = 0;
+  const tool = { name: "bad", description: "", inputSchema: { type: "object" }, run: () => { ran++; throw new Error("nope"); } };
   const r = await run({ provider, tools: [tool] });
   const res = results(r);
   assert.ok(!/Hint/.test(res[0].content));
-  assert.ok(!/Hint/.test(res[1].content));
-  assert.match(res[2].content, /Hint: this identical call has failed 3 times/);
+  assert.match(res[1].content, /Hint: this identical call has failed 2 times/);
+  assert.match(res[2].content, /^Not run: this identical call has just failed 2 times/);
+  assert.equal(ran, 2);
 });
 
 test("agent: a throwing onEvent never breaks the loop", async () => {

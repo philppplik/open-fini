@@ -2,7 +2,7 @@
 import { fakeApp } from "./helpers.js";
 import { VibeHub } from "../../app/src/vibe/hub.js";
 import { validateSchema } from "../../app/src/core/json-schema.js";
-import { closestTool, repairInput } from "../../app/src/ai/tool-args.js";
+import { closestTool, repairCall } from "../../app/src/ai/tool-args.js";
 import { WRONG_CALLS } from "./wrong-calls.js";
 
 export async function measure() {
@@ -13,7 +13,7 @@ export async function measure() {
   const rows = WRONG_CALLS.map(([name, input, want]) => {
     const real = tools.has(name) ? name : closestTool(name, names).exact;
     const t = tools.get(real);
-    let fixed = t ? repairInput(input, t.inputSchema).input : input;
+    let fixed = t ? repairCall(t, input).input : input;
     if (t?.prepare && !validateSchema(fixed, t.inputSchema).length) fixed = t.prepare(fixed).input;
     return { name, want, before: works(name, input), after: !!t && works(real, fixed) };
   });

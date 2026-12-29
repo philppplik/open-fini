@@ -31,8 +31,9 @@ and a fix in one place was missing in the others. All tool definitions together 
 8. **Presets are data** (`presets.js`). OpenFini ships entries for everyone; people can import their own next to them (profiles, swatch
    books, rule sets that are licensed or too large to bundle). Entries are JSON checked against a schema, never code. Imported ids get the
    prefix `user:`, so they cannot shadow a built-in entry.
-9. **Compact tool list**: at most 12 core tools plus 20 for the open studio, under 12,000 tokens (a test checks it); everything
-   else through `find_tools` and `call_tool`. It stays off by default until the evals show that success does not drop.
+9. **Compact tool list**: at most 15 core tools plus 20 for the open studio, under 12,000 tokens (a test checks it); everything
+   else through `find_tools` and `call_tool`. On by default since 1.4.0-beta.4:
+   free and small models failed often with 440 tools in every request.
 
 ## Consequences
 

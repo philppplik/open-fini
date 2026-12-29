@@ -379,6 +379,10 @@ export function createOpenAIProvider(opts = {}) {
             if (tc.id && !slot.id) slot.id = tc.id;
             const fn = tc.function || {};
             if (fn.name && !slot.name) slot.name = fn.name;
+            if (slot.id && slot.name && !slot.told) {
+              slot.told = true;
+              yield { type: "tool_call_start", id: slot.id, name: slot.name };
+            }
             if (typeof fn.arguments === "string") slot.args += fn.arguments;
             else if (fn.arguments && typeof fn.arguments === "object") slot.args = JSON.stringify(fn.arguments);
           }

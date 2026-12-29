@@ -19,7 +19,7 @@ import { createStudioBar } from "./studio-bar.js";
 import { installTitleBar } from "./titlebar.js";
 import { applyAppearance } from "./appearance.js";
 import { mountQuickActions } from "./customize/quick-actions.js";
-import { newDocumentDialog, preferencesDialog, aboutDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
+import { newDocumentDialog, preferencesDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
 
 export function applyTheme(app) {
   applyAppearance(app); // theme, accent, density, scale and the accessibility preferences
@@ -231,7 +231,12 @@ export function createShell(app, root) {
   for (const ev of ["studio", "doc", "docs", "docchange", "saved", "locale"]) app.on(ev, sync);
   sync();
 
-  app.on("toast", ({ message, variant, duration, action }) => {
+  app.on("toast", async ({ message, variant, duration, action }) => {
+    // a raw text of the desktop side says nothing to a person
+    if (globalThis.window?.__TAURI__ && /by ACL|on window|^Command \S+ not|main window\.|os error \d/i.test(message)) {
+      const plain = await import("./vibe/native-help.js").then((m) => m.refusalToast(app, message)).catch(() => null);
+      if (plain) ({ message, action = action } = plain), (duration = Math.max(duration, 8000));
+    }
     const icon = { primary: "info-circle", success: "check2-circle", warning: "exclamation-triangle", danger: "exclamation-octagon", neutral: "gear" }[variant] || "info-circle";
     const a = h("sl-alert", { variant, closable: true, duration }, h("sl-icon", { slot: "icon", name: icon }), message);
     for (const ac of [].concat(action || [])) {
@@ -262,7 +267,7 @@ export function createShell(app, root) {
       case "preferences":
         return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
       case "about":
-        return aboutDialog(app);
+        return import("./about-dialog.js").then((m) => m.aboutDialog(app));
       case "shortcuts":
         return shortcutsDialog(app);
       case "color":

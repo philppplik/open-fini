@@ -19,7 +19,7 @@ export function lineOf({ status: st, now, quiet = 0, at = Date.now() }) {
     case "network": {
       const s = Math.max(0, Math.ceil((st.until - at) / 1000));
       const why = st.category === "network" ? t("No connection to the AI service.") : st.category === "timeout" ? t("The AI service did not answer.") : t("The AI service is busy.");
-      return { ...line, tone: "wait", more: `${why} ${s ? t("Next try in {n} s. Nothing is lost.", { n: s }) : t("Trying again…")}`, act: s > 2 ? "retry" : null };
+      return { ...line, tone: "wait", more: `${why} ${s ? t("Next try in {n} s. Nothing is lost.", { n: s }) : t("Trying again…")}${st.attempt >= 2 && st.category !== "network" ? ` ${t("If you do not want to wait: stop, and choose another model.")}` : ""}`, act: s > 2 ? "retry" : null };
     }
     case "checking":
       return { ...line, tone: "check" };

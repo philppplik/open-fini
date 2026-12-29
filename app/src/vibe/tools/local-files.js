@@ -6,6 +6,7 @@
 // permission mode (writes show the path and size). File text is wrapped as untrusted data. docs/vibe-files.md.
 import { tool, S } from "./helpers.js";
 import { vibeStore } from "../store.js";
+import { plainly } from "../../platform/native-refusal.js";
 
 export const DEFAULT_LOCAL_FILES = () => ({ enabled: false, maxReadBytes: 1024 * 1024 });
 export const normalizeLocalFiles = (v) => ({ ...DEFAULT_LOCAL_FILES(), ...(v || {}) });
@@ -16,7 +17,7 @@ const TEXT = /\.(txt|md|markdown|csv|tsv|json|jsonc|ya?ml|toml|ini|cfg|conf|xml|
 export async function filesInvoke(cmd, args = {}) {
   const invoke = globalThis.window?.__TAURI__?.core?.invoke;
   if (!invoke) throw new Error("Local file access is only available in the OpenFini desktop app.");
-  return invoke(cmd, args);
+  return plainly(() => invoke(cmd, args), { cmd });
 }
 
 const fromB64 = (s) => Uint8Array.from(atob(s || ""), (c) => c.charCodeAt(0));

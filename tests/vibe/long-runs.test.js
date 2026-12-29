@@ -258,7 +258,9 @@ test("levels never touch the approval mode; old limits give way to the new defau
   assert.equal(levelOf({ approval: "careful" }), "ask");
   assert.equal(levelOf({ approval: "careful", autonomy: "through" }), "through");
   assert.equal(limitsOf({ autonomy: "through", runSteps: 0 }).steps, 0);
-  assert.deepEqual(migrateLimits({ maxSteps: 24, agentSteps: 12, agentBudgetSteps: 100 }), { agentBudgetSteps: 100, limitsVersion: 2 });
+  assert.deepEqual(migrateLimits({ maxSteps: 24, agentSteps: 12, agentBudgetSteps: 100 }), { agentBudgetSteps: 100, limitsVersion: 3 });
+  assert.deepEqual(migrateLimits({ compactTools: false, limitsVersion: 2 }), { limitsVersion: 3 });
+  assert.equal(migrateLimits({ compactTools: false, limitsVersion: 3 }).compactTools, false, "switched off by the person");
   assert.equal(migrateLimits({ maxSteps: 60 }).runSteps, 60);
 });
 

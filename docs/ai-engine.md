@@ -15,6 +15,7 @@ app/src/ai/
     anthropic.js      Anthropic Messages API client
     mock.js           deterministic offline "Demo" provider (with failure injection)
     opencode.js       OpenCode: opencode.json importer + experimental `opencode serve` adapter
+  model-limits.js     pictures and long tool lists a model cannot take: left out of the request, learned from errors
   routing.js          model routing with fallback (see "Model routing and fallback")
     index.js          createProvider, PROVIDER_PRESETS, DEMO_PRESET
   mcp.js              Model Context Protocol client (Streamable HTTP) + agent tool adapter

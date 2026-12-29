@@ -11,7 +11,7 @@ const TEXT_PROPS = new Set(["textContent", "innerText", "title", "label", "place
 /** The text argument of these is translated (or marked) already. */
 const MARKERS = new Set(["t", "tr", "tm", "N_", "tspan", "ta"]);
 /** Functions that change the document: their capitalized text arguments (and `label`) name the step in the History panel. */
-const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
+const STEP_CALLS = new Set(["tx", "set", "recordSet", "setStyles", "setStory", "setStoryDefaults", "recordPixelEdit", "replacePixels", "commitPixelEdit", "commitTarget", "addNodes", "tableEdit", "setMask", "setMarks", "setParagraph", "commit", "commitOffice", "deckOp", "edit", "_do", "newPixelLayer", "transformAll", "editNodes", "arrayRemove", "arrayInsert", "levelOp", "setProp", "setStyle", "patchStyle", "rasterizeToLayer", "push", "record"]);
 /** Elements whose content is code or keys, not language. */
 const CODE_TAGS = /^(style|code|pre|kbd|samp|script)\b/;
 /** Sinks whose texts are kept in English in the data and translated where they are shown (tm() in app/src/i18n/index.js). */
@@ -32,6 +32,7 @@ export const NOT_INTERFACE = [
   [/^engine\/(mcp|proto\/(mcp|plugins|codegen))\/|^proto\/mcp-host\.js$|^engine\/world\/lint\.js$/, "protocol answers and generated code"],
   [/^engine\/web\/(tpl\/|ssg)|^proto\/templates\//, "contents of project templates"],
   [/^office\/(templates-de|slides\/model|sheet\/model)\.js$|^world\/templates\//, "contents of document templates (office/template-language.js translates them)"],
+  [/^scene\/templates\//, "contents of video templates: each text stands there in English and German, the video decides"],
   [/^platform\/format-verdicts\.js$/, "facts for the documentation and the assistant"],
   [/^core\/log-capture\.js$/, "the log is in English"],
   [/^bootguard(-de)?\.js$/, "runs before the catalogs load; has its own German texts"],
@@ -100,7 +101,7 @@ export function readText(node, text) {
   const params = [];
   let value = "";
   let at = node.from + 1;
-  const literal = (s) => unescapeJs(s).replace(/[{}]/g, "\\$&");
+  const literal = (s) => unescapeJs(s).replace(/[\\{}]/g, "\\$&");
   for (const c of node.getChildren("Interpolation")) {
     const code = text.slice(c.from + 2, c.to - 1);
     let p = params.find((x) => x.code === code);

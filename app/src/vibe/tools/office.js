@@ -28,7 +28,7 @@ const PARA_PROPS = {
   keepWithNext: S.bool("Keep with the next paragraph"),
 };
 const POSITION = {
-  position: S.str("Where to insert: end (default), start, after or before the block `index`, or caret (the user's cursor)", { enum: ["end", "start", "after", "before", "caret"] }),
+  position: S.str("Where to insert: end (default), start, after or before the block `index` (before when only index is given), or caret (the user's cursor)", { enum: ["end", "start", "after", "before", "caret"] }),
   index: S.num("Block index from office_read_document (for position after / before)"),
 };
 const BLOCK_TYPES = ["paragraph", "heading", "title", "subtitle", "bullet", "number", "quote", "code", "pageBreak", "rule"];
@@ -118,7 +118,9 @@ export function officeTools(app) {
     }
     return { ...extra, blocks: out };
   };
-  const insertAt = (m, blocks, { position = "end", index }) => {
+  // an index alone names a place too: the new blocks get that index
+  const insertAt = (m, blocks, { position, index }) => {
+    position ??= index === undefined ? "end" : index === m.blocks.length ? "end" : "before";
     let at = m.blocks.length;
     if (position === "start") at = 0;
     else if (position === "after" || position === "before") {
@@ -238,7 +240,7 @@ export function officeTools(app) {
       markdown: S.str("Markdown content to insert"),
       blocks: { type: "array", description: "Blocks to insert", items: { type: "object", properties: { type: { type: "string", enum: BLOCK_TYPES }, text: { type: "string" }, level: { type: "number", description: "Heading level 1-6, or list level 0-8" }, style: { type: "string", description: "Named style id (overrides type)" } }, required: ["type"] } },
       ...POSITION,
-    }, [], async ({ markdown, blocks, position = "end", index }) => {
+    }, [], async ({ markdown, blocks, position, index }) => {
       const { aiDocument, adopt } = await aiText();
       if (!markdown && !blocks?.length) throw new Error("Pass `markdown` or `blocks`.");
       const { model: base, blocks: add } = adopt(model(), markdown ? aiDocument(markdown) : await toBlocks(blocks));
@@ -334,7 +336,7 @@ export function officeTools(app) {
       columnWidths: { type: "array", items: { type: "number" }, description: "Column widths in points (default: equal widths across the page)" },
       borders: S.bool("Draw borders (default true)"),
       ...POSITION,
-    }, ["rows"], async ({ rows, header = true, columnWidths, borders = true, position = "end", index }) => {
+    }, ["rows"], async ({ rows, header = true, columnWidths, borders = true, position, index }) => {
       const m = model();
       const cols = Math.max(1, ...rows.map((r) => r.length));
       const width = m.page.width - m.page.margins.left - m.page.margins.right;
