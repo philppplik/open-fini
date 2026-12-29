@@ -100,7 +100,8 @@ export const journeys = ["en", "de"].map((lang) => ({
 
     // links, also while the dialog is open
     await j.eval(openAt, { section: "ai", tab: "web" });
-    await j.until(() => !!document.querySelector(".of-vweb"), "the page of the link");
+    // the page before it has the same class: only the list says that the dialog has moved
+    await j.until(() => document.querySelector('.of-set__tab[aria-current="page"]')?.dataset.nav !== "ai.terminal" && !!document.querySelector(".of-vweb"), "the page of the link");
     s = await j.eval(state);
     j.equal([s.current, s.dialogs], ["ai.web", 1], "a link moves the open dialog");
     await j.eval(close);
