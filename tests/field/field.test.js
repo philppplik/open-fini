@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compare, wilson } from "../../scripts/field/stats.mjs";
-import { conditionName, parseCondition, shapeTools } from "../../scripts/field/conditions.mjs";
+import { DEFAULTS, conditionName, parseCondition, shapeTools } from "../../scripts/field/conditions.mjs";
 import { claimOf, fromTranscript, repeated, toolsReached } from "../../scripts/field/result.mjs";
 import { TASKS } from "../../scripts/field/tasks.mjs";
 import { busyDelay, main } from "../../scripts/field/field.mjs";
@@ -206,7 +206,7 @@ test("a tool that the search has named can be called directly, as with the real 
     return { result: { content: [] } };
   };
   const listed = (await rpc("tools/list")).result.tools;
-  const t = await shapeTools(parseCondition(""), { rpc, listed, studios: ["sheet"] });
+  const t = await shapeTools({ ...DEFAULTS, ...parseCondition("") }, { rpc, listed, studios: ["sheet"] });
   await t.call("sheet_read_range", {});
   assert.deepEqual(asked, ["sheet_read_range"]);
   assert.equal((await t.call("read_skill", {})).result.isError, true);
