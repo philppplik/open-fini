@@ -175,6 +175,9 @@ sends an id. A folder starts untrusted.
 - **Who can change them:** trust and anything looser need your answer in a native dialog with a fixed text, which the page cannot answer. The
   assistant has no tool for these settings, and computer use refuses OpenFini's own windows. The files (`native/` in the app's
   data folder) are excluded from the page's file access.
+- **Second windows ask the main window.** Only the main window may use the computer and run the MCP server. A second window sends its
+  question through the desktop side (`native_door.rs`), which adds the name of the asking window itself, so a page cannot pretend to be another
+  window. Website previews, extensions and custom tools run in frames without the app's origin and have no way to this door.
 - **Approvals bind to content.** The desktop app describes a command and starts it only with the single-use ticket of that description, if a
   SHA-256 over the program path, arguments, folder and the file behind the command is unchanged: `package.json` for npm, pnpm, yarn and bun, a
   makefile, `Cargo.toml`, `deno.json`, or the script given to an interpreter. Files that those load in turn are not covered.

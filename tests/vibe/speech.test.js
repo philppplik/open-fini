@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { Sha256, verifyStream, planSpeech, speakableText, pickVoice, SPEECH_MODELS, normalizeVoice } from "../../app/src/vibe/speech.js";
+import { Sha256, verifyStream, planSpeech, speakableText, pickVoice, languageOf, SPEECH_MODELS, normalizeVoice } from "../../app/src/vibe/speech.js";
 
 test("streaming SHA-256 matches node:crypto for any chunking", () => {
   const data = new Uint8Array(10_000).map((_, i) => (i * 31 + 7) & 255);
@@ -69,4 +69,26 @@ test("pickVoice prefers on-device voices for the UI language", () => {
   assert.equal(pickVoice(voices, { lang: "de", voice: "net-de" }).voiceURI, "local-de", "network voices are skipped by default");
   assert.equal(pickVoice(voices, { lang: "de", voice: "net-de", localVoicesOnly: false }).voiceURI, "net-de");
   assert.equal(pickVoice(voices, { lang: "fr" }), null);
+});
+
+test("sentences are not cut inside versions, names, dates and abbreviations", () => {
+  const texts = (s, lang) => planSpeech(s, { lang }).map((p) => p.text);
+  assert.deepEqual(texts("OpenFini 1.4.0 is ready. See openfini.app for more."), ["OpenFini 1.4.0 is ready.", "See openfini.app for more."]);
+  assert.deepEqual(texts("Das geht z. B. am 3. Mai mit Dr. Kim. Fertig!", "de"), ["Das geht z. B. am 3. Mai mit Dr. Kim.", "Fertig!"]);
+  const long = `${"one part of a long sentence, ".repeat(20)}end.`;
+  assert.ok(planSpeech(long).length > 1 && planSpeech(long).every((p) => p.text.length <= 220));
+  assert.equal(planSpeech(long).map((p) => p.text).join(" "), long, "nothing is lost");
+});
+
+test("the voice follows the language of the text", () => {
+  assert.equal(languageOf("Ich habe die Überschrift größer gemacht.", "en"), "de");
+  assert.equal(languageOf("I made the headline bigger and it is blue.", "de-DE"), "en");
+  assert.equal(languageOf("Logo.png", "de-DE"), "de-DE", "unclear: the language of the interface");
+  assert.equal(languageOf("Ich habe die Farbe geändert.", "de-AT"), "de-AT");
+  const voices = [{ voiceURI: "david", name: "Microsoft David", lang: "en-US", localService: true, default: true }];
+  assert.equal(pickVoice(voices, { lang: "de", voice: "david" }), null, "an English voice never reads German");
+  const more = [...voices, { voiceURI: "katja", name: "Microsoft Katja", lang: "de-DE", localService: true }, { voiceURI: "seraphina", name: "Microsoft Seraphina (Natural)", lang: "de-DE", localService: true }];
+  assert.equal(pickVoice(more, { lang: "de-DE" }).voiceURI, "seraphina");
+  assert.equal(pickVoice(more, { lang: "de-DE", voice: "katja" }).voiceURI, "katja");
+  assert.match(speakableText("```\nx\n``` https://a.b", "de"), /Code ausgelassen.*ein Link/);
 });

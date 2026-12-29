@@ -8,6 +8,7 @@
 //   refusalText(refusal) → { title, text, by, fix, fixLabel }       translated, for a card or a message
 //   refusalIn(text) → refusal | null                                finds the data again in the result of a tool call; null when it passes by itself
 //   RAW                                                             texts a person must never see on their own
+import { log } from "../core/log.js";
 import { t, N_ } from "../i18n/index.js";
 
 export const RAW = /not allowed by ACL|not allowed on window|^Command \S+ not (found|allowed)|can only be (driven|controlled) from the main window/i;
@@ -21,6 +22,7 @@ const BY = {
 };
 const FIX = {
   main: N_("Open the main window"),
+  "show-main": N_("Open the main window"),
   update: N_("Check for updates"),
   computer: N_("Open the computer use settings"),
   mcp: N_("Open the MCP server settings"),
@@ -32,7 +34,7 @@ const FIX = {
 // code: [who, title, text, fix, may the assistant try again on its own]
 const TEXT = {
   window: ["openfini", N_("This window may not do that"), N_("Only the main window of OpenFini may use the computer and run the MCP server. Go on in the main window."), "main"],
-  "main-gone": ["openfini", N_("The main window does not answer"), N_("This window asks the main window before it uses the computer, and the main window does not answer. Save your work, close every OpenFini window and start OpenFini again."), "main"],
+  "main-gone": ["openfini", N_("The main window is not there"), N_("This window asks the main window before it uses the computer or shows its settings. The main window is closed or busy. Open it, then try again."), "show-main"],
   build: ["openfini", N_("This version of OpenFini cannot do that"), N_("The desktop app does not know this step or does not allow it. That is a fault in OpenFini, not in your settings. A newer version may have the repair."), "update"],
   off: ["you", N_("Computer use is off"), N_("Turn on “Allow the assistant to use this computer” first."), "computer"],
   unsupported: ["openfini", N_("Not available on this system"), N_("Computer use works in the desktop app on Windows and macOS only."), null],
@@ -90,6 +92,7 @@ const RULES = [
 /** `main`: the call came from the main window, where a missing permission is a fault of the build. */
 export function explain(raw, { cmd = "", main = true } = {}) {
   const text = String(raw?.message ?? raw ?? "");
+  cmd ||= /Command ([\w:|]+) not /.exec(text)?.[1] || "";
   const make = (code) => ({ code, by: TEXT[code][0], app: /^“([^”]{1,120})” /.exec(text)?.[1] || "", cmd, raw: text.slice(0, 300) });
   if (RAW.test(text)) return make(main || /^Command \S+ not found/i.test(text) ? "build" : "window");
   const rule = RULES.find(([re]) => re.test(text));
@@ -110,7 +113,7 @@ export class NativeRefusal extends Error {
     super(`${plain}. ${text}`);
     this.name = "NativeRefusal";
     this.refusal = refusal;
-    const data = { code: refusal.code, by, ...(refusal.app ? { app: refusal.app } : {}), retry: !!again };
+    const data = { code: refusal.code, by, ...(refusal.app ? { app: refusal.app } : {}), ...(refusal.cmd ? { step: refusal.cmd } : {}), retry: !!again };
     this.forAssistant = `Refused: ${this.message}${detail}\n${again ? /* i18n-ignore: for the assistant */ "Wait a moment or act differently, then continue." : /* i18n-ignore: for the assistant */ "Do not send this call again until the user has solved it. Tell them in one sentence, and continue with what works without it."}\n${MARK}${JSON.stringify(data)}`;
   }
 }
@@ -122,6 +125,7 @@ export async function plainly(call, info) {
   } catch (e) {
     if (e instanceof NativeRefusal) throw e;
     const refusal = explain(e, info);
+    if (refusal) log.warn("platform", `Refused (${refusal.code}): ${refusal.cmd || "?"}: ${refusal.raw}`);
     if (refusal) throw new NativeRefusal(refusal);
     throw e instanceof Error ? e : new Error(typeof e === "string" ? e : e?.message || String(e));
   }
@@ -132,7 +136,7 @@ export function refusalIn(text) {
   if (!m) return null;
   try {
     const d = JSON.parse(m[1]);
-    return Object.hasOwn(TEXT, d.code) && !TEXT[d.code][4] ? { code: d.code, by: TEXT[d.code][0], app: String(d.app || "").slice(0, 120) } : null;
+    return Object.hasOwn(TEXT, d.code) && !TEXT[d.code][4] ? { code: d.code, by: TEXT[d.code][0], app: String(d.app || "").slice(0, 120), cmd: /^[\w:|]{1,60}$/.test(d.step) ? d.step : "" } : null;
   } catch {
     return null;
   }

@@ -12,7 +12,7 @@ intelligence ▸ Voice*. User guide: [vibe-studio.md](vibe-studio.md).
 | Expressive reading | Built | Sentence plan with prosody, see below. |
 | Speech input with the system recognizer | Built (as before, now switchable) | Browser or OS. **Chromium-based browsers (Chrome, Edge, the Windows desktop app's WebView2) send the audio to the vendor's online service.** Safari and some systems recognize on the device. |
 | Voice chat mode | Built | Composer button: listen, send when you stop talking, read the answer, listen again. |
-| Local model manager | Built | Download with approval, streaming SHA-256 check, storage in the origin-private file system, delete. |
+| Local model manager | Built, shown only with a recognizer | Download with approval, streaming SHA-256 check, storage in the origin-private file system, delete. Without a recognizer nothing is offered, only models downloaded earlier can be deleted. |
 | Local speech-to-text runtime | **Pluggable, none bundled** | Any `stt` engine with `local: true` from the engine registry ([engines.md](engines.md)), for example a whisper.cpp WebAssembly build in an extension. Without one, *Local model* says so and dictation stays unavailable. |
 | Local neural text-to-speech | Not built | The system voices are used. The registry has a `tts` kind, but spoken replies do not switch to it yet. |
 
@@ -77,7 +77,8 @@ commands in 100. More than 1,000 ordinary sentences per language run at most 1 c
 
 When *Read Vibe's replies aloud* is on (or voice chat is active), the newest answer is read after each run. The text
 is prepared by `speakableText` (code blocks become "code omitted", links keep their label, markdown symbols are
-dropped) and split by `planSpeech` into sentences:
+dropped) and split by `planSpeech` into sentences. Versions, web addresses, dates and abbreviations ("1.4.0", "3. Mai", "z. B.") do not end
+a sentence; pieces longer than 220 characters are divided at a comma, because some online voices stop in the middle of them.
 
 | Sentence | Pitch | Rate | Pause after |
 | --- | --- | --- | --- |
@@ -89,7 +90,8 @@ dropped) and split by `planSpeech` into sentences:
 | Longer than 160 characters | 1.0 | 1.04 | same |
 
 The values multiply the user's speed and pitch. *Expressive reading* off reads everything flat. The voice is the one
-you chose, else an on-device voice for the interface language (`pickVoice`); *Only voices that run on this device*
+you chose if it speaks the language of the text, else a natural or the first on-device voice for that language (`languageOf`, `pickVoice`). A
+voice of another language is never used: without a German voice, German text is not read and OpenFini says why. *Read aloud* under a message follows the same rules; *Only voices that run on this device*
 (default on) hides online voices, which would send the text to the browser vendor. Typing, sending, the voice chat
 button or *Stop* end a reading.
 
@@ -98,6 +100,10 @@ button or *Stop* end a reading.
 The microphone button and voice chat use the engine chosen in *Speech input*: **System speech recognition** (the
 default, the same engine the microphone used before), **Off** (hides the microphone) or **Local model**. Switching to
 the system engine shows the online-service disclosure first. The recognition language follows the interface language.
+
+**When the online service refuses.** Since WebView2 153 and in some Edge versions the service answers with a `network` error although the computer is
+online ([WebView2Feedback 5724](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5724), open on 2026-12-29). OpenFini tells this apart from a missing
+connection (`problemOf`) and says that neither the microphone nor the connection is the cause.
 
 Voice chat (switch *Voice chat in the composer*, then the speaker button next to the microphone): Vibe listens for one
 utterance, sends it, reads the answer and listens again, until you press the button again, type, or nothing was said.

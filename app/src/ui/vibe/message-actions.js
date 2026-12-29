@@ -123,19 +123,18 @@ export function messageToolbar(vs, o) {
   paintFb();
   row.append(up, down);
 
-  const speak = () => {
-    const synth = window.speechSynthesis;
-    if (!synth) return toast(t("Reading aloud is not available in this browser."), "warning", 2400);
-    if (speaking) {
-      synth.cancel();
-      speaking = null;
-      return;
+  const speak = async () => {
+    const R = await import("../../vibe/speech-runtime.js");
+    if (!R.ttsAvailable()) return toast(t("Reading aloud is not available in this browser."), "warning", 2400);
+    if (speaking) return R.stopSpeaking();
+    speaking = true;
+    try {
+      await R.speak(o.getMarkdown(), vibeStore.settings.voice, app.i18n?.locale?.() || "en");
+    } catch (err) {
+      app.toast(t(err.message), "warning", 6000);
+    } finally {
+      speaking = false;
     }
-    const u = new SpeechSynthesisUtterance(o.getText().slice(0, 8000));
-    u.lang = app.i18n?.locale?.() || "en-US";
-    u.onend = u.onerror = () => (speaking = null);
-    speaking = u;
-    synth.speak(u);
   };
   const saveToKnowledge = async () => {
     try {

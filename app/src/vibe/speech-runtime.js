@@ -5,9 +5,10 @@
 // Honest status: no local speech-to-text engine is bundled (whisper.cpp in WebAssembly is not built here). Models can
 // be downloaded, verified, listed and deleted; `listenLocal` uses a local `stt` engine from the engine registry when an
 // extension provides one and otherwise says that none is installed. See docs/vibe-voice.md ▸ Local models.
-import { planSpeech, pickVoice, verifyStream, SPEECH_MODELS, normalizeVoice } from "./speech.js";
+import { planSpeech, pickVoice, languageOf, verifyStream, SPEECH_MODELS, normalizeVoice } from "./speech.js";
 
 const DIR = "speech-models";
+const START_MS = 10_000; // a voice that has not begun by then will not begin
 let playing = null; // { stop }
 
 // ------------------------------------------------------------------ text-to-speech
@@ -36,22 +37,28 @@ export const isSpeaking = () => !!playing;
 
 /**
  * Reads markdown aloud sentence by sentence with the prosody from planSpeech. Resolves when finished or stopped.
+ * The voice follows the language of the text; `lang` counts when that is not clear. Rejects with a sentence for the person
+ * when nothing can be heard.
  * @param {string} markdown @param {object} settings vibe voice settings @param {string} lang UI language
  */
 export async function speak(markdown, settings, lang = "en", { onState } = {}) {
   stopSpeaking();
   if (!ttsAvailable()) throw new Error("Speech output is not available here.");
   const s = normalizeVoice(settings);
+  lang = languageOf(markdown, lang);
   const voice = pickVoice(await voices(), { voice: s.voice, lang, localVoicesOnly: s.localVoicesOnly });
+  if (!voice && lang.startsWith("de")) throw new Error("Your computer has no German voice, so German text cannot be read aloud. Install one in the language settings of your system.");
   if (!voice) throw new Error(s.localVoicesOnly ? "No on-device voice for this language. Install one in your operating system, or allow online voices in Settings ▸ Artificial intelligence ▸ Voice." : "No voice for this language is installed.");
-  const plan = planSpeech(markdown, { expressive: s.expressive });
+  const plan = planSpeech(markdown, { expressive: s.expressive, lang });
   let stopped = false;
   let timer = 0;
+  let wake = null;
   const ctl = {
     stop() {
       stopped = true;
       clearTimeout(timer);
       speechSynthesis.cancel();
+      wake?.(); // some systems send no event after cancel()
     },
   };
   playing = ctl;
@@ -59,17 +66,22 @@ export async function speak(markdown, settings, lang = "en", { onState } = {}) {
   try {
     for (const seg of plan) {
       if (stopped) break;
-      await new Promise((resolve) => {
+      await new Promise((resolve, reject) => {
+        wake = resolve;
         const u = new SpeechSynthesisUtterance(seg.text);
         u.voice = voice;
         u.lang = voice.lang;
         u.rate = Math.min(2, Math.max(0.5, s.rate * seg.rate));
         u.pitch = Math.min(2, Math.max(0, s.pitch * seg.pitch));
         u.volume = seg.volume;
-        u.onend = u.onerror = () => resolve();
+        const fail = (why) => reject(new Error(why === "network" ? "The online voice did not answer. Check the connection, or choose a voice that runs on this device." : "The voice of your system did not start. Choose another voice in the voice settings."));
+        u.onstart = () => clearTimeout(timer);
+        u.onend = () => (clearTimeout(timer), resolve());
+        u.onerror = (e) => (clearTimeout(timer), stopped || ["canceled", "interrupted"].includes(e.error) ? resolve() : fail(e.error));
+        timer = setTimeout(() => (speechSynthesis.cancel(), fail("silent")), START_MS);
         speechSynthesis.speak(u);
       });
-      if (!stopped && seg.pauseMs) await new Promise((r) => (timer = setTimeout(r, seg.pauseMs)));
+      if (!stopped && seg.pauseMs) await new Promise((r) => (timer = setTimeout((wake = r), seg.pauseMs)));
     }
   } finally {
     if (playing === ctl) playing = null;
