@@ -19,6 +19,7 @@ import { Emitter, uid } from "../core/util.js";
 import { vibeStore } from "./store.js";
 import { createOpenFiniTools, TOOL_GROUPS } from "./tools/index.js";
 import { advertisedTools, STUDIO_TOOLSETS } from "./script-lib.js";
+import { LABS_TOOLS } from "./tool-sets.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
 import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
@@ -413,7 +414,7 @@ export class VibeSession extends Emitter {
     // custom, MCP and extension tools are few and the user added them on purpose: always listed
     return (t) => {
       const now = this.#context();
-      if (now !== of) listed = advertisedTools(TOOL_GROUPS, (of = now), this.restrict ? [...this.restrict] : []);
+      if (now !== of) listed = this.#advertised((of = now));
       return listed.has(t.name) || !builtIn.has(t.name);
     };
   }
@@ -697,6 +698,13 @@ export class VibeSession extends Emitter {
     return raw.map((t) => this.#wrap(t, s));
   }
 
+  /** The tools listed for the model while `context` is open. */
+  #advertised(context) {
+    const names = advertisedTools(TOOL_GROUPS, context, this.restrict ? [...this.restrict] : []);
+    for (const [n, pref] of Object.entries(LABS_TOOLS)) if (!this.hub.app.prefs?.[pref]) names.delete(n);
+    return names;
+  }
+
   // ------------------------------------------------------------ running
 
   async #attachmentBlocks(files) {
@@ -765,7 +773,9 @@ export class VibeSession extends Emitter {
     const planning = !this.hidden && s.planApps !== false;
     // going on with an unfinished job keeps its ledger; any other message starts a new one
     const goingOn = !!auto || (CONTINUE.test(text) && !!(this.chat.run?.canContinue || this.chat.run?.state === "running"));
-    const newApp = planning && !goingOn && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
+    // work on an open Office document (Explain, right-click) is no new app, whatever words the question has
+    const onOffice = this.chat.target?.kind === "office" && text.includes("\n\n[Vibe context]\n");
+    const newApp = planning && !goingOn && !onOffice && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
     if (newApp || !planning) this.declined = false;
     this.gate = newApp || (planning && this.gate && !this.declined);
     const tools = await this.#buildTools();
@@ -916,7 +926,7 @@ export class VibeSession extends Emitter {
       return mgr;
     };
     // what matters here comes first: a model that takes only so many tools gets those
-    const first = advertisedTools(TOOL_GROUPS, this.#context(), this.restrict ? [...this.restrict] : []);
+    const first = this.#advertised(this.#context());
     const ordered = [...tools.filter((x) => first.has(x.name)), ...tools.filter((x) => !first.has(x.name))];
     const run = agentTurn(s.agentDriver, ai.runAgent);
     let turns = 0;

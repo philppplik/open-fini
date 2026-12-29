@@ -10,7 +10,7 @@
 //   undo      "step": run() is one undo step (the runtime wraps it) · "none" (with undoReason) · "external"
 //   dryRun    default: true for undo "step"
 //   headless  default true; false needs headlessReason
-//   surfaces  { command?, tool?, mcp?, cli?, aliases? }
+//   surfaces  { command?, tool?, mcp?, cli?, aliases? } (cli: false, or a shorter name than "noun-verb")
 //   examples  [{ says, input }], at least one; they run as tests
 //   prepare   optional, (ctx, input) => Promise: what has to happen before the undo step, such as loading code or working out
 //             a plan. It must not change the document; when the document changes meanwhile, it runs again

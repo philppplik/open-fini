@@ -66,6 +66,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini unpack <file> [folder]` | Unpacks a project into a folder (`--pretty` indents `document.json` for diffs in Git) |
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |
+| `ofini board explain <file>` | Write and draw an explanation on a whiteboard, from `--script <file.json>` or a ready `--sample` ([office-board.md](office-board.md#explain)) |
 | `ofini world <command>` | 3D scenes and files: `info`, `tree`, `inspect`, `validate`, `lint`, `convert`, `optimize`, `export`, `bake`, `apply`, `diff`, `send`, `render` ([below](#world-scenes)) |
 | `ofini scene <command>` | Videos of the Scene Studio from templates: `templates`, `new`, `add`, `fill` ([below](#scene-templates)) |
 | `ofini sound <command>` | Songs of the Sound Studio: `describe`, `validate`, `plan` ([below](#sound)) |

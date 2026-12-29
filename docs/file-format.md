@@ -137,6 +137,9 @@ is that app's model (documented by the app), its media live under `office/<kind>
 an app for a kind keeps the object unchanged and saves it back as it was.
 
 
+**Whiteboards** can hold `ink` elements and frames with `explain` ([office-board.md](office-board.md#model)). Both are
+additive.
+
 **Scenes.** A Scene Studio document uses the same container with `"kind": "scene"` (its `studio` is `"scene"`):
 the model (version 2: keyframe tangents and nested compositions; version 3: anchor points, nested keyframes, time
 remapping of video; version 4: referenced media; every addition optional, so older files load unchanged) is

@@ -5,10 +5,11 @@ import { CapabilityRegistry } from "../../app/src/capabilities/registry.js";
 import { cliExample, cliFlags, cliInput, cliName } from "../../app/src/capabilities/adapters/cli.js";
 import { runCapability } from "../../app/src/capabilities/run.js";
 import { CapabilityError, errorResult, errorText } from "../../app/src/capabilities/errors.js";
+import board from "../../app/src/capabilities/defs/board/index.js";
 import layout from "../../app/src/capabilities/defs/layout/index.js";
 import world from "../../app/src/capabilities/defs/world/index.js";
 import { UsageError } from "./args.mjs";
-import { CliError, EXIT, projectKind, readOfini, writeOfini } from "./project.mjs";
+import { CliError, EXIT, officeModel, projectKind, readOfini, writeOfini } from "./project.mjs";
 import { needArgs, readInput, replaceFile, writeOutput } from "./io.mjs";
 import { openWorld, saveWorld, TEXTURES, WORLD_COMMANDS as SCENE_COMMANDS } from "./world.mjs";
 
@@ -34,6 +35,33 @@ const DESIGN = {
     return { doc, save };
   },
 };
+const BOARD = {
+  async open(ctx, cap, path, changes) {
+    const file = readInput(ctx, path);
+    const { doc, entries, newer } = readOfini(file.bytes, file.name);
+    if (projectKind(doc) !== "board") throw new CliError(`${path} is a ${projectKind(doc)} file; “ofini board” works on whiteboards. Create one with “ofini new board”.`, EXIT.UNSUPPORTED);
+    if (newer && changes) throw new CliError(`${path} was written by a newer OpenFini; update ofini before you change it.`, EXIT.UNSUPPORTED);
+    await officeModel(doc);
+    const save = (flags) => {
+      const bytes = writeOfini(doc, entries);
+      return flags["in-place"] ? replaceFile(ctx, file.path, bytes) : writeOutput(ctx, flags.out, bytes, { force: !!flags.force });
+    };
+    return { doc, save };
+  },
+  /** --script: title, lang, hand, unit and steps from a JSON file; flags of the same name win. */
+  input(ctx, flags, input) {
+    if (!flags.script) return input;
+    const { bytes, name } = readInput(ctx, flags.script);
+    let script;
+    try {
+      script = JSON.parse(new TextDecoder().decode(bytes));
+    } catch (err) {
+      throw new CliError(`${name} is not valid JSON: ${err.message}`, EXIT.USAGE);
+    }
+    if (!script || typeof script !== "object" || Array.isArray(script)) throw new CliError(`${name} needs an object with “title” and “steps”.`, EXIT.USAGE);
+    return { ...script, ...input };
+  },
+};
 const WORLD = {
   async open(ctx, cap, path, changes) {
     const { doc, state, input } = await openWorld(ctx, path, changes);
@@ -51,7 +79,7 @@ async function run(cap, files, flags, args, ctx) {
   if (flags["in-place"] && args[0] === "-") throw new UsageError("--in-place cannot be used with standard input; use --out.");
   const { doc, save } = await files.open(ctx, cap, args[0], !reads && !dry);
   try {
-    const r = await runCapability(cap, { doc, app: null }, cliInput(cap, flags), { dryRun: dry });
+    const r = await runCapability(cap, { doc, app: null }, files.input ? files.input(ctx, flags, cliInput(cap, flags)) : cliInput(cap, flags), { dryRun: dry });
     let written = null;
     if (!reads && !dry) written = await save(flags);
     const { rev: _rev, ...data } = r; // counts changes of an open document; a file has none
@@ -90,6 +118,8 @@ function group(defs, summary, files, writeFlags = WRITE) {
   return { summary, subcommands };
 }
 
+export const BOARD_SUMMARY = "Explain something on a whiteboard: handwriting and drawings, step by step";
+export const BOARD_COMMANDS = group(board, BOARD_SUMMARY, BOARD, { ...WRITE, script: { type: "string", desc: "Read title, lang and steps from this JSON file (- = standard input)" } }).subcommands;
 export const LAYOUT_SUMMARY = "Pages and master pages of a layout: list, add, copy, move, apply";
 export const LAYOUT_COMMANDS = group(layout, LAYOUT_SUMMARY, DESIGN).subcommands;
 /** The file commands of world.mjs and the building commands of the registry. */

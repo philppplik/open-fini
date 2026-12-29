@@ -39,6 +39,12 @@ export function registerBoardCommands(app) {
   def("board.insertMath", "Formula…", () => b().insertObject("math"), { icon: "calculator" });
   def("board.insertSubboard", "Sub-board…", () => b().insertObject("portal"), { icon: "window-stack" });
 
+  // explanations (Settings ▸ Labs; one that is on a board can always be played)
+  const labs = () => app.prefs.labsExplain && !app.commands.has("board.explain") && (def("board.explain", "Explain…", (a) => import("../office/board/explain/dialog.js").then((m) => m.explainDialog(a, b())), { icon: "mortarboard", enabled: (a) => on(a) && a.prefs.labsExplain }), app.emit("commands"));
+  labs();
+  app.on("prefs", labs);
+  def("board.playExplanation", "Play Explanation", () => b().playExplanation(), { icon: "play-circle", enabled: (a) => on(a) && !!a.officeUI.explanationId() });
+
   // comments and sidebar (the canvas handles C and Ctrl+\ itself while it has focus)
   def("board.toolComment", "Comment Tool", () => b().setTool("comment"), { icon: "chat-quote" });
   def("board.addComment", "Add Comment", () => b().addComment(), { icon: "chat" });
@@ -115,12 +121,14 @@ export function registerBoardCommands(app) {
           { label: "Add comment here…", icon: "chat-quote", run: () => brd.commentAt(c.data.at || [0, 0], null, { x: c.x, y: c.y }) },
           { label: "Add sticky note", icon: "sticky", run: () => brd.setTool("sticky") },
           { label: "Insert image…", icon: "image", run: () => brd.insertImage() },
+          { label: "Explain…", icon: "mortarboard", hidden: !app.prefs.labsExplain, run: () => app.run("board.explain") },
           "-",
           { label: "Arrange as flowchart", icon: "diagram-3", run: () => brd.arrange("flow") },
           { label: "Zoom to fit", icon: "arrows-expand", run: () => brd.fit() },
         ];
       return [
-        { label: "Edit text", icon: "pencil", hidden: n !== 1 || isObject(), run: () => brd.editText() },
+        { label: "Play explanation", icon: "play-circle", hidden: !brd.explanationId(), run: () => brd.playExplanation() },
+        { label: "Edit text", icon: "pencil", hidden: n !== 1 || isObject() || brd.isInk(), run: () => brd.editText() },
         { label: "Edit…", icon: "pencil", hidden: n !== 1 || !isObject(), run: () => brd.editObject() },
         { label: "Cut", icon: "scissors", run: () => brd.cut() },
         { label: "Copy", icon: "files", run: () => brd.copy() },
