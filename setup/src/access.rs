@@ -40,6 +40,7 @@ pub fn tree(m: &Model, page: &[Item]) -> TreeUpdate {
         }
         if let Kind::Fold(open) = i.kind {
             n.set_expanded(open);
+            n.add_action(if open { Action::Collapse } else { Action::Expand });
         }
         if i.kind.active() {
             n.add_action(Action::Click);
@@ -78,8 +79,8 @@ impl ActivationHandler for FirstTree {
 struct Presses(isize);
 impl ActionHandler for Presses {
     fn do_action(&mut self, r: ActionRequest) {
-        if matches!(r.action, Action::Click | Action::Focus) {
-            let click = LPARAM((r.action == Action::Click) as isize);
+        if matches!(r.action, Action::Click | Action::Focus | Action::Expand | Action::Collapse) {
+            let click = LPARAM((r.action != Action::Focus) as isize);
             let _ = unsafe { PostMessageW(Some(HWND(self.0 as _)), WM_PRESS, WPARAM(r.target_node.0 as usize), click) };
         }
     }

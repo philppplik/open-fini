@@ -23,6 +23,10 @@ The setup shows one card with one large **Install** button. *Options* unfolds th
 
 The window is a small Rust program (`setup/`) without WebView2. It carries the NSIS installer inside, unchanged, and runs it silently. So everything tested stays: per user without administrator rights, upgrades, the uninstall entry, `/S`, `/P`, `/UPDATE`, WebView2 installation. It is one file with the same name and signature as before, so in-app updates see no difference.
 
+If the window cannot open or breaks down, the ordinary NSIS pages come instead, or a running installation finishes without it. `%TEMP%\OpenFini-setup.log` says why.
+
+The setup is not signed yet. After a download Windows says *Windows protected your PC*: choose **More info**, then **Run anyway**.
+
 Administrators can add `/S` and the choices `/ASSOC=0`, `/OPENWITH=0`, `/FOLDERMENU=0`, `/STARTMENU=0`, `/DESKTOP=1`, `/CLI=0`, and `/D=C:\Folder` as the last option.
 
 ## What was built

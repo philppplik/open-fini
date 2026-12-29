@@ -79,7 +79,10 @@ function Get-Part([string]$Name) { Get-Parts | Where-Object { try { $_.Current.N
 function Press([string]$Name) {
   $e = Get-Part $Name
   if (-not $e) { throw "no control '$Name' in: $(Get-Words)" }
-  $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $how = $null
+  if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$how)) { $how.Invoke(); return }
+  $how = $e.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+  if ("$($how.Current.ExpandCollapseState)" -eq 'Expanded') { $how.Collapse() } else { $how.Expand() }
 }
 function Flip([string]$Name) { (Get-Part $Name).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle() }
 # A control by its number in setup/src/page.rs, at once: for what is only there for a moment

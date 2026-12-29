@@ -195,7 +195,8 @@ describe("the window of our own setup (setup/, docs/installer.md)", () => {
 
   it("is put around the installer before it is signed, and a build in CI stops without it", () => {
     assert.match(tpl, /!finalize 'node "\$\{OPENFINI_ROOT\}\\scripts\\setup-wrap\.mjs" "\$\{OPENFINI_SETUP\}" "%1" "\$\{VERSION\}" "\$\{ESTIMATEDSIZE\}"' = 0/);
-    assert.match(tpl, /!if "\$%CI%" == "true"\s+!error/);
+    assert.match(tpl, /!if "\$%OPENFINI_PLAIN_SETUP%" == "true"\s+!warning .+\s+!else if "\$%CI%" == "true"\s+!error/);
+    assert.match(read(".github/workflows/release.yml"), /OPENFINI_PLAIN_SETUP: \$\{\{ inputs\.plain_windows_setup \|\| vars\.PLAIN_WINDOWS_SETUP == 'true' \}\}/);
     assert.match(read("scripts/ofini-bin.mjs"), /openfini-setup-\$\{target\.startsWith\("aarch64"\) \? "arm64" : "x64"\}\.exe/);
     for (const w of ["release", "desktop-app", "installed-cli"]) assert.ok(read(`.github/workflows/${w}.yml`).includes("scripts/ofini-bin.mjs"), w);
   });

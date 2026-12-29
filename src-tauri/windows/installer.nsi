@@ -131,7 +131,9 @@ OutFile "${OUTFILE}"
 !if /FileExists "${OPENFINI_SETUP}"
   !finalize 'node "${OPENFINI_ROOT}\scripts\setup-wrap.mjs" "${OPENFINI_SETUP}" "%1" "${VERSION}" "${ESTIMATEDSIZE}"' = 0
 !else
-  !if "$%CI%" == "true"
+  !if "$%OPENFINI_PLAIN_SETUP%" == "true"
+    !warning "OpenFini: built with the plain NSIS pages on purpose."
+  !else if "$%CI%" == "true"
     !error "OpenFini: ${OPENFINI_SETUP} is missing. Run scripts/ofini-bin.mjs first: a release must have its own window."
   !endif
   !warning "OpenFini: ${OPENFINI_SETUP} is missing, so this installer has the plain NSIS pages. Run scripts/ofini-bin.mjs first."

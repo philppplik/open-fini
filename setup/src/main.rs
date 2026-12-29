@@ -32,6 +32,7 @@ use windows::Win32::Graphics::Gdi::{
     COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, PAINTSTRUCT, SYS_COLOR_INDEX,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
@@ -63,7 +64,8 @@ struct App {
     step_since: Instant,
     last_tick: Instant,
     outcome: Option<Outcome>,
-    details: String,
+    /// pictures in a row that could not be drawn
+    unseen: u32,
     exit: i32,
 }
 
@@ -89,14 +91,25 @@ fn main() {
     let preview = args.iter().any(|a| a == "--preview");
     let from = args.iter().position(|a| a == "/uninstall-from").and_then(|i| args.get(i + 1)).map(PathBuf::from);
 
-    let code = if preview || from.is_some() {
+    let guarded = install::guarded();
+    let code = if preview {
         window(payload, from, None, &args)
-    } else if let Some(p) = payload {
-        if install::has(arguments, "/S") {
-            install::silently(&p, arguments)
+    } else if let Some(folder) = from {
+        if guarded {
+            window(None, Some(folder), None, &args)
         } else {
-            let alone = install::has(arguments, "/P") || install::has(arguments, "/UPDATE");
+            let gone = || !folder.join(install::APP).exists();
+            install::guard(arguments, gone, || install::plain_uninstall(&folder, ""))
+        }
+    } else if let Some(p) = payload {
+        let alone = install::has(arguments, "/P") || install::has(arguments, "/UPDATE");
+        if install::has(arguments, "/S") {
+            install::plainly(&p, arguments)
+        } else if guarded {
             window(Some(p), None, alone.then(|| install::without(arguments, "/P")), &args)
+        } else {
+            let folder = || install::found().folder.unwrap_or_else(install::default_folder);
+            install::guard(arguments, || install::complete(&p, &folder()), || install::plainly(&p, arguments))
         }
     } else {
         // the copy beside the app, which only removes it
@@ -111,7 +124,17 @@ fn main() {
 }
 
 fn window(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Option<String>, args: &[String]) -> i32 {
-    unsafe { run(payload, remove_from, alone, args) }.unwrap_or(2)
+    // no message of Windows about a broken program: the guard goes on
+    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
+    unsafe { run(payload, remove_from, alone, args) }.unwrap_or_else(|e| {
+        install::log(&format!("no window: {e}"));
+        install::NO_WINDOW
+    })
+}
+
+/// For setup/install-test.ps1: the window breaks down at this point.
+fn fault(at: &str) -> bool {
+    std::env::var("OPENFINI_SETUP_FAULT").is_ok_and(|v| v == at)
 }
 
 unsafe fn run(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Option<String>, args: &[String]) -> Result<i32> {
@@ -175,7 +198,7 @@ unsafe fn run(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Opt
         step_since: now,
         last_tick: now,
         outcome: None,
-        details: String::new(),
+        unseen: 0,
         exit: 1,
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
@@ -196,6 +219,12 @@ unsafe fn run(payload: Option<Payload>, remove_from: Option<PathBuf>, alone: Opt
     let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4);
     place(hwnd);
     changed(hwnd);
+    // the first picture before anything is shown: without graphics there is no window, and the guard takes over
+    let first = with(|a| a.painter.paint(hwnd, &a.model, &a.page));
+    if fault("open") {
+        return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL));
+    }
+    first.unwrap_or(Ok(()))?;
     let access = access::attach(hwnd);
     with(|a| a.access = Some(access));
     if with(|a| a.alone.is_some()) == Some(true) {
@@ -326,6 +355,9 @@ unsafe fn start(hwnd: HWND) {
         };
         Some((p, order))
     });
+    if fault("start") {
+        std::process::abort();
+    }
     match work.flatten() {
         Some((p, order)) => {
             begin(hwnd, Screen::Working);
@@ -421,8 +453,8 @@ unsafe fn press(hwnd: HWND, id: Id) {
         Id::License => open_text("OpenFini-LICENSE.txt", LICENSE),
         Id::Link if screen == Screen::Done => open(&format!("{HOME}#readme")),
         Id::Link => {
-            let text = with(|a| format!("OpenFini {}\n{}\n", a.model.version, a.details)).unwrap_or_default();
-            open_text("OpenFini-setup.txt", &text);
+            let log = HSTRING::from(format!("\"{}\"", install::log_file().display()));
+            ShellExecuteW(None, w!("open"), w!("notepad.exe"), &log, PCWSTR::null(), SW_SHOWNORMAL);
         }
         Id::Main => match screen {
             Screen::Welcome => start(hwnd),
@@ -458,6 +490,10 @@ unsafe fn press(hwnd: HWND, id: Id) {
 /// The installer starts a step. The answer 1 stops it.
 unsafe fn step(hwnd: HWND, n: usize) -> isize {
     LAST_STEP.store(n, Ordering::SeqCst);
+    install::log(&format!("step {n}"));
+    if n == 5 && fault("copy") {
+        std::process::abort();
+    }
     let Some(step) = Step::from_number(n) else { return 0 };
     let stop = with(|a| {
         a.model.step = step;
@@ -520,7 +556,6 @@ unsafe fn tick(hwnd: HWND) {
     };
     let _ = KillTimer(Some(hwnd), TICK);
     let removing = with(|a| {
-        a.details = outcome.details;
         a.exit = match outcome.problem {
             None => 0,
             Some(Problem::Canceled(_)) => 1,
@@ -558,8 +593,15 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             BeginPaint(hwnd, &mut ps);
             with(|a| {
                 // a lost graphics device: the painter starts again with the next picture
-                if a.painter.paint(hwnd, &a.model, &a.page).is_err() {
+                if a.painter.paint(hwnd, &a.model, &a.page).is_ok() {
+                    a.unseen = 0;
+                } else {
                     a.painter.reset();
+                    a.unseen += 1;
+                    // the graphics do not come back: the guard goes on without us, and a running installer finishes
+                    if a.unseen > 50 {
+                        std::process::exit(install::NO_WINDOW);
+                    }
                     let _ = InvalidateRect(Some(hwnd), None, false);
                 }
             });

@@ -16,7 +16,11 @@ $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpenFini.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'OpenFini.lnk'
 function Get-Entry { Get-ItemProperty $entry -ErrorAction SilentlyContinue }
 function Get-UserPath { [Environment]::GetEnvironmentVariable('Path', 'User') }
-function Get-Temp { @(Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*' -ErrorAction SilentlyContinue).Count }
+# folders with an unpacked installer; while a window is open its guard has an empty one
+function Get-Temp { @(Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*' -ErrorAction SilentlyContinue | Where-Object { Test-Path "$($_.FullName)\*.exe" }).Count }
+# The ordinary pages of NSIS: a window of the unpacked installer or of uninstall.exe
+function Wait-Plain([string]$Process) { Wait-Until { Get-Process $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } } 40 }
+function Get-Log { try { [IO.File]::ReadAllText((Join-Path $env:TEMP 'OpenFini-setup.log')) -replace '\s+', ' ' } catch { 'no log' } }
 function Test-Clean([string]$Folder = $root) {
   $left = @()
   if (Test-Path (Join-Path $Folder '*')) { $left += "files: $((Get-ChildItem $Folder -Recurse -Name) -join ' ')" }
@@ -284,6 +288,57 @@ Part 'An incomplete download' {
   Remove-Item $short
 }
 
+Part 'The window breaks down' {
+  $env:OPENFINI_SETUP_FAULT = 'open'
+  $p = Start-Process $Setup -PassThru; $null = $p.Handle
+  Test-That 'The window cannot open: the ordinary pages come' (Wait-Plain 'OpenFini-setup') (Get-Log)
+  Get-Process 'OpenFini-setup' -ErrorAction SilentlyContinue | Stop-Process -Force
+  $null = $p.WaitForExit(20000)
+
+  Start-Process $Old -ArgumentList '/S' -Wait
+  $p = Start-Process $Setup -ArgumentList '/P /R /UPDATE /ARGS' -PassThru; $null = $p.Handle
+  $null = $p.WaitForExit(180000)
+  Test-That 'The same for the updater: it still updates and opens the app' ($p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq $Version -and (Wait-Until { Get-Process openfini -ErrorAction SilentlyContinue } 20)) "exit code $($p.ExitCode); $(Get-Log)"
+
+  Remove-All
+  $env:OPENFINI_SETUP_FAULT = 'start'
+  $p = Open-Setup $Setup
+  $null = Wait-Until { Get-Part 'Install' } 10
+  Send-Press 10
+  Test-That 'It breaks down before the first file: the ordinary pages come' ((Wait-Plain 'OpenFini-setup') -and -not (Test-Path $app)) (Get-Log)
+  Get-Process 'OpenFini-setup' -ErrorAction SilentlyContinue | Stop-Process -Force
+  $null = $p.WaitForExit(20000)
+
+  Remove-All
+  $env:OPENFINI_SETUP_FAULT = 'copy'
+  $p = Open-Setup $Setup
+  $null = Wait-Until { Get-Part 'Install' } 10
+  Send-Press 10
+  $ended = $p.WaitForExit(120000)
+  Test-That 'It breaks down while copying: the installation is finished' ($ended -and $p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq $Version -and (Test-Path $menu) -and (Get-Temp) -eq 0) "exit code $($p.ExitCode); $(Get-Log)"
+
+  $env:OPENFINI_SETUP_FAULT = 'open'
+  $null = (Get-Entry).UninstallString -match '^"(.+)" (.+)$'
+  Start-Process $Matches[1] -ArgumentList $Matches[2]
+  # the uninstaller of NSIS runs a copy of itself with another name
+  Test-That 'Removing without the window: the ordinary pages come' (Wait-Until { Get-Process | Where-Object { $_.MainWindowTitle -match 'OpenFini Uninstall' } } 40) (Get-Log)
+  Get-Process | Where-Object { $_.MainWindowTitle -match 'OpenFini Uninstall' } | Stop-Process -Force
+  Remove-Item Env:OPENFINI_SETUP_FAULT
+}
+
+Part 'What Windows sees' {
+  Start-Process $Setup -ArgumentList '/S' -Wait
+  $own = Join-Path $root 'openfini-setup.exe'
+  foreach ($f in $Setup, $own) {
+    $v = (Get-Item $f).VersionInfo
+    Test-That "Publisher and version: $(Split-Path $f -Leaf)" ($v.CompanyName -eq 'OpenFini contributors' -and $v.ProductVersion -eq $Version -and $v.ProductName -eq 'OpenFini') "$($v.CompanyName), $($v.FileDescription) $($v.ProductVersion)"
+    $scan = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+    $said = if (Test-Path $scan) { (& $scan -Scan -ScanType 3 -File $f -DisableRemediation 2>&1 | Out-String) -replace '\s+', ' ' } else { 'Defender is not on this runner' }
+    # 2 with "Threat" is a finding; anything else that is not 0 means that the runner cannot scan
+    Test-That "Defender: $(Split-Path $f -Leaf)" ($said -notmatch 'Threat\s+information|found [1-9]\d* threat') "exit code ${LASTEXITCODE}: $said"
+  }
+}
+
 Part 'No animations in Windows' {
   [void][Win]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 0)
   $p = Open-Setup $Setup
@@ -295,6 +350,7 @@ Part 'No animations in Windows' {
 }
 
 Remove-All
+Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*' | ForEach-Object { Write-Host "     left in the temporary folder: $($_.Name)" }
 Test-That 'The runner is clean for the next test' (-not (Test-Clean)) (Test-Clean)
 $table = @("### Setup ${Version}: $(if ($script:failed) { "$script:failed failed" } else { 'passed' })", '', '| Check | Result | Details |', '| --- | --- | --- |') + $script:rows
 $table -join "`n" | Out-File (Join-Path $Out 'setup.md') -Encoding utf8

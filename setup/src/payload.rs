@@ -4,7 +4,8 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use windows::Win32::Security::Cryptography::{
-    BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData, BCRYPT_HASH_HANDLE, BCRYPT_SHA256_ALG_HANDLE,
+    BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptGenRandom, BCryptHashData, BCRYPT_HASH_HANDLE,
+    BCRYPT_SHA256_ALG_HANDLE, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
 };
 
 /// 16 bytes mark, start, length (8 bytes each, little endian), SHA-256, installed size in KB, version (32 bytes).
@@ -40,6 +41,13 @@ fn parse(b: &[u8; 128]) -> Option<Payload> {
     let number = |i: usize| u64::from_le_bytes(b[i..i + 8].try_into().unwrap());
     let version = std::str::from_utf8(&b[72..104]).ok()?.trim_end_matches('\0').to_string();
     (number(24) > 0).then(|| Payload { start: number(16), length: number(24), sha256: b[32..64].try_into().unwrap(), installed: number(64) * 1024, version })
+}
+
+/// A name nobody can guess.
+pub fn random_name() -> io::Result<String> {
+    let mut b = [0; 12];
+    unsafe { BCryptGenRandom(None, &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok()?;
+    Ok(b.iter().map(|v| format!("{v:02x}")).collect())
 }
 
 /// SHA-256 by Windows.

@@ -15,12 +15,17 @@ on:
         description: Processor for a branch
         type: choice
         options: [x64, arm64]
+      plain_setup:
+        description: The setup has the ordinary NSIS pages (built that way on purpose)
+        type: boolean
+        default: false
 
 permissions: {}
 
 env:
   TAG: ${{ inputs.tag }}
   BRANCH: ${{ inputs.branch }}
+  OPENFINI_PLAIN_SETUP: ${{ inputs.plain_setup }}
   TARGET: ${{ inputs.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
 
 jobs:
@@ -149,6 +154,7 @@ jobs:
         run: gh release download v1.4.0-beta.4 --repo "$GITHUB_REPOSITORY" --pattern "OpenFini_1.4.0-beta.4_${ARCH}-setup.exe" --dir old
 
       - name: Install, upgrade, cancel and remove through the setup window
+        if: ${{ !inputs.plain_setup }}
         shell: powershell
         run: ./setup/install-test.ps1 -Setup "installers/OpenFini_${env:VERSION}_${env:ARCH}-setup.exe" -Old "old/OpenFini_1.4.0-beta.4_${env:ARCH}-setup.exe" -Version $env:VERSION -Out "$env:RUNNER_TEMP/desktop-app-test/setup"
 

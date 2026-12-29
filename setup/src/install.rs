@@ -4,7 +4,7 @@
 use crate::payload::{self, Fault, Payload};
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
-use std::io;
+use std::io::{self, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
@@ -119,10 +119,9 @@ impl Problem {
     }
 }
 
-/// What the worker found out, with the technical side for "Show details".
+/// What the worker found out; the technical side is in the log.
 pub struct Outcome {
     pub problem: Option<Problem>,
-    pub details: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -251,18 +250,16 @@ fn look(folder: &Path, need: u64) -> Result<(), Problem> {
 }
 
 /// A folder of our own for the unpacked installer; it goes away with everything in it.
-struct Workplace(PathBuf);
+pub struct Workplace(pub PathBuf);
 impl Workplace {
-    fn new() -> io::Result<Self> {
-        let time = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-        let dir = std::env::temp_dir().join(format!("openfini-setup-{}-{time:x}", std::process::id()));
+    pub fn new() -> io::Result<Self> {
+        let dir = std::env::temp_dir().join(format!("openfini-setup-{}", payload::random_name()?));
         fs::create_dir(&dir)?;
         Ok(Self(dir))
     }
-}
-impl Drop for Workplace {
-    fn drop(&mut self) {
-        for _ in 0..20 {
+    /// Deletes the folder. That works only when the installer in it has ended, so this waits for its end too.
+    fn clear(&self, tries: u32) {
+        for _ in 0..tries {
             if fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
                 return;
             }
@@ -270,6 +267,101 @@ impl Drop for Workplace {
         }
     }
 }
+impl Drop for Workplace {
+    fn drop(&mut self) {
+        self.clear(20);
+    }
+}
+
+/// What happened, for people who look for the reason: "Show details" opens it, and it stays after a crash.
+pub fn log_file() -> PathBuf {
+    std::env::temp_dir().join("OpenFini-setup.log")
+}
+pub fn log(text: &str) {
+    if let Ok(mut f) = OpenOptions::new().append(true).create(true).open(log_file()) {
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        let _ = write!(f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02}  {text}\r\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    }
+}
+
+/// Tells the window program that a guard watches it, and where to leave a sign that the installer was started.
+const GUARDED: &str = "OPENFINI_SETUP_GUARD";
+const STARTED: &str = "started";
+/// The window could not open.
+pub const NO_WINDOW: i32 = 3;
+static SIGN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Am I the window program? Called once, before anything else is started: programs we start must not get the variable.
+pub fn guarded() -> bool {
+    let dir = std::env::var_os(GUARDED).map(PathBuf::from);
+    std::env::remove_var(GUARDED);
+    match dir.filter(|d| d.is_dir()) {
+        Some(d) => SIGN.set(d.join(STARTED)).is_ok(),
+        None => false,
+    }
+}
+/// From here on files may change.
+fn sign() {
+    if let Some(f) = SIGN.get() {
+        let _ = fs::write(f, "");
+    }
+}
+
+/// Runs the window as a program of its own and stays behind it. When it cannot open or breaks down, the installation goes on
+/// without it: before the installer was started with its ordinary pages; after that it ends by itself, and only when the
+/// result is not complete the ordinary pages come. `plain` shows them; `complete` looks at the result.
+pub fn guard(arguments: &str, complete: impl Fn() -> bool, plain: impl Fn() -> i32) -> i32 {
+    let _ = fs::remove_file(log_file());
+    log(&format!("start: {arguments}"));
+    let run = || -> io::Result<(i32, Workplace)> {
+        let place = Workplace::new()?;
+        let mut child = Command::new(std::env::current_exe()?).raw_arg(arguments).env(GUARDED, &place.0).spawn()?;
+        // the window may come to the front, as this program could
+        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(child.id()) };
+        Ok((child.wait()?.code().unwrap_or(NO_WINDOW), place))
+    };
+    let (code, place) = match run() {
+        Ok(r) => r,
+        Err(e) => {
+            log(&format!("the window program did not start: {e}"));
+            return plain();
+        }
+    };
+    if (0..NO_WINDOW).contains(&code) {
+        log(&format!("end: {code}"));
+        return code;
+    }
+    let started = place.0.join(STARTED).exists();
+    log(&format!("the window broke down with {code:#x}; the installer was {}", if started { "running and ends without it" } else { "not started" }));
+    if started {
+        wait_for_installer();
+        // removing leaves no folder of ours to wait for
+        for _ in 0..100 {
+            if complete() {
+                log("everything is complete");
+                return 0;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+    log("going on with the ordinary pages");
+    plain()
+}
+
+/// The folders of a broken window program can be deleted as soon as the installer in them has ended.
+fn wait_for_installer() {
+    let Ok(all) = fs::read_dir(std::env::temp_dir()) else { return };
+    for e in all.flatten() {
+        if e.file_name().to_string_lossy().starts_with("openfini-setup-") && e.path().join(INNER).is_file() {
+            Workplace(e.path()).clear(6000);
+        }
+    }
+}
+/// Does the folder hold the version that was to be installed?
+pub fn complete(p: &Payload, folder: &Path) -> bool {
+    [APP, REMOVER].iter().all(|n| folder.join(n).is_file()) && text_value(HKEY_CURRENT_USER, UNINSTALL, w!("DisplayVersion")).as_deref() == Some(&p.version)
+}
+const INNER: &str = "OpenFini-setup.exe";
 
 /// The installer, unpacked, checked, and kept open so that nobody can put another file in its place before it runs.
 struct Installer {
@@ -280,7 +372,7 @@ struct Installer {
 
 fn unpack(p: &Payload, told: impl FnMut(f32) -> bool) -> Result<Installer, Fault> {
     let place = Workplace::new()?;
-    let path = place.0.join("OpenFini-setup.exe");
+    let path = place.0.join(INNER);
     payload::unpack(p, &std::env::current_exe()?, &path, told)?;
     let mut hold = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&path)?;
     // between writing and holding it could have been changed: check what is held now
@@ -290,8 +382,9 @@ fn unpack(p: &Payload, told: impl FnMut(f32) -> bool) -> Result<Installer, Fault
     Ok(Installer { path, _hold: hold, _place: place })
 }
 
-/// `/S`: exactly what the installer did without this window, with the same arguments and the same exit code.
-pub fn silently(p: &Payload, arguments: &str) -> i32 {
+/// Exactly what the installer did without this window, with the same arguments and the same exit code: `/S`, and the
+/// ordinary pages when our window cannot open.
+pub fn plainly(p: &Payload, arguments: &str) -> i32 {
     let done = unpack(p, |_| true).map(|i| Command::new(&i.path).raw_arg(arguments).status());
     match done {
         Ok(Ok(status)) => status.code().unwrap_or(2),
@@ -357,6 +450,7 @@ fn work(p: &Payload, o: &Order, window: isize) -> Result<(), (Problem, String)> 
     let line = installer_arguments(o, window);
     // only what this installation brings is ever taken away again
     let new = OURS.iter().all(|n| !o.folder.join(n).exists());
+    sign();
     let status = Command::new(&installer.path).raw_arg(&line).status();
     let step = LAST_STEP.load(Ordering::SeqCst);
     let details = format!("installer {line}\r\nended with {status:?}\r\nlast step {step}");
@@ -395,8 +489,11 @@ fn undo(folder: &Path) -> bool {
 
 fn finish(window: isize, r: Result<(), (Problem, String)>) {
     let outcome = match r {
-        Ok(()) => Outcome { problem: None, details: String::new() },
-        Err((p, details)) => Outcome { problem: Some(p), details },
+        Ok(()) => Outcome { problem: None },
+        Err((p, details)) => {
+            log(&format!("{p:?}\r\n{details}"));
+            Outcome { problem: Some(p) }
+        }
     };
     tell(window, WM_OVER, 0, Box::into_raw(Box::new(outcome)) as isize);
 }
@@ -431,6 +528,7 @@ pub fn remove(folder: PathBuf, delete_data: bool, window: isize) {
     CANCEL.store(false, Ordering::SeqCst);
     std::thread::spawn(move || {
         let line = format!("/S /OFWINDOW={window} /DELETEAPPDATA={} _?={}", delete_data as u8, folder.display());
+        sign();
         let status = Command::new(folder.join(REMOVER)).raw_arg(&line).current_dir(std::env::temp_dir()).status();
         let ok = status.as_ref().is_ok_and(|s| s.success()) && !folder.join(APP).exists();
         if ok {
@@ -589,6 +687,15 @@ mod tests {
         assert!(matches!(look(&base.join("x"), 1), Err(Problem::NotWritable(_))));
         fs::remove_file(&base).unwrap();
         assert!(matches!(look(Path::new("OpenFini"), 1), Err(Problem::NotWritable(_))));
+    }
+
+    #[test]
+    fn a_folder_of_our_own_has_a_random_name_and_goes_away() {
+        let (a, b) = (Workplace::new().unwrap(), Workplace::new().unwrap());
+        assert_ne!(a.0, b.0);
+        let path = a.0.clone();
+        drop(a);
+        assert!(!path.exists());
     }
 
     #[test]

@@ -64,7 +64,7 @@ OpenFini_<version>_<x64|arm64>-setup.exe  =  setup/ (window)  +  NSIS installer
    `src-tauri/binaries/openfini-setup-<x64|arm64>.exe`.
 2. `makensis` ends with `!finalize`: `scripts/setup-wrap.mjs` puts the finished installer behind the window program and writes its
    place, length, SHA-256, version and installed size into a block of 128 bytes inside the program. In CI a missing window
-   program stops the build; on your own computer you get a warning and the plain NSIS pages.
+   program stops the build (except with `OPENFINI_PLAIN_SETUP=true`, see [release-process.md](release-process.md)); on your own computer you get a warning and the plain NSIS pages.
 3. The window copies the installer into a new temporary folder, compares the checksum, keeps the file locked against changes
    and starts it with `/S /OFWINDOW=<window>` and the choices. The folder is deleted afterwards.
 4. The installer sends a message at every step (`OPENFINI_STEP`). The answer 1 means *Cancel*.
@@ -93,6 +93,27 @@ from step to step. Removing takes the line back.
 | A file in use, or the installer ends early | A new installation is taken away again. After an update the window says that some files are new, and *Try again* finishes it |
 
 Exit codes: 0 done, 1 canceled or closed, 2 failed. With `/S` they are those of the NSIS installer, and 2 for a damaged file.
+
+### When the window itself breaks down
+
+Installing must never depend on our drawing. The setup starts itself a second time: the second process is the window, the first
+one only waits for it (`guard` in `install.rs`).
+
+| The window | What the guard does |
+| --- | --- |
+| cannot open (no graphics), or crashes before the installer was started | shows the ordinary NSIS pages, with the same arguments. For the updater that is the small progress window of before |
+| crashes while the installer runs | the installer is a process of its own and finishes silently. The guard waits and looks at the result; if it is not complete, the ordinary pages come |
+
+`%TEMP%\OpenFini-setup.log` says what happened, with every step. *Show details* opens it. It stays on the computer. The variable
+`OPENFINI_SETUP_FAULT` (`open`, `start`, `copy`) makes the window break down on purpose, for the tests. A window that opens but no longer answers is
+not noticed.
+
+### SmartScreen and antivirus
+
+The setup has no Authenticode signature yet, like every version before (see [release-process.md](release-process.md#windows)). After a download with a browser, Windows
+therefore says *Windows protected your PC*; **More info ▸ Run anyway** starts it. The window does not change that. What we do so that it looks like
+what it is: version information with the publisher, a manifest without administrator rights, no packing or obfuscation, a new temporary folder with a random name, and the
+checksum of the installer compared before it is started. `setup/install-test.ps1` lets the runner's Defender scan both files.
 
 ### Options on the command line
 
