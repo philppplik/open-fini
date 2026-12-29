@@ -13,7 +13,7 @@ import { inkStrokes, center } from "../model.js";
 import { stepAt, stepTarget, lastStroke } from "./timeline.js";
 
 const SPEEDS = [0.5, 0.75, 1, 1.5, 2, 4];
-const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const calm = () => document.documentElement.classList.contains("of-reduce-motion"); // the system's wish or the setting (ui/appearance.js)
 
 export function createPlayer(host, frameId, { play = true } = {}) {
   const film = () => host.model().elements[frameId]?.explain || null;
@@ -41,7 +41,7 @@ export function createPlayer(host, frameId, { play = true } = {}) {
   speedSel.value = "1";
   speedSel.addEventListener("change", () => (speed = Number(speedSel.value) || 1));
   const line = h("span.of-xplay__fill");
-  const caption = h("p.of-xplay__say", { role: "status", "aria-live": "polite" });
+  const caption = h("p.of-xplay__say", { "aria-hidden": "true" }); // host.say reads it aloud, with what is written
   const bar = h("div.of-xplay__bar", { role: "toolbar", "aria-label": t("Playback") }, back, main, next, where, speedSel, btn("x-lg", N_("Close playback"), () => player.close()));
   const el = h("div.of-xplay", caption, h("div.of-xplay__panel", h("span.of-xplay__line", { "aria-hidden": "true" }, line), bar));
   for (const type of ["pointerdown", "dblclick", "wheel"]) el.addEventListener(type, (e) => e.stopPropagation());
@@ -76,8 +76,9 @@ export function createPlayer(host, frameId, { play = true } = {}) {
       main.dataset.tip = label;
       main.replaceChildren(h("sl-icon", { name: icon[0], library: icon[1], "aria-hidden": "true" }));
     }
-    back.disabled = time <= 0;
-    next.disabled = done;
+    // not `disabled`: a button that has the focus would lose it, and the keys with it
+    back.setAttribute("aria-disabled", String(time <= 0));
+    next.setAttribute("aria-disabled", String(done));
     where.textContent = t("Step {n} of {total}", { n: i + 1, total: f.steps.length });
     line.style.transform = `scaleX(${Math.min(1, time / f.duration)})`;
     if (spoken !== i) {
@@ -85,6 +86,7 @@ export function createPlayer(host, frameId, { play = true } = {}) {
       const say = f.steps[i].say;
       if (say) caption.textContent = say; // a step without words keeps the last sentence
       caption.hidden = !caption.textContent;
+      host.say(stepText(f, i));
     }
     // the scene is drawn again only when an element is finished or hidden
     const now = shown();
@@ -94,6 +96,12 @@ export function createPlayer(host, frameId, { play = true } = {}) {
     shownKey = key;
   }
   const members = () => Object.values(host.model().elements).filter((e) => e.type === "ink" && e.frame === frameId && e.at !== undefined);
+  /** A step in words for a screen reader: the sentence, then what the pen writes and draws. */
+  function stepText(f, i) {
+    const made = members().filter((e) => e.step === i).sort((a, b) => a.at - b.at);
+    const seen = [...new Set(made.map((e) => e.text || e.alt).filter(Boolean))].map((s) => s.replace(/[.\s]+$/, ""));
+    return [t("Step {n} of {total}", { n: i + 1, total: f.steps.length }), f.steps[i].say.replace(/[.\s]+$/, ""), seen.length ? t("On the board: {what}", { what: seen.join("; ") }) : ""].filter(Boolean).join(". ");
+  }
   function tick(now) {
     raf = 0;
     if (!playing || closed) return;
@@ -128,6 +136,7 @@ export function createPlayer(host, frameId, { play = true } = {}) {
     hides: (e) => e.frame === frameId && e.at !== undefined && lastStroke(e) > shown() + 1e-6,
     /** The strokes being written, in CSS pixels of the stage. */
     paint(ctx) {
+      if (calm()) return; // whole steps are drawn with the scene
       const now = shown();
       const z = host.zoom();
       for (const e of members()) {

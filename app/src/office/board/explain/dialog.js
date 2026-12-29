@@ -25,7 +25,7 @@ export function explainDialog(app, board) {
     import("../../../vibe/quick-actions.js").then((m) =>
       m.runQuickAction(app, {
         label: "Explain",
-        prompt: `Explain this on the whiteboard, drawn and written step by step, with the tool board_explain (load the skill explain-on-board first): ${what}`,
+        prompt: `Explain this on the whiteboard, drawn and written by hand, with the tool board_explain (load the skill explain-on-board first): ${what}`,
         target: { kind: "office", label: what.slice(0, 40), studio: "office", docId: board.doc.id, docName: board.doc.name, docType: "office-board" },
       }),
     );

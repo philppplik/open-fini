@@ -209,6 +209,13 @@
 .of-xplay__where { min-width: 13ch; padding: 0 6px; color: var(--of-text-dim); font-size: var(--of-fs-md); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .of-xplay__speed { height: 28px; }
 
+.of-xplay__bar [aria-disabled="true"] { opacity: 0.45; cursor: default; }
+@media (max-width: 600px), (pointer: coarse) { .of-xplay__bar .of-tk-btn { min-width: 40px; height: 40px; } }
+
+/* the assistant's own bars keep off the player: they stay below it, its transcript and its marks wait until it is closed */
+body:has(.of-aibar, .of-aipill:not(.hidden)) .of-xplay { bottom: 44px; }
+body:has(.of-xplay) :is(.of-aihud:not(.needs-you), .of-aimark, .of-aicursor) { display: none; }
+
 /* the Explain dialog (explain/dialog.js) */
 .of-xdlg__ask { display: flex; gap: 8px; }
 .of-xdlg__ask .of-oinput { flex: 1; min-width: 0; }

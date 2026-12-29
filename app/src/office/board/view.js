@@ -1600,7 +1600,6 @@ export function mountBoard(host, doc, app) {
     requestAnimationFrame(() => requestAnimationFrame(() => cui.openThread(id, { focus: true })));
   }
 
-  /** Pins of the open threads on this page, clustered where they would overlap. Runs with every paint. */
   /** A Play button above the right corner of every explanation on the page (none while one is open). */
   function placePlays() {
     const films = player ? [] : M.pageElements(model(), page()).filter((e) => e.type === "frame" && e.explain && !e.hidden);
@@ -1621,6 +1620,7 @@ export function mountBoard(host, doc, app) {
     }
   }
 
+  /** Pins of the open threads on this page, clustered where they would overlap. Runs with every paint. */
   function placePins() {
     if (!cui || !cm || !cui.pinsVisible()) {
       if (pinLayer.childElementCount) pinLayer.replaceChildren();
@@ -1773,7 +1773,6 @@ export function mountBoard(host, doc, app) {
     setSelection([el.id]);
   }
 
-  // ------------------------------------------------------------------------------------------- instance
   // ------------------------------------------------------------------------------------------- explanations
   async function playExplanation(id) {
     const el = prj.model.elements[id];
@@ -1798,6 +1797,7 @@ export function mountBoard(host, doc, app) {
       invalidate,
       toScreen,
       zoom: () => view.zoom,
+      say: (text) => (live.textContent = text),
       onClose: (focusBack) => {
         player = null;
         invalidate(true);

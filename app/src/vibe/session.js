@@ -773,7 +773,9 @@ export class VibeSession extends Emitter {
     const planning = !this.hidden && s.planApps !== false;
     // going on with an unfinished job keeps its ledger; any other message starts a new one
     const goingOn = !!auto || (CONTINUE.test(text) && !!(this.chat.run?.canContinue || this.chat.run?.state === "running"));
-    const newApp = planning && !goingOn && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
+    // work on an open Office document (Explain, right-click) is no new app, whatever words the question has
+    const onOffice = this.chat.target?.kind === "office" && text.includes("\n\n[Vibe context]\n");
+    const newApp = planning && !goingOn && !onOffice && wantsPlan(text, { hasApp: !!appMeta(doc?.web) });
     if (newApp || !planning) this.declined = false;
     this.gate = newApp || (planning && this.gate && !this.declined);
     const tools = await this.#buildTools();

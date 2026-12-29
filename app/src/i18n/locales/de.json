@@ -2492,6 +2492,8 @@
   "whiteboard": "Whiteboard",
   "Whiteboard": "Whiteboard",
   "Whiteboard canvas": "Whiteboard-Zeichenfläche",
+  "Preparing the explanation": "Bereitet die Erklärung vor",
+  "On the board: {what}": "Auf dem Board: {what}",
   "Explaining on the whiteboard is a Labs preview and is switched off.": "Erklären auf dem Whiteboard ist eine Labs-Vorschau und ausgeschaltet.",
   "Give “steps” (or “sample” for a ready explanation).": "„steps“ angeben (oder „sample“ für eine fertige Erklärung).",
   "The active document is not a whiteboard.": "Das aktive Dokument ist kein Whiteboard.",
