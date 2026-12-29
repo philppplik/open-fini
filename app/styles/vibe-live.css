@@ -120,26 +120,49 @@
 
 /* ---- the pointer of the assistant */
 .of-aicursor { position: fixed; top: 0; left: 0; z-index: 61; opacity: 0; pointer-events: none; transition: opacity 0.2s; contain: layout style; }
-.of-aicursor__arrow path { fill: var(--of-ai-tint, var(--of-accent)); stroke: var(--of-on-accent, #fff); }
+/* readable on everything: a dark hairline around a white outline around the color */
+.of-aicursor__arrow path { fill: none; stroke-linejoin: round; }
+.of-aicursor__arrow .of-aicursor__edge { stroke: rgba(18, 12, 48, 0.5); stroke-width: 3.4; }
+.of-aicursor__arrow .of-aicursor__line { stroke: #fff; stroke-width: 1.8; }
+.of-aicursor__arrow .of-aicursor__fill { fill: var(--of-ai-tint, var(--of-accent)); }
+.of-aicursor__arrow .of-aicursor__calm { display: none; }
 .of-aicursor[style*="--of-ai-tint"] { --of-on-accent: #fff; }
 .of-aicover { position: absolute; pointer-events: none; }
-.of-aicursor__float { display: flex; }
-/* at rest it floats a little; while the assistant thinks a soft light runs over the words */
-.of-aicursor.is-resting .of-aicursor__float { animation: of-aicursor-float 3.4s ease-in-out 0.4s infinite; }
-@keyframes of-aicursor-float { 25% { transform: translate(1.5px, -2.5px); } 50% { transform: translate(0, 0); } 75% { transform: translate(-1.5px, 2px); } }
+/* a soft light around the arrow; while the assistant thinks it breathes and a light runs over the words. The pale ring at
+   its rim is not seen on a page and keeps the light visible on a picture of the same color. */
+.of-aicursor__glow, .of-aicursor__glow i { position: absolute; left: -31px; top: -29px; width: 80px; height: 80px; border-radius: 50%; }
+.of-aicursor__glow { transform-origin: center; }
+.of-aicursor__glow i { left: 0; top: 0; opacity: 0.6; transform: scale(0.86); background: radial-gradient(closest-side, color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 46%, transparent) 0, color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 42%, transparent) 40%, color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 20%, transparent) 72%, color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 10%, transparent) 86%, rgba(255, 255, 255, 0.62) 94%, transparent); }
+.of-aicursor.is-thinking .of-aicursor__glow i { animation: of-aicursor-breathe 2.2s ease-in-out infinite; }
+@keyframes of-aicursor-breathe { 50% { opacity: 1; transform: scale(1.1); } }
 .of-aicursor.is-in { opacity: 1; }
 .of-aicursor.is-over { z-index: 950; }
-.of-aicursor__arrow { display: block; width: 20px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.of-aicursor__arrow { position: relative; display: block; width: 20px; height: 22px; transform-origin: 0 0; }
+.of-aicursor__arrow svg { display: block; overflow: visible; }
 .of-aicursor__label { position: absolute; left: 0; top: 0; max-width: min(240px, calc(100vw - 24px)); padding: 2px 8px; border-radius: 9px; background: var(--of-ai-tint, var(--of-accent)); color: var(--of-on-accent, #fff); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: max-content; }
 .of-aicursor__label[hidden] { display: none; }
 .of-aicursor.is-thinking .of-aicursor__label::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%); transform: translateX(-100%); animation: of-aicursor-shimmer 2.2s ease-in-out infinite; }
 @keyframes of-aicursor-shimmer { 60%, 100% { transform: translateX(100%); } }
-.of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-ai-tint, var(--of-accent)); opacity: 0; }
-.of-aimarks.has-cursor .of-aimark span { display: none; }
-:is(.of-reduce-motion, .of-low-power) :is(.of-aicursor, .of-aicursor__float, .of-aicursor__label::after) { transition: none; animation: none !important; }
+.of-aicursor__ring { position: absolute; left: -12px; top: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--of-ai-tint, var(--of-accent)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75); opacity: 0; }
+.of-aimarks.has-cursor .of-aimark { visibility: hidden; } /* its frame says the same: never both */
+/* the area it works on. Outside of the thing, round, without handles, light only outward: not a selection */
+.of-aiframe { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; transition: opacity 0.18s; contain: strict; }
+.of-aiframe.is-in { opacity: 1; }
+.of-aiframe i { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 75%, transparent); border-radius: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 18px 2px color-mix(in srgb, var(--of-ai-tint, var(--of-accent)) 45%, transparent); opacity: 0.9; }
+.of-aiframe.is-thinking i { animation: of-aiframe-breathe 2.2s ease-in-out infinite; }
+@keyframes of-aiframe-breathe { 50% { opacity: 0.55; } }
+/* the way it leaves behind while it moves */
+.of-aitrail { position: fixed; inset: 0; z-index: 949; pointer-events: none; contain: strict; }
+.of-aitrail i { position: absolute; left: 0; top: -4px; width: 10px; height: 8px; border-radius: 3px; transform-origin: 0 50%; opacity: 0; background: linear-gradient(transparent, var(--of-ai-tint, var(--of-accent)) 35% 65%, transparent); }
+:is(.of-reduce-motion, .of-low-power) :is(.of-aicursor, .of-aicursor__glow i, .of-aicursor__label::after) { transition: none; animation: none !important; }
+:is(.of-reduce-motion, .of-low-power) :is(.of-aiframe, .of-aiframe i) { transition: none; animation: none; }
+:is(.of-reduce-motion, .of-low-power) .of-aicursor__glow { display: none; }
+:is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow .of-aicursor__calm { display: inline; stroke: var(--of-ai-tint, var(--of-accent)); stroke-width: 7; }
+:is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow .of-aicursor__line { stroke-width: 4; }
+:is(.of-reduce-motion, .of-low-power) .of-aicursor__arrow svg { transform: translate(1.6px, 2px); } /* the outer line ends at the point */
 :is(.of-reduce-motion, .of-low-power) .of-aihud.is-placed { transition: none; }
-@media (prefers-reduced-motion: reduce) { .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor .of-aicursor__float, .of-aicursor .of-aicursor__label::after { animation: none; } }
-@media (forced-colors: active) { .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
+@media (prefers-reduced-motion: reduce) { .of-aiframe, .of-aiframe.is-thinking i { transition: none; animation: none; } .of-aicursor, .of-aihud, .of-aihud.is-placed { transition: none; animation: none; } .of-aicursor .of-aicursor__label::after { animation: none; } .of-aicursor__glow { display: none; } .of-aicursor__arrow .of-aicursor__calm { display: inline; stroke: var(--of-ai-tint, var(--of-accent)); stroke-width: 7; } .of-aicursor__arrow .of-aicursor__line { stroke-width: 4; } .of-aicursor__arrow svg { transform: translate(1.6px, 2px); } }
+@media (forced-colors: active) { .of-aiframe i { border-color: CanvasText; } .of-aicursor__label { border: 1px solid CanvasText; } .of-aihud { border-color: CanvasText; } }
 @media (hover: none), (max-width: 640px) { .of-aihud__btn { width: 30px; height: 28px; } }
 
 /* ---- a suggested service, model or extension */

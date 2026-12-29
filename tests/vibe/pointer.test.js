@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { labelAt, path, pointAt, sweep, timing } from "../../app/src/ui/vibe/ai-motion.js";
+import { frameOf, trail, labelAt, path, pointAt, sweep, timing } from "../../app/src/ui/vibe/ai-motion.js";
 import { selectorsOf, unwrap } from "../../app/src/ui/vibe/ai-anchors.js";
 import { freshOf } from "../../app/src/ui/vibe/places.js";
 import { doing } from "../../app/src/ui/vibe/now-text.js";
@@ -74,4 +74,25 @@ test("controls: the closest one first, found by stable attributes", () => {
   assert.deepEqual(selectorsOf("update_plan", {}), []);
   assert.match(selectorsOf("select_layers", { ids: ['x"] , *['] })[0], /data-node="x\\"] , \*\["/, "ids cannot leave their quotes");
   assert.deepEqual(unwrap({ name: "call_tool", input: { name: "add_text", args: { text: "a" } } }), { name: "add_text", input: { text: "a" } });
+});
+
+test("the trail follows the real way and is gone soon after the arrival", () => {
+  const way = path([10, 10], [400, 200], 200);
+  const list = trail(way);
+  assert.ok(list.length > 6 && list.length <= 12);
+  for (const [i, p] of list.entries()) {
+    assert.ok(way.points.some(([x, y]) => x === p.at[0] && y === p.at[1]), "a piece begins on the way");
+    assert.ok(p.end > p.start && p.end <= 270, `${p.start} ${p.end}`);
+    if (i) assert.ok(p.start > list[i - 1].start);
+  }
+  assert.deepEqual(trail(path([5, 5], [5, 5], 100)), [], "no way, no trail");
+});
+
+test("the frame lies outside of the thing and inside of the view", () => {
+  const area = { left: 100, top: 50, right: 900, bottom: 650 };
+  const r = (left, top, width, height) => ({ left, top, width, height });
+  assert.deepEqual(frameOf([r(200, 200, 100, 50), r(400, 220, 50, 50)], area), r(190, 190, 270, 90), "one frame around all things");
+  assert.deepEqual(frameOf([r(-5000, -5000, 20000, 20000)], area), r(103, 53, 794, 594), "never larger than the view");
+  assert.equal(frameOf([r(2000, 200, 50, 50)], area), null, "not on screen");
+  assert.equal(frameOf([], area), null);
 });

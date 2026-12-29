@@ -389,7 +389,7 @@ export class LiveView extends Emitter {
       const stops = box ? sweep(rects).filter(([x, y]) => x > box.left && x < box.right - 4 && y > box.top && y < box.bottom - 4) : [];
       const { state, since } = this.session?.runStatus || {};
       const thinking = who === this.me && state === "thinking" && Date.now() - since > HOLD;
-      cursor.look({ stops, place: who.places, born: who.born, label: who.label, area: box, thinking, where: `${this.app.studio}/${this.app.docs?.indexOf(this.app.doc)}` });
+      cursor.look({ stops, rects, place: who.places, born: who.born, label: who.label, area: box, thinking, where: `${this.app.studio}/${this.app.docs?.indexOf(this.app.doc)}` });
     }
     return cursor.shown;
   }
