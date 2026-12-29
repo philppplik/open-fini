@@ -17,7 +17,8 @@ export function mountLibrary(ws) {
   const tabs = segmented([{ value: "patterns", label: N_("Patterns") }, { value: "kits", label: N_("Drum kits") }], tab, (v) => ((tab = v), render()));
   const styles = selectField({ label: N_("Style"), value: "", options: [{ value: "", label: N_("All styles") }, ...STYLES.map((s) => ({ value: s.id, label: s.name }))], onChange: (v) => ((style = v), render()) });
   const list = h("div.of-library__list", { role: "group" });
-  const el = h("div.of-library", h("div.of-library__head", tabs.el, styles.el), list);
+  const again = iconButton({ icon: "repeat", label: N_("Repeat the preview"), shortcut: "L", onClick: () => preview.turn() });
+  const el = h("div.of-library", h("div.of-library__head", h("div.of-library__top", tabs.el, again), styles.el), list);
   let shown = "";
   let items = []; // [{ id, name, el, listen, chosen() }]
   const preview = mountPreview(ws, () => heard());
@@ -30,6 +31,8 @@ export function mountLibrary(ws) {
     return h("div.of-library__row", b, listen);
   };
   function heard() {
+    again.setAttribute("aria-pressed", String(preview.loop));
+    again.classList.toggle("active", preview.loop);
     for (const i of items) {
       const on = preview.playing === i.id;
       i.listen.classList.toggle("active", on);

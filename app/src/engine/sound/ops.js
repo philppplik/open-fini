@@ -15,7 +15,7 @@
 // defaultsOf); `set` { field: value } and `unset` [field], where a field may be a path ("params.cutoff"). Fields an
 // entry does not have are refused. Positions of tracks and effects: `index`, `before` or `after` an id; default: the end.
 //
-//   song.update        { set?, unset? }                      title, rate, start, tempo, meter, key, chords, swing, seed
+//   song.update        { set?, unset? }                      title, rate, start, tempo, meter, key, chords, swing, seed, loop
 //   track.create       { type, fields?, index?|before?|after?, id? }   a pattern track without `inst` gets a new synth
 //   track.update       { id, set?, unset? }
 //   track.move         { ids, index?|before?|after? }

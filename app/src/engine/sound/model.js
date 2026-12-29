@@ -11,6 +11,8 @@
 //   chords   [{ at, name }]                       sorted
 //   swing    0.5 (straight) … 0.75                part of a pair of sixteenths that the first one takes
 //   seed     whole number                         every random value of the song comes from it (chance, humanize)
+//   loop?    { mode: "off" | "song" | "part", at?, len? }   what is repeated while playing (loop.js); ticks of the part. Not
+//            an undo step, and each person has their own while a song is edited together
 //   sections { id: { name, at, len, color? } }
 //   tracks   { id: { type, name, ord, gain, pan, mute, inst?, fx, sends, out?, color? } }
 //              type  pattern (notes for `inst`) | audio | speech (audio clips on sample positions) | bus | master
@@ -187,7 +189,10 @@ export const SONG_FIELDS = Object.freeze({
   chords: f(timed(shape({ at: int(0, TICKS), name: text(32) }, ["at", "name"]))),
   swing: f(num(0.5, 0.75)),
   seed: f(int(0, 0xffffffff)),
+  loop: o(shape({ mode: oneOf(["off", "song", "part"]), at: int(0, TICKS), len: int(1, TICKS) }, ["mode"])),
 });
+/** Fields each person has for themselves while a song is edited together (sound/collab.js). */
+export const PERSONAL_FIELDS = Object.freeze(["loop"]);
 
 const TRACK = { type: f(oneOf(TRACK_TYPES)), name: f(text()), gain: f(GAIN), pan: f(PAN), mute: f(bool), fx: f(idList), color: COLOR };
 const ROUTED = { ...TRACK, ord: f(ORD), sends: f(listOf(shape({ to: id, gain: GAIN, pre: bool }, ["to", "gain"]))), out: f(id) };

@@ -50,7 +50,7 @@ export function chooseKit(ws, kit) {
   if (!track) return;
   const beat = beatOf(ws);
   if (beat.instrument().preset !== kitPreset(kit)) beat.edit(kitOps(ws.model(), track, kit, t), N_("Choose Kit"));
-  if (!ws.transport.playing) ws.transport.start();
+  if (!ws.transport.active) ws.transport.start();
 }
 
 export function choosePattern(ws, preset) {
@@ -61,7 +61,7 @@ export function choosePattern(ws, preset) {
   if (!p) return;
   const alone = Object.keys(m.patterns).length === 1; // a beat on its own takes the tempo as well
   beat.edit([...patternOps(m, p.id, preset, { tempo: alone }), ...fitClip(ws, p.id, preset.pattern.len)], N_("Choose Pattern"));
-  if (!ws.transport.playing) ws.transport.start();
+  if (!ws.transport.active) ws.transport.start();
 }
 
 /** While a beat is one clip, the clip holds whole turns of the pattern: the loop would stumble otherwise. */

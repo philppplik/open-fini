@@ -20,9 +20,10 @@
 //     with an undo and is never deleted for the others.
 //   * A track needs all its parts, so deleting a track wins over someone who renames it at the same time.
 import { t } from "../i18n/index.js";
-import { KIND_OF_MAP, LIMITS, MAPS, MAP_OF_KIND, MASTER, SONG_FIELDS, checkCurve, checkLane, defaultsOf, fieldsOf, isId, isNote, isObj, notesIn, own } from "../engine/sound/model.js";
+import { KIND_OF_MAP, LIMITS, MAPS, MAP_OF_KIND, MASTER, PERSONAL_FIELDS, SONG_FIELDS, checkCurve, checkLane, defaultsOf, fieldsOf, isId, isNote, isObj, notesIn, own } from "../engine/sound/model.js";
 import { entryProblems, openModel, routingProblems, songProblems } from "../engine/sound/validate.js";
 
+const SHARED = Object.keys(SONG_FIELDS).filter((k) => !PERSONAL_FIELDS.includes(k));
 const PARTS = ["gain", "pan", "mute", "fx", "sends", "out", "inst"];
 const STRETCH = 960 * 16; // ticks of one lane or curve record: small enough for 64 KiB, large enough to be few
 const WHOLE = ["section", "clip", "instrument", "effect", "design", "marker", "source", "frozen"];
@@ -50,7 +51,7 @@ const mediaInfo = memo((m) => Object.fromEntries(Object.entries(m).filter(([k, v
 
 export function soundRecords(model) {
   const out = {};
-  for (const k of Object.keys(SONG_FIELDS)) if (model[k] !== undefined && model[k] !== null) out[`song:${k}`] = model[k];
+  for (const k of SHARED) if (model[k] !== undefined && model[k] !== null) out[`song:${k}`] = model[k];
   for (const [id, track] of Object.entries(model.tracks)) {
     out[`track:${id}`] = trackCore(track);
     for (const p of PARTS) if (track[p] !== undefined) out[`track:${id}/${p}`] = track[p];
@@ -114,7 +115,7 @@ export function applySoundRecords(model, changes) {
     const kind = key.slice(0, i);
     const id = key.slice(i + 1);
     if (kind === "song") {
-      if (!own(SONG_FIELDS, id) || (v === null && id !== "key" && id !== "title")) continue;
+      if (!SHARED.includes(id) || (v === null && id !== "key" && id !== "title")) continue;
       const test = { ...d.m, [id]: v };
       if (v === null && id === "title") delete test.title;
       if (songProblems(test, [id]).length) continue;

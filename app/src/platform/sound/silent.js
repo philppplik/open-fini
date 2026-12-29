@@ -8,11 +8,13 @@ export function createSilentClock(now = () => performance.now()) {
     load(next) {
       (plan = next), (since = null), (from = 0);
     },
-    patch(next) {
-      // the song goes on from where it is, also when the rate changed
-      const at = this.position();
-      from = next.rate === plan.rate ? at : Math.round((at * next.rate) / plan.rate);
-      plan = next;
+    /** `at`: the place in the changed song. */
+    patch(next, at, range = loop) {
+      (from = at), (plan = next), (loop = range);
+      if (since !== null) since = now();
+    },
+    loop(range, at) {
+      (from = at), (loop = range);
       if (since !== null) since = now();
     },
     start(at, range) {

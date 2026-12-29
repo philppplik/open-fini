@@ -132,6 +132,15 @@ pub extern "C" fn of_start(at: f64, from: f64, to: f64) {
         }
     })
 }
+/// Another loop (`to` = 0: none) while the song goes on; `inside` = 1 moves a playhead that is outside into it.
+#[unsafe(no_mangle)]
+pub extern "C" fn of_loop(from: f64, to: f64, inside: u32) {
+    with(|s| {
+        if let Some(e) = &mut s.engine {
+            e.set_loop((to > from).then_some((from as i64, to as i64)), inside == 1);
+        }
+    })
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn of_stop() {
     with(|s| s.engine.iter_mut().for_each(Engine::stop))

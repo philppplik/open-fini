@@ -1,10 +1,13 @@
-// Listening before choosing: a pattern or a kit from the library plays in a loop, in the tempo of the open song and
-// without changing it. It has a player of its own; the song stops for it, and it stops for the song.
+// Listening before choosing: a pattern or a kit from the library plays in the tempo of the open song and without
+// changing it, in a loop until it is stopped, or once. It has a player of its own; the song stops for it, and it stops for the song.
 //
-//   mountPreview(ws, onChange) → { toggle(id, { pattern?, kit? }), playing: id | null, stop(), destroy() }
+//   mountPreview(ws, onChange) → { toggle(id, { pattern?, kit? }), playing: id | null, loop, turn(), stop(), destroy() }
+//       turn()  the loop on or off, also while it plays; ws.preview is this object, so the key L finds it
+import { t } from "../../i18n/index.js";
 import { createSoundRuntime } from "../../platform/sound/index.js";
 import { compilePlan } from "../../engine/sound/plan.js";
 import { KITS, PATTERNS, beatSong } from "../presets/index.js";
+import { createPlayer } from "../transport/player.js";
 import { beatOf } from "./state.js";
 
 /** The song that is heard: a pattern on the kit of the open song, or a kit with the pattern of the open song. */
@@ -21,45 +24,53 @@ export function previewSong(model, { pattern, kit }, { instrument = null, now = 
 
 export function mountPreview(ws, onChange) {
   const beat = beatOf(ws);
-  let runtime = null;
+  const kept = ws.session.view;
+  let plan = null;
   let playing = null;
-  let turn = 0;
+  let player = null; // made with the first press
   const say = (id) => ((playing = id), onChange(id));
+  const over = () => playing && say(null);
+  const looping = () => kept.previewLoop !== false;
+  function open() {
+    player = createPlayer({ runtime: createSoundRuntime(), plan: () => plan, media: ws.mediaOf, range: () => (looping() ? [0, plan.length] : null) });
+    player.on(() => {
+      if (!player.active) over();
+      if (player.state === "failed") ws.app.toast(t("This cannot be heard right now. Press Play again to restart the audio."), "warning", 5000);
+    });
+  }
   const preview = {
     get playing() {
       return playing;
     },
+    get loop() {
+      return looping();
+    },
     async toggle(id, what) {
       if (playing === id) return preview.stop();
-      const mine = ++turn;
-      if (ws.transport.playing) ws.transport.stop();
+      if (ws.transport.active) ws.transport.stop();
+      const now = beat.pattern();
+      plan = compilePlan(previewSong(ws.model(), what, { instrument: beat.kit(), now: beat.kit() && now && Object.keys(now.lanes).length ? now : null }));
+      if (!player) open();
       say(id);
-      try {
-        const now = beat.pattern();
-        const plan = compilePlan(previewSong(ws.model(), what, { instrument: beat.kit(), now: beat.kit() && now && Object.keys(now.lanes).length ? now : null }));
-        runtime ||= createSoundRuntime();
-        runtime.stop();
-        await runtime.load(plan, ws.mediaOf);
-        if (mine !== turn) return;
-        await runtime.start(0, { loop: [0, plan.length] });
-        if (mine !== turn && !playing) runtime.stop();
-      } catch (err) {
-        if (mine === turn) say(null);
-        ws.app.toast(err.message, "warning", 5000);
-      }
+      await player.start(0);
+    },
+    turn() {
+      kept.previewLoop = !looping();
+      if (player?.active) player.loop();
+      onChange(playing);
     },
     stop() {
-      turn++;
-      runtime?.stop();
-      if (playing) say(null);
+      player?.stop();
+      over();
     },
     destroy() {
+      offs.forEach((off) => off());
       preview.stop();
-      runtime?.dispose();
+      player?.dispose();
+      if (ws.preview === preview) ws.preview = null;
     },
   };
-  const off = ws.on("transport", () => ws.transport.playing && preview.stop());
-  const { destroy } = preview;
-  preview.destroy = () => (off(), destroy());
+  const offs = [ws.on("transport", () => ws.transport.active && preview.stop()), ws.on("away", preview.stop)];
+  ws.preview = preview;
   return preview;
 }

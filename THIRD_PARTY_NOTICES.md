@@ -60,7 +60,7 @@ SHA-256, and `tests/sound/engine/engine.test.js` checks the shipped file against
 
 | Module | Built with | SHA-256 |
 | --- | --- | --- |
-| `app/vendor/engines/of-sound.wasm` (the sound engine) | Rust 1.99.1, `wasm32-unknown-unknown` | `0abd2f7709ff057432b270349ab3094204f783b1ec1edcf4e33a5fd380921d56` |
+| `app/vendor/engines/of-sound.wasm` (the sound engine) | Rust 1.99.1, `wasm32-unknown-unknown` | `23456cd7bff2dc24fd9a1208f07575828c3dc5b682c9b26e01040157a3f28b74` |
 
 The sound engine contains code of other projects, changed and condensed. All of it is under the MIT license (full text below);
 every file names its origin in its first lines.

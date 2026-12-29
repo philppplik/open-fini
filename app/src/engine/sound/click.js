@@ -4,13 +4,13 @@
 //   withClick(model, bars = 8) → model      a click on every beat, a higher one on the first, for the length of the song
 //                                           and at least `bars`
 import { MASTER, nextOrd, defaultsOf } from "./model.js";
-import { barTicks, framesToTicks, PPQ } from "./time.js";
-import { songLength } from "./plan.js";
+import { barTicks, PPQ } from "./time.js";
+import { songRange } from "./loop.js";
 
 export const CLICK = "metronome-click";
 
 export function withClick(model, bars = 8) {
-  const end = Math.max(framesToTicks(model, songLength(model)), bars * barTicks(model.meter[0]));
+  const end = Math.max(songRange(model).ticks[1], bars * barTicks(model.meter[0]));
   const patterns = { ...model.patterns };
   const clips = { ...model.clips };
   model.meter.forEach((m, i) => {

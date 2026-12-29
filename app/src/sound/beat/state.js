@@ -120,7 +120,7 @@ function createBeat(ws) {
         if (!beat.clip()) return ws.app.toast(t("Add a drum track first. Then your hits have a place to go."), "neutral", 4000);
         recording = { key: `record:${++turn}`, waiting: [], count: 0, lost: 0 };
         events.emit("record");
-        if (!ws.transport.playing) await ws.transport.start();
+        if (!ws.transport.active) await ws.transport.start();
       } else {
         flush(true);
         const { count, lost } = recording;
@@ -174,18 +174,18 @@ function createBeat(ws) {
   });
   ws.on("transport", () => {
     heard = ws.transport.position();
-    if (recording && !ws.transport.playing) beat.record(false);
+    if (recording && !ws.transport.active) beat.record(false);
   });
 
   const equal = (a, b) => a === b || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
   function followLoop() {
     const m = ws.model();
-    if (m.start !== "beat" || !equal(ws.session.loop, view.auto)) return;
+    if (m.start !== "beat" || m.loop || !equal(ws.session.loop, view.auto)) return;
     const clip = Object.keys(m.sections).length ? null : beat.clip();
     const loop = clip && [clip.at, clip.at + clip.len];
     if (equal(loop, view.auto)) return;
     view.auto = loop;
-    ws.set({ loop });
+    ws.set({ loop, quiet: true });
   }
   ws.on("model", followLoop);
   ws.on("session", followLoop);

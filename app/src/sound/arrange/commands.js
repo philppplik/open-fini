@@ -49,7 +49,7 @@ function repeat(ws) {
   const unit = (f) => (speech ? f : framesToTicks(m, f));
   const from = unit(Math.min(...spans.map((s) => s.start)));
   const len = unit(Math.max(...spans.map((s) => s.end))) - from;
-  const end = ws.session.loop && !speech ? ws.session.loop[1] : 0;
+  const end = ws.session.loopMode === "part" && !speech ? ws.session.loop[1] : 0;
   const turns = end > from + len ? Math.floor((end - from) / len + 1e-6) - 1 : 3;
   if (turns < 1) return;
   const frames = ids.some((id) => m.clips[id].unit === "frame");
@@ -107,7 +107,7 @@ const newMark = (ws, kind) => {
     return id;
   }
   const m = ws.model();
-  const range = ws.session.loop || [at, at + 4 * barTicks(meterAt(m, at))];
+  const range = (ws.session.loopMode === "part" && ws.session.loop) || [at, at + 4 * barTicks(meterAt(m, at))];
   const [id] = ws.run({ op: "section.create", fields: { name: t("Part {n}", { n: Object.keys(m.sections).length + 1 }), at: range[0], len: range[1] - range[0] } }, N_("Add Section"));
   return id;
 };
