@@ -70,8 +70,8 @@ export function openShowMe(app, question = "") {
   };
   const row = (label, run) => h("button.of-guidelist__item", { type: "button", onclick: run }, label);
   const list = () => out.replaceChildren(...GUIDES.map((g) => row(tm(g.title), () => start(g))));
-  const find = () => {
-    const q = String(input.value || "").trim();
+  const find = (asked) => {
+    const q = (typeof asked === "string" ? asked : String(input.value || "")).trim(); // sl-input has no value before it is defined
     if (!q) return list();
     const a = answerFor(app, { question: q });
     if (a.guide) return start(a.guide);
@@ -86,7 +86,7 @@ export function openShowMe(app, question = "") {
     if (e.key === "Enter" && !e.isComposing) (e.preventDefault(), find());
   });
   list();
-  dialog = openDialog({ title: N_("Show me how"), width: 420, body: h("div.of-form", input, out), buttons: [{ label: N_("Close"), onClick: (c) => c() }, { label: N_("Show Me"), variant: "primary", onClick: find }] });
-  if (question) find();
+  dialog = openDialog({ title: N_("Show me how"), width: 420, body: h("div.of-form", input, out), buttons: [{ label: N_("Close"), onClick: (c) => c() }, { label: N_("Show Me"), variant: "primary", onClick: () => find() }] });
+  if (question) find(question);
   return dialog;
 }

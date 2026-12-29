@@ -15,7 +15,7 @@
   -webkit-user-select: text; user-select: text; outline: none;
 }
 .of-coach__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.of-coach__count { font-size: var(--of-fs-xs); color: var(--of-text-dim); }
+.of-coach__count { white-space: nowrap; font-size: var(--of-fs-xs); color: var(--of-text-dim); }
 .of-coach__dots { display: flex; gap: 4px; }
 .of-coach__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--of-border); }
 .of-coach__dots i.on { background: var(--of-accent); width: 16px; border-radius: 3px; }

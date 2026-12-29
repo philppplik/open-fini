@@ -29,6 +29,8 @@ export function createCoach({ ring: kind = "dim" } = {}) {
     }
     const r = target.getBoundingClientRect();
     const pad = placement === "center" ? 0 : 4;
+    const menu = target.closest("sl-menu"); // the card stands beside an open menu, never on its entries
+    const box = menu ? menu.getBoundingClientRect() : r;
     const big = r.width > vw * 0.5 && r.height > vh * 0.5; // huge areas (canvas, welcome): no ring, popover inside
     ring.style.cssText = big ? "display:none" : `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
     let x;
@@ -38,12 +40,12 @@ export function createCoach({ ring: kind = "dim" } = {}) {
       x = r.left + r.width / 2 - pw / 2;
       y = kind === "clear" ? r.bottom - ph - 16 : r.top + r.height / 2 - ph / 2; // the person works in there: only the edge
     } else {
-      const fits = { bottom: r.bottom + 12 + ph < vh, top: r.top - 12 - ph > 0, right: r.right + 12 + pw < vw, left: r.left - 12 - pw > 0 };
-      if (!fits[p]) p = ["bottom", "top", "right", "left"].find((k) => fits[k]) || "bottom";
-      if (p === "bottom") [x, y] = [r.left + r.width / 2 - pw / 2, r.bottom + 12];
-      else if (p === "top") [x, y] = [r.left + r.width / 2 - pw / 2, r.top - ph - 12];
-      else if (p === "right") [x, y] = [r.right + 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
-      else [x, y] = [r.left - pw - 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
+      const fits = { bottom: box.bottom + 12 + ph < vh, top: box.top - 12 - ph > 0, right: box.right + 12 + pw < vw, left: box.left - 12 - pw > 0 };
+      if (menu || !fits[p]) p = (menu ? ["right", "left", "bottom", "top"] : ["bottom", "top", "right", "left"]).find((k) => fits[k]) || "bottom";
+      if (p === "bottom") [x, y] = [r.left + r.width / 2 - pw / 2, box.bottom + 12];
+      else if (p === "top") [x, y] = [r.left + r.width / 2 - pw / 2, box.top - ph - 12];
+      else if (p === "right") [x, y] = [box.right + 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
+      else [x, y] = [box.left - pw - 12, r.top + Math.min(r.height / 2, 80) - ph / 2];
     }
     el.style.left = `${Math.max(8, Math.min(x, vw - pw - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(y, vh - ph - 8))}px`;

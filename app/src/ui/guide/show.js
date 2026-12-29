@@ -59,6 +59,8 @@ export function startGuide(app, guide) {
     let over = false;
     let target = null;
     let trips = 0;
+    let inMenu = 0; // when the target was last an entry of an open menu
+    let busy = null; // the command of this step works: the card waits instead of showing the way again
 
     const coach = createCoach({ ring: "clear" });
     const pointer = new AiCursor();
@@ -74,9 +76,16 @@ export function startGuide(app, guide) {
     coach.el.append(h("div.of-coach__head", title, count), body, h("div.of-coach__foot", h("div.of-coach__links", go, doIt), h("div.of-coach__nav", next, end)));
 
     const offs = [
-      app.on("ran", (id) => {
+      app.on("ran", (id, work) => {
         const s = steps[i];
-        if (s && of(s.control, app) === `cmd:${id}`) ran.add(i);
+        if (s && of(s.control, app) === `cmd:${id}`) {
+          ran.add(i);
+          if (typeof work?.then === "function") {
+            const mine = (busy = { step: i });
+            const settled = () => busy === mine && ((busy = null), tick());
+            work.then(settled, settled);
+          }
+        }
         tick();
       }),
       app.on("selection", () => tick()),
@@ -130,9 +139,23 @@ export function startGuide(app, guide) {
           marks[i] = undefined;
         }
       }
+      if (busy?.step === i) return waiting();
       const id = of(steps[i].control, app);
       const x = locate(app, id, steps[i].in);
+      // a menu closes a moment before its command starts: do not point at the menu again right away
+      if (inMenu && !x.el?.closest("sl-menu") && Date.now() - inMenu < 700) return;
+      inMenu = x.el?.closest("sl-menu") ? Date.now() : 0;
       say([x.way || pick(id), tm(of(steps[i].say, app))].filter(Boolean).join(" "), x.el, i + 1, id);
+    }
+
+    function waiting() {
+      if (shown === "wait") return;
+      shown = "wait";
+      body.textContent = coach.live.textContent = t("One moment, OpenFini is working on it.");
+      go.hidden = true;
+      target = null;
+      coach.ring.style.cssText = "display:none";
+      pointer.hide();
     }
 
     function finished() {

@@ -132,6 +132,8 @@ body.of-dkwin > .of-dkgroup { flex: 1 1 0; display: flex; flex-direction: column
   .of-dockhost--empty, .of-dock--empty { display: none; }
   .of-dkscrim { grid-column: 1 / -1; grid-row: 4 / 6; z-index: 49; background: rgb(0 0 0 / 0.32); }
   :is(.drawer-left, .drawer-right) > .of-dkscrim { display: block; }
+  /* the pill at the bottom would lie on the buttons of the open panels */
+  :root:has(:is(.drawer-left, .drawer-right) > .of-dkscrim) .of-toolpill { visibility: hidden; }
   /* one button at each end of the document tabs */
   .of-dktoggle { grid-row: 2; grid-column: 1 / -1; align-self: center; z-index: 2; }
   .of-dktoggle--left { justify-self: start; margin-left: 6px; }

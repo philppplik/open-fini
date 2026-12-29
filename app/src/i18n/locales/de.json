@@ -12957,5 +12957,6 @@
   "To have it on every page, put it on a master page.": "Soll sie auf jeder Seite stehen, setz sie auf eine Musterseite.",
   "Type =SUM(B2:B6) with the first and the last cell of your numbers, and press Enter.": "Tippe =SUMME(B2:B6) mit der ersten und der letzten Zelle deiner Zahlen, und drück Enter.",
   "Type a number, for example 24, and press Enter.": "Tippe eine Zahl, zum Beispiel 24, und drück Enter.",
-  "What do you want to do?": "Was möchtest du tun?"
+  "What do you want to do?": "Was möchtest du tun?",
+  "One moment, OpenFini is working on it.": "Einen Moment, OpenFini arbeitet daran."
 }

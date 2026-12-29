@@ -154,6 +154,7 @@ function fill(app, menu, items) {
         const sm = h("sl-menu", { slot: "submenu" });
         fill(app, sm, sub);
         parent.append(sm);
+        besideOrBelow(parent);
         push(parent);
       } else fill(app, menu, sub);
       continue;
@@ -167,6 +168,7 @@ function fill(app, menu, items) {
       trimSeparators(sm);
       if (!sm.children.length) continue;
       parent.append(sm);
+      besideOrBelow(parent);
       push(parent);
     } else if (it.run) {
       // ad-hoc item: {label, run, disabled, checked, icon, shortcut, hidden, id, title}
@@ -181,6 +183,16 @@ function fill(app, menu, items) {
       push(el);
     }
   }
+}
+
+/** In a narrow window a submenu fits on neither side: it opens below its entry instead of outside the window. */
+function besideOrBelow(parent) {
+  if (innerWidth > 640) return;
+  customElements.whenDefined("sl-menu-item").then(() => requestAnimationFrame(async () => {
+    await parent.updateComplete;
+    const popup = parent.shadowRoot?.querySelector("sl-popup");
+    if (popup) Object.assign(popup, { flipFallbackPlacements: "left-start bottom-end", shift: true });
+  }));
 }
 
 function trimSeparators(menu) {
