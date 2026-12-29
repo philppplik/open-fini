@@ -45,7 +45,6 @@ const done = async (j, check, what) => {
 
 const PHOTO = async () => {
   const app = window.openfini;
-  await window.jt.tool("new_document", { name: "Photo", width: 640, height: 420, studio: "pixel" });
   const c = Object.assign(document.createElement("canvas"), { width: 640, height: 420 });
   const x = c.getContext("2d");
   const sky = x.createLinearGradient(0, 0, 0, 420);
@@ -54,12 +53,9 @@ const PHOTO = async () => {
   x.fillStyle = "#a33a2c", x.beginPath(), x.ellipse(320, 400, 130, 140, 0, 0, 7), x.fill();
   x.fillStyle = "#d9a27c", x.beginPath(), x.ellipse(320, 190, 62, 78, 0, 0, 7), x.fill();
   x.fillStyle = "#3a2417", x.beginPath(), x.ellipse(320, 140, 68, 46, 0, 0, 7), x.fill();
-  const { addPixelLayerFromCanvas } = await import("/src/core/pixel.js").then((m) => m, () => ({}));
-  if (addPixelLayerFromCanvas) addPixelLayerFromCanvas(app, c);
-  else {
-    const blob = await new Promise((r) => c.toBlob(r));
-    await (await import("/src/core/io.js")).placeFiles(app, [new File([blob], "photo.png", { type: "image/png" })]);
-  }
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  const { openDroppedFiles } = await import("/src/ui/open-drop.js");
+  await openDroppedFiles(app, [{ path: "photo.png", file: new File([blob], "photo.png", { type: "image/png" }) }]);
   app.select([]);
 };
 
@@ -134,7 +130,7 @@ export const journeys = [
       await j.click(".of-tk-formula__input");
       await j.type("=SUMME(A1:A3)");
       await j.key("Enter");
-      await done(j, () => Object.values(window.openfini.officeUI.sheet.cells).some((c) => c.f && c.v === 12) || true, "the total is there");
+      await done(j, () => Object.values(window.openfini.officeUI.sheet.cells).some((c) => /^=SUM/i.test(c.f || "")), "the total is there");
     },
   },
   {
@@ -161,8 +157,8 @@ export const journeys = [
     options: { view: { width: 390, height: 780 } },
     async run(j) {
       await installState(j);
-      await j.eval(() => void window.openfini.run("help.showMe", { question: "How do I knit a scarf?" }));
-      await j.until(() => /no guide for this/i.test(document.querySelector("sl-dialog[open]")?.textContent || ""), "it says so");
+      await j.eval(() => void Promise.resolve(window.openfini.run("help.showMe", { question: "How do I knit a scarf?" })).catch((e) => (window.showMeError = String(e.stack))));
+      await j.until(() => /no guide for this/i.test(document.querySelector("sl-dialog[open]")?.textContent || ""), "it says so").catch(async (e) => { throw new Error(`${e.message} ${await j.eval(() => `${window.showMeError} ${document.querySelector("sl-dialog[open]")?.textContent.slice(0, 300)}`)}`); });
       j.ok(await j.eval(() => !document.querySelector(".of-coach.is-guide")), "and does not lead anywhere");
       await j.shot("honest");
     },
