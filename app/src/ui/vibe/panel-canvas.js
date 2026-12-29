@@ -48,9 +48,9 @@ export function createCanvasPanel(vs) {
   const compareBtn = btn("layout-split", t("Before / after the last AI run"), () => (comparing ? stopCompare() : compare()), { "aria-pressed": "false" });
   const outlineBtn = btn("layers", t("Show the layers outline"), () => toggleOutline(), { "aria-pressed": "true" });
   const openMain = h("button.of-btn.of-btn--sm.of-vcv__open", { type: "button" });
-  const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("Open in another studio") }, iconEl("chevron-down"));
+  const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("More") }, iconEl("chevron-down"));
   const reloadBtn = btn("arrow-clockwise", N_("Reload the app"), () => { apps?.reload(); scheduleRender(); }, { hidden: "" });
-  const exportBtn = btn("download", "Export…", () => app.run("file.export"));
+  const exportBtn = btn("download", "Export…", () => app.run("file.export"), { class: "of-vcv__btn of-vcv__export" });
   const deviceBar = h("div.of-vcv__devices", { role: "group", "aria-label": t("Preview size") });
   const toolbar = h("div.of-vcv__bar", { role: "toolbar", "aria-label": t("Canvas") }, pageSel, h("span.of-vcv__group", zoomOut, zoomMenu, zoomIn), deviceBar, reloadBtn, compareBtn, outlineBtn, h("span.of-vcv__spacer"), h("span.of-vcv__split", openMain, openMore), exportBtn);
 
@@ -64,7 +64,7 @@ export function createCanvasPanel(vs) {
   const slider = h("input.of-vcv__slider.hidden", { type: "range", min: "0", max: "100", value: "50", "aria-label": t("Before / after position") });
   const site = h("iframe.of-vcv__site", { sandbox: "allow-scripts", title: t("Website preview"), referrerpolicy: "no-referrer" });
   const siteWrap = h("div.of-vcv__sitewrap.hidden", site);
-  const stage = h("div.of-vcv__stage", { tabindex: "0", role: "img", "aria-label": t("Page preview. Use + and − to zoom, arrow keys to pan, 0 to fit.") }, paper, siteWrap, slider);
+  const stage = h("div.of-vcv__stage", { tabindex: "0", role: "img", "aria-label": t("Page preview. Use + and − to zoom, arrow keys to pan, 0 to fit.") }, paper, siteWrap);
   const message = h("div.of-vcv__message", { hidden: "", role: "status" });
   stage.append(message);
   // what moves: play, and a slider over its time
@@ -77,7 +77,7 @@ export function createCanvasPanel(vs) {
   const outline = h("div.of-vcv__outline", { role: "tree", "aria-label": t("Layers") });
   const outlineWrap = h("section.of-vcv__outwrap", h("h3", t("Layers")), outline);
   const emptyEl = h("div.of-vcv__empty");
-  const el = h("div.of-vcv", toolbar, stage, timeBar, touched, info, outlineWrap, emptyEl);
+  const el = h("div.of-vcv", toolbar, stage, slider, timeBar, touched, info, outlineWrap, emptyEl);
 
   let apps = null; // the app builder's part (app-stage.js), once an app was shown
   let url = null;
@@ -413,8 +413,9 @@ export function createCanvasPanel(vs) {
     const page = app.page;
     paintPages();
     const [main, ...others] = studiosFor(doc);
-    openMain.parentElement.hidden = !main; // its studio is switched off in Settings ▸ Labs
-    openMore.hidden = !others.length;
+    openMain.hidden = !main; // its studio is switched off in Settings ▸ Labs
+    // in a narrow panel this menu has Export, too
+    openMore.classList.toggle("only-export", !others.length);
     if (main) {
       openMain.replaceChildren(iconEl(studioIconSpec(main)), h("span", t("Open in {studio}", { studio: t(main.label) })));
       openMain.onclick = () => app.setStudio(main.id, { user: true });
@@ -468,7 +469,7 @@ export function createCanvasPanel(vs) {
   openMore.addEventListener("click", () => {
     const r = openMore.getBoundingClientRect();
     const doc = app.doc;
-    showContextMenu(app, r.left, r.bottom + 4, studiosFor(doc).map((x) => ({ label: t("Open in {studio}", { studio: t(x.label) }), icon: studioIconSpec(x), run: () => app.setStudio(x.id, { user: true }) })));
+    showContextMenu(app, r.left, r.bottom + 4, studiosFor(doc).map((x) => ({ label: t("Open in {studio}", { studio: t(x.label) }), icon: studioIconSpec(x), run: () => app.setStudio(x.id, { user: true }) })).concat("-", { label: t("Export…"), icon: "download", run: () => app.run("file.export") }));
   });
 
   function paintEmpty() {

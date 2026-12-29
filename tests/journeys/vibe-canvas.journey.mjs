@@ -130,6 +130,8 @@ export const journeys = [
       await j.click(".of-vcv__btn[aria-pressed=false]");
       await j.until(() => document.querySelector(".of-vcv__paper.comparing .of-vcv__before")?.naturalWidth > 0, "before and after");
       await j.shot("before-after");
+      const [stage, slider] = await j.eval(() => [".of-vcv__stage", ".of-vcv__slider"].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
+      j.ok(slider.top >= stage.bottom, "the slider does not cover the picture");
       await j.click(".of-vcv__btn[aria-pressed=true]");
       await j.click(".of-vcv__time button");
       await j.until(() => !!document.querySelector(".of-proto-player"), "the prototype plays");
@@ -166,6 +168,8 @@ export const journeys = [
         app.setStudio("vibe");
       });
       await j.until(() => !!document.querySelector(".of-vchat"), "the chat");
+      await new Promise((r) => setTimeout(r, 700));
+      j.ok(await j.eval(() => document.querySelector(".of-vchat")?.checkVisibility()), "the chat stays");
       await j.eval(() => window.openfini.dock.toggleDrawer("right"));
       await j.until(seen, "the pads", 20000);
       await j.shot("panel");

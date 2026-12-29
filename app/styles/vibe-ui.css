@@ -114,7 +114,8 @@ img.of-vcv__img:not([src]) { visibility: hidden; }
 .of-reduce-motion .of-vcv__ring.fresh { animation: none; }
 @media (prefers-reduced-motion: reduce) { .of-vcv__ring.fresh { animation: none; } }
 .of-vcv__sel { border: calc(1px * var(--inv, 1)) dashed var(--of-text); }
-.of-vcv__slider { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 2; accent-color: var(--of-accent); }
+/* below the picture: it must not cover what it compares */
+.of-vcv__slider { width: 100%; margin: 0; accent-color: var(--of-accent); }
 .of-vcv__sitewrap { position: absolute; inset: 4px; overflow: hidden; display: flex; justify-content: center; cursor: default; }
 .of-vcv__site { border: 0; background: #fff; transform-origin: 50% 0; flex: none; }
 .of-vcv__touched { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -275,7 +276,7 @@ img.of-vcv__img:not([src]) { visibility: hidden; }
 
 /* Canvas panel: what the studios show (ui/vibe/canvas-views.js) */
 .of-vcv__time { display: flex; align-items: center; gap: 8px; }
-.of-vcv__time[hidden], .of-vcv__split[hidden], .of-vcv__openmore[hidden], .of-vcv__playhead[hidden], .of-vcv__message[hidden] { display: none; }
+.of-vcv__time[hidden], .of-vcv__split .of-vcv__open[hidden], .of-vcv__playhead[hidden], .of-vcv__message[hidden] { display: none; }
 .of-vcv__scrub { flex: 1; min-width: 0; accent-color: var(--of-accent); }
 .of-vcv__clock { font-size: var(--of-fs-sm); color: var(--of-text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .of-vcv__playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--of-text); pointer-events: none; }
@@ -283,3 +284,9 @@ img.of-vcv__img:not([src]) { visibility: hidden; }
 .of-vcv__img.hidden { display: none; }
 .of-vcv__new { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .of-vcv__newhead { margin: 6px 0 0; font-size: var(--of-fs-sm); }
+.of-vcv { container-type: inline-size; }
+.of-vcv__openmore.only-export { display: none; }
+@container (max-width: 420px) {
+  .of-vcv__export { display: none; }
+  .of-vcv__openmore.only-export { display: inline-flex; }
+}

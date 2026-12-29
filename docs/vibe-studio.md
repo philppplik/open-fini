@@ -130,7 +130,7 @@ Every other studio has a view, too (`canvas-views.js`):
 
 A World scene that its studio has open is drawn by that studio's renderer (`studios/mounted.js`), any other one by the app's one offline
 renderer, which is released after a minute without work. Rings mark what the last run changed in Proto, Sound and slides; Scene and World have none.
-Before / after draws the document as it was before the run at the same screen, camera and moment. With no document open, the panel offers
+In a panel narrower than 420 px, Export is in the menu beside **Open in**. Before / after draws the document as it was before the run at the same screen, camera and moment. With no document open, the panel offers
 a new one for each studio.
 
 A new studio needs a view there: `tests/ui/vibe-canvas-views.test.js` fails until it has one.
