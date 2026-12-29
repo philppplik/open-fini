@@ -33,14 +33,34 @@ export const SPEECH_MODELS = [
 
 // ------------------------------------------------------------------ expressive text-to-speech
 
+const SAID = { en: { code: "(code omitted)", link: "a link" }, de: { code: "(Code ausgelassen)", link: "ein Link" } };
+const COMMON = {
+  de: new Set("der die das und ist nicht ein eine einen ich du sie wir es mit auf für von zu den dem im wird sind hast habe kann auch noch oder jetzt dein deine wie was".split(" ")),
+  en: new Set("the and is are not a an you i we it with on for of to in this that your can will have has or now how what be was done".split(" ")),
+};
+
+/** The language a text is written in, "de" or "en", by its common words; `fallback` when that is not clear. */
+export function languageOf(text, fallback = "en") {
+  const words = String(text || "").toLowerCase().match(/\p{L}+/gu) || [];
+  let de = 0;
+  let en = 0;
+  for (const w of words.slice(0, 400)) {
+    if (COMMON.de.has(w) || /[äöüß]/.test(w)) de++;
+    if (COMMON.en.has(w)) en++;
+  }
+  const lang = de >= 2 && de > en * 2 ? "de" : en >= 2 && en > de * 2 ? "en" : "";
+  return !lang || String(fallback).toLowerCase().split(/[-_]/)[0] === lang ? fallback : lang;
+}
+
 /** Text that should be read aloud: no code, links reduced to their label, no markdown symbols. */
-export function speakableText(markdown) {
+export function speakableText(markdown, lang = "en") {
+  const said = SAID[String(lang).split("-")[0]] || SAID.en;
   return String(markdown || "")
-    .replace(/```[\s\S]*?(```|$)/g, " (code omitted) ")
+    .replace(/```[\s\S]*?(```|$)/g, ` ${said.code} `)
     .replace(/`([^`]+)`/g, "$1")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/https?:\/\/\S+/g, "a link")
+    .replace(/https?:\/\/\S+/g, said.link)
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
     .replace(/^\s*[-*+]\s+/gm, "")
     .replace(/^\s*\d+[.)]\s+/gm, "")
@@ -51,17 +71,44 @@ export function speakableText(markdown) {
     .trim();
 }
 
+const SHORT = /(?:^|[\s(„“"])(?:\p{L}|\d{1,2}|bzw|ca|vgl|evtl|ggf|inkl|usw|Nr|Dr|Prof|Mr|Mrs|Ms|St|vs|etc|approx|Str|Abs|Abb|max|min)\.$/iu; // "z. B.", "3. Mai", "Dr. Kim"
+const LONG = 220; // some online voices stop in the middle of longer pieces
+
+/** Sentences of one paragraph. A period inside "1.4.0" or "openfini.app", or after an abbreviation, ends nothing. */
+function sentences(para) {
+  const out = [];
+  let open = "";
+  for (const piece of para.split(/(?<=[.!?…]["”’)]*)\s+/)) {
+    open = open ? `${open} ${piece}` : piece;
+    if (SHORT.test(open)) continue;
+    out.push(open);
+    open = "";
+  }
+  if (open) out.push(open);
+  return out.flatMap((s) => {
+    const parts = [];
+    while (s.length > LONG) {
+      const cut = Math.max(...[", ", "; ", ": ", " – "].map((x) => s.lastIndexOf(x, LONG)));
+      const at = cut > 40 ? cut + 1 : s.lastIndexOf(" ", LONG);
+      if (at <= 0) break;
+      parts.push(s.slice(0, at).trim());
+      s = s.slice(at).trim();
+    }
+    return [...parts, s];
+  });
+}
+
 /**
  * Sentences with prosody for an expressive reading: questions rise, exclamations are brighter and a little faster,
  * trailing ellipses slow down, paragraph ends pause longer. Values are multipliers of the user's rate and pitch.
  * @returns {{text:string, rate:number, pitch:number, volume:number, pauseMs:number}[]}
  */
-export function planSpeech(markdown, { expressive = true } = {}) {
-  const text = speakableText(markdown);
+export function planSpeech(markdown, { expressive = true, lang = "en" } = {}) {
+  const text = speakableText(markdown, lang);
   if (!text) return [];
   const out = [];
   for (const para of text.split(/\n{2,}/)) {
-    const parts = para.replace(/\n/g, " ").match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g) || [];
+    const parts = sentences(para.replace(/\n/g, " "));
     parts.forEach((raw, i) => {
       const s = raw.trim();
       if (!s || !/[\p{L}\p{N}]/u.test(s)) return;
@@ -79,14 +126,16 @@ export function planSpeech(markdown, { expressive = true } = {}) {
   return out;
 }
 
-/** Picks a voice: the chosen one, else an on-device voice for the language, else any for the language. */
+/**
+ * Picks a voice that speaks the language of the text: the chosen one, else a natural one, the default, the first. A voice
+ * for another language is never used, an English voice reads German beyond recognition.
+ */
 export function pickVoice(voices, { voice = "", lang = "en", localVoicesOnly = true } = {}) {
   const pool = (voices || []).filter((v) => !localVoicesOnly || v.localService);
-  const chosen = pool.find((v) => v.voiceURI === voice);
-  if (chosen) return chosen;
   const base = String(lang).split("-")[0].toLowerCase();
   const same = pool.filter((v) => String(v.lang).toLowerCase().split(/[-_]/)[0] === base);
-  return same.find((v) => v.default) || same[0] || null;
+  const natural = (v) => /natural|neural|premium|enhanced|siri/i.test(`${v.name} ${v.voiceURI}`);
+  return same.find((v) => v.voiceURI === voice) || same.find(natural) || same.find((v) => v.default) || same[0] || null;
 }
 
 // ------------------------------------------------------------------ SHA-256 (streaming)

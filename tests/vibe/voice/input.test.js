@@ -1,7 +1,7 @@
 // The ears: a person speaking over the app's voice, problems with a way out, and how long the microphone stays on.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOnset, createVoiceInput, PROBLEMS } from "../../../app/src/vibe/voice-input.js";
+import { createOnset, createVoiceInput, problemOf, PROBLEMS } from "../../../app/src/vibe/voice-input.js";
 
 test("a person speaking over the app is noticed within 200 ms, its own voice is not", () => {
   const o = createOnset();
@@ -40,7 +40,7 @@ test("one utterance, then the microphone is off", async () => {
 });
 
 test("every problem has a sentence, and the microphone is off", async () => {
-  for (const [error, code] of [["not-allowed", "denied"], ["audio-capture", "nomic"], ["network", "offline"], ["strange", "failed"]]) {
+  for (const [error, code] of [["not-allowed", "denied"], ["audio-capture", "nomic"], ["network", "refused"], ["strange", "failed"]]) {
     const { w, input, go } = setup({ once: false });
     await go();
     w.recs[0].onerror({ error });
@@ -73,4 +73,11 @@ test("keep listening starts again after a pause, stop ends it", async () => {
   input.stop();
   await new Promise((r) => setTimeout(r, 700));
   assert.equal(w.recs.length, 2);
+});
+
+test("a refused speech service is told apart from a missing connection", () => {
+  assert.equal(problemOf({ code: "network" }, true), "refused");
+  assert.equal(problemOf({ code: "network" }, false), "offline");
+  assert.equal(problemOf(new Error("Microphone access was denied."), true), "denied");
+  assert.equal(problemOf(new Error("strange"), true), "failed");
 });
