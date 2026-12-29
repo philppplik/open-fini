@@ -55,6 +55,13 @@ export function packInk(strokes, { tolerance = 0.25 } = {}) {
   return { ink, x, y, w: Math.max(...all.map((p) => p[0])) - x, h: Math.max(...all.map((p) => p[1])) - y, start, end };
 }
 
+/** Ink from a file or another person: whole numbers in range, or [] when nothing can be read. */
+export function cleanInk(raw) {
+  const ok = (v) => Number.isFinite(v) && Math.abs(v) < 1e6;
+  let points = 0;
+  return (Array.isArray(raw) ? raw : []).filter((s) => Array.isArray(s) && s.length >= 5 && s.length % 4 === 1 && s.every(ok) && (points += (s.length - 1) / 4) <= MAX_POINTS);
+}
+
 /** Reads stored ink, scaled by (sx, sy). Damaged strokes are left out, never thrown about. */
 export function unpackInk(ink, sx = 1, sy = 1) {
   const out = [];

@@ -548,7 +548,7 @@ export function buildExplanation(script, { seed = 1 } = {}) {
       if (!hits) break;
     }
     if (best.hits) warnings.push(`Step ${stepNo}: the arrow from ${a.from} to ${a.to} crosses something.`);
-    put("arrow", best.strokes, { alt: `${say.arrow}: ${a.from} → ${a.to}`, from: a.from, to: a.to });
+    put("arrow", best.strokes, { alt: `${say.arrow}: ${a.from} → ${a.to}`, from: A.thing.id, to: B.thing.id });
     for (const [x, y] of best.strokes[0].points.filter((_, i, L) => i % Math.max(1, Math.floor(L.length / 8)) === 0)) taken.push({ box: [x - 3, y - 3, 6, 6], id: null, kind: "way" });
     if (a.label) {
       const r = pen.text(words(a.label), { px: SIZES.note, width: 220 });
@@ -566,7 +566,7 @@ export function buildExplanation(script, { seed = 1 } = {}) {
       const free = tries.find((at) => at[0] > 8 && at[0] + w < W - 8 && !taken.some((o) => overlaps([...at, w, h], o.box, 3)));
       if (!free) warnings.push(`Step ${stepNo}: the name of the arrow has little room.`);
       const at = free || tries[0];
-      put("write", shift(r.strokes, ...at), { text: words(a.label) });
+      put("write", shift(r.strokes, ...at), { text: words(a.label), from: A.thing.id, to: B.thing.id });
       occupy([...at, w, h], null, "text");
     }
   }
