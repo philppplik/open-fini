@@ -10,6 +10,10 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint how);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int h2, uint how);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr extra);
 }
 '@
 [void][Win]::SetProcessDPIAware()
@@ -22,6 +26,7 @@ function Test-That([string]$What, [bool]$Ok, [string]$Seen) {
 function Open-Window([string[]]$With) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $p = Start-Process -FilePath $Exe -ArgumentList $With -PassThru
+  $null = $p.Handle # without it PowerShell forgets the exit code
   while ($p.MainWindowHandle -eq 0) {
     if ($p.HasExited -or $clock.Elapsed.TotalSeconds -gt 20) { throw "no window, exit code $($p.ExitCode)" }
     Start-Sleep -Milliseconds 10
@@ -36,7 +41,10 @@ function Save-Picture($P, [string]$Name) {
   [void][Win]::GetWindowRect($P.MainWindowHandle, [ref]$r)
   $b = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T)
   $g = [Drawing.Graphics]::FromImage($b)
-  $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size)
+  # the window's own picture (2: with everything the graphics card draws): the runner may show something in front of it
+  $dc = $g.GetHdc()
+  [void][Win]::PrintWindow($P.MainWindowHandle, $dc, 2)
+  $g.ReleaseHdc($dc)
   $b.Save((Join-Path $Out "$Name.png"))
   $g.Dispose()
   $b
@@ -86,6 +94,14 @@ Test-That 'the end is told' ($null -ne $ready) ''
 [void](Save-Picture $p 'ready')
 
 # the keyboard: Tab moves the focus, Escape closes
+# the first-run page of Windows can cover the runner's screen, so the window goes in front and gets a click beside its controls
+[void][Win]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 3)
+$r = New-Object Win+R
+[void][Win]::GetWindowRect($p.MainWindowHandle, [ref]$r)
+[void][Win]::SetCursorPos($r.L + 20, $r.T + 20)
+[Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+[Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+Start-Sleep -Milliseconds 500
 [void][Win]::SetForegroundWindow($p.MainWindowHandle)
 [Windows.Forms.SendKeys]::SendWait('{TAB}')
 Start-Sleep -Milliseconds 300
@@ -95,5 +111,8 @@ Test-That 'Tab moves the focus' ($focus -eq 'Minimize') $focus
 [Windows.Forms.SendKeys]::SendWait('{ESC}')
 $ended = $p.WaitForExit(5000)
 Test-That 'Escape closes the window' ($ended -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
+$p = Open-Window @('--seconds', '1')
+$ended = $p.WaitForExit(8000)
+Test-That 'it ends cleanly without a screen reader' ($ended -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
 Write-Output "program: $([int]((Get-Item $Exe).Length / 1KB)) KB"
 exit $script:failed

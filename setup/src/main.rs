@@ -166,6 +166,9 @@ fn main() -> Result<()> {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        // give the graphics and screen reader objects back now: when the thread ends, their libraries may be gone already
+        let app = APP.with(|a| a.borrow_mut().take());
+        drop(app);
     }
     Ok(())
 }
@@ -192,10 +195,14 @@ unsafe fn system_palette() -> draw::Palette {
 /// Sizes the window for its screen and puts it in the middle.
 unsafe fn place(hwnd: HWND) {
     let scale = with(|a| a.forced_scale).flatten().unwrap_or(GetDpiForWindow(hwnd) as f32 / 96.0);
-    with(|a| a.model.scale = scale);
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let _ = GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mut info);
-    let (r, w, h) = (info.rcWork, (W * scale).round() as i32, (H * scale).round() as i32);
+    let r = info.rcWork;
+    // a small screen with a large scale: the whole window stays visible
+    let room = ((r.right - r.left) as f32 / W).min((r.bottom - r.top) as f32 / H);
+    let scale = if with(|a| a.forced_scale.is_some()) == Some(true) { scale } else { scale.min(room) };
+    with(|a| a.model.scale = scale);
+    let (w, h) = ((W * scale).round() as i32, (H * scale).round() as i32);
     let _ = SetWindowPos(hwnd, None, r.left + (r.right - r.left - w) / 2, r.top + (r.bottom - r.top - h) / 2, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
