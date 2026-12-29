@@ -7,6 +7,16 @@ import { SURFACE_STYLES, STYLE_DEFS } from "../../ui/glass.js";
 import { rankCommands } from "../../ui/command-search.js";
 import { TOURS } from "../../ui/tour-steps.js";
 
+/** What the assistant is told; the guide itself is ui/guide. */
+function showMe(app, input, { answerFor }, { startGuide }) {
+  const { guide, dropped = [], near = [] } = answerFor(app, input);
+  if (!guide) {
+    return { ok: false, found: false, near: near.map((x) => ({ control: x.id, label: x.label })), ...(dropped.length && { doNotExist: dropped }), note: "Nothing is shown. Tell the person that there is no guide for this and that Ctrl+K searches all commands. Do not guess. If controls of `near` really do it, call show_me again with the question and steps: [{ control: \"cmd:…\", say: \"one short sentence in the person's language\" }]." };
+  }
+  startGuide(app, guide);
+  return { ok: true, showing: guide.title, steps: guide.steps.length, ...(dropped.length && { leftOut: dropped, note: "These controls do not exist, so their steps were left out: say so." }), hint: "The pointer leads the person now; they click by themselves. Answer with one short sentence and do nothing else." };
+}
+
 export function appearanceTools(app) {
   const state = () => ({
     theme: app.prefs.themeId || "default",
@@ -69,10 +79,10 @@ export function appearanceTools(app) {
       return { ok: true, tour: key, note: "The tour is now showing. The user can skip it with Esc." };
     }, { readOnly: true }),
 
-    tool("show_me", "Shows the person how to do something themselves, or where something is: a pointer leads through the real interface step by step and the person clicks. Use it for \"How do I …?\", \"Where is …?\", \"Show me …\". Pass their question; that is enough.", {
-      question: S.str("What the person asked, in their words"),
-      steps: { type: "array", maxItems: 12, description: "Only when an earlier call found no guide: the steps, with ids from its answer or like cmd:<command id>, tool:<id>, panel:<id>, studio:<id>", items: { type: "object", properties: { control: S.str("Id of the control"), say: S.str("One short sentence in the language of the person") }, required: ["control"] } },
-    }, ["question"], async (a) => (await import("../../ui/guide/ask.js")).showMe(app, a), { readOnly: true, keywords: ["how do I", "where is", "show me how", "explain the interface", "wie geht", "wo ist", "zeig mir"] }),
+    tool("show_me", "For \"How do I …?\" and \"Where is …?\": a pointer leads the person through the interface, they click.", {
+      question: S.str("Their question"),
+      steps: { type: "array", description: "Only when its answer asks for them" },
+    }, ["question"], async (a) => showMe(app, a, await import("../../ui/guide/ask.js"), await import("../../ui/guide/show.js")), { readOnly: true, keywords: ["how do I", "where is", "show me how", "explain the interface", "wie geht", "wo ist", "zeig mir"] }),
 
     tool("list_commands", "Lists the commands of OpenFini that can run right now with their keyboard shortcuts, optionally filtered by a search phrase. Use it to tell users what exists and how to reach it (menu, shortcut, or Ctrl+K command palette). You cannot run them yourself.", {
       query: S.str("Search phrase, for example \"export\" or \"align\""),

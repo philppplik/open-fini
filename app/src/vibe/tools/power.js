@@ -189,7 +189,7 @@ export function powerTools(app, ctx) {
       },
     }),
 
-    tool("query_layers", "Finds layers by selector or attributes and returns their ids (and requested fields). Far cheaper than list_layers when you know what you are looking for. Results are paged (limit/offset).", {
+    tool("query_layers", "Finds layers by selector or attributes and returns their ids (and requested fields). Results are paged (limit/offset).", {
       ...QUERY_PROPS,
       pageId: S.str("Page id (default: active page)"),
       fields: { type: "array", items: { type: "string", enum: ["id", "type", "name", "x", "y", "w", "h", "fill", "stroke", "text", "visible", "locked", "opacity", "parentId", "childCount"] }, description: "Fields to return (default id, type, name, x, y, w, h)" },

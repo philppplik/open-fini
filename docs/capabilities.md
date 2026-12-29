@@ -37,7 +37,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Studios without CLI commands of their own: Vector, Pixel, Code, Vibe, Document, Spreadsheet, Presentation, Whiteboard.
 * Assistant tools an external agent can call over MCP: 362 of 454.
 * Assistant tools no skill names: 123 of 454.
-* Size of all tool definitions together: about 106k tokens (4 characters per token, an estimate).
+* Size of all tool definitions together: about 105k tokens (4 characters per token, an estimate).
 * Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1127. The others have no link to a tool yet.
 
 ## Items per studio

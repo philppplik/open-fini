@@ -1,5 +1,5 @@
 // The ways into "Show me": the question of a person or of the assistant → a guide, or an honest "not found".
-//   showMe(app, { question, steps? }) → what the assistant is told      (tool show_me)
+//   answerFor(app, { question, steps? }) → { guide, dropped, near }      also for the tool show_me (vibe/tools/appearance.js)
 //   openShowMe(app, question?)                                           Help ▸ Show Me How…, the command search
 //   findControls(app, question) → { sure, list: [{ id, label }] }
 //
@@ -40,23 +40,14 @@ export function findControls(app, question) {
 export function answerFor(app, { question, steps } = {}) {
   const ready = guideFor(question);
   if (ready) return { guide: ready };
-  const given = (Array.isArray(steps) ? steps : []).filter((s) => s && typeof s.control === "string");
+  const given = (Array.isArray(steps) ? steps : []).slice(0, 12).filter((s) => s && typeof s.control === "string");
   const real = given.filter((s) => exists(app, s.control)).map((s) => ({ control: s.control, say: String(s.say || "").slice(0, 200) }));
   const dropped = given.filter((s) => !exists(app, s.control)).map((s) => s.control);
   const title = String(question || "").trim().slice(0, 80);
   if (real.length) return { guide: stepsGuide(app, title, real, { ask: title }), dropped };
   const found = findControls(app, question);
-  if (found.sure) return { guide: stepsGuide(app, title, [{ control: found.list[0].id, say: t("“{name}” is here.", { name: found.list[0].label }) }], { ask: title }), dropped };
+  if (found.sure) return { guide: stepsGuide(app, title, [{ control: found.list[0].id, say: t("“{name}” is here.", { name: tm(found.list[0].label) }) }], { ask: title }), dropped };
   return { guide: null, dropped, near: found.list };
-}
-
-export function showMe(app, input) {
-  const { guide, dropped = [], near = [] } = answerFor(app, input);
-  if (!guide) {
-    return { ok: false, found: false, near: near.map((x) => ({ control: x.id, label: x.label })), ...(dropped.length && { doNotExist: dropped }), note: "Nothing is shown. Tell the person that there is no guide for this and that Ctrl+K searches all commands. Do not guess. If controls of `near` really do it, call show_me again with them as `steps`." };
-  }
-  startGuide(app, guide);
-  return { ok: true, showing: tm(guide.title), steps: guide.steps.length, ...(dropped.length && { leftOut: dropped, note: "These controls do not exist, so their steps were left out: say so." }), hint: "The pointer leads the person now; they click by themselves. Answer with one short sentence and do nothing else." };
 }
 
 export function openShowMe(app, question = "") {
@@ -77,7 +68,7 @@ export function openShowMe(app, question = "") {
     if (a.guide) return start(a.guide);
     out.replaceChildren(
       h("p.of-hint", t("There is no guide for this yet.")),
-      ...(a.near.length ? [h("p.of-hint", t("This may be close. Choose one to see where it is:")), ...a.near.map((x) => row(x.label, () => start(stepsGuide(app, x.label, [{ control: x.id, say: t("“{name}” is here.", { name: x.label }) }], { task: false }))))] : []),
+      ...(a.near.length ? [h("p.of-hint", t("This may be close. Choose one to see where it is:")), ...a.near.map((x) => row(x.label, () => start(stepsGuide(app, x.label, [{ control: x.id, say: t("“{name}” is here.", { name: tm(x.label) }) }], { task: false }))))] : []),
       row(t("Search all commands"), () => (dialog.close(), setTimeout(() => app.run("help.palette"), 0))),
     );
   };
