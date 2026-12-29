@@ -852,42 +852,12 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   else note("Sound Studio", "not in this version");
 
   await step("Videos and music open: ofini open and Open with", async () => {
-    // a second of moving picture with a tone, recorded by the app's own web view
-    const made = await j.eval(async () => {
-      const type = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp8,opus"].find((t) => MediaRecorder.isTypeSupported(t));
-      const c = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
-      const g = c.getContext("2d");
-      const ac = new AudioContext();
-      const tone = ac.createOscillator();
-      const to = ac.createMediaStreamDestination();
-      tone.connect(to);
-      tone.start();
-      await ac.resume();
-      const parts = [];
-      const rec = new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(), ...to.stream.getTracks()]), { mimeType: type });
-      rec.ondataavailable = (e) => parts.push(e.data);
-      rec.start();
-      for (let i = 0; i < 60; i++) {
-        g.fillStyle = `hsl(${i * 6} 90% 50%)`;
-        g.fillRect(0, 0, 640, 360);
-        await new Promise((r) => setTimeout(r, 33));
-      }
-      await new Promise((r) => ((rec.onstop = r), rec.stop()));
-      await ac.close();
-      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-      let text = "";
-      for (const b of bytes) text += String.fromCharCode(b);
-      return { type, data: btoa(text) };
-    });
-    const ext = made.type.slice(6, made.type.indexOf(";"));
-    const film = join(work, `Urlaub ä.${ext}`);
-    await writeFile(film, Buffer.from(made.data, "base64"));
-    const song = join(work, "Lied ö.wav");
-    const wav = Buffer.alloc(44 + 88200 * 2);
-    wav.write("RIFF"), wav.writeUInt32LE(wav.length - 8, 4), wav.write("WAVEfmt ", 8), wav.writeUInt32LE(16, 16), wav.writeUInt16LE(1, 20), wav.writeUInt16LE(1, 22);
-    wav.writeUInt32LE(44100, 24), wav.writeUInt32LE(88200, 28), wav.writeUInt16LE(2, 32), wav.writeUInt16LE(16, 34), wav.write("data", 36), wav.writeUInt32LE(wav.length - 44, 40);
-    for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(Math.sin(i / 30) * 9000), i);
-    await writeFile(song, wav);
+    // an ordinary MP4 (H.264, AAC) and an MP3, under names as people have them
+    const fixture = (name) => readFile(new URL(`../tests/fixtures/media/${name}`, import.meta.url));
+    const film = join(work, "Urlaub ä.mp4");
+    await writeFile(film, await fixture("clip.mp4"));
+    const song = join(work, "Lied ö.mp3");
+    await writeFile(song, await fixture("tone.mp3"));
 
     const opened = await terminal(`ofini open "${film}"`);
     ok(opened.code === 0, `ofini open: exit code ${opened.code}: ${opened.text.slice(0, 300)}`);
@@ -897,7 +867,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
       const [file] = Object.values(m.media);
       return { size: `${m.width}x${m.height}`, fps: m.fps, seconds: file.duration, path: file.path, clips: Object.values(m.clips).map((c) => c.type).sort().join() };
     });
-    ok(facts.size === "640x360" && facts.clips === "audio,video" && facts.seconds > 1 && facts.path === film, JSON.stringify(facts));
+    ok(facts.size === "640x360" && facts.clips === "audio,video" && Math.abs(facts.seconds - 2) < 0.2 && facts.path === film, JSON.stringify(facts));
     await shot("video-opened");
     const missing = await terminal("ofini open missing.mp4");
     ok(missing.code === 3 && /no such file/.test(missing.text), `a missing file: ${missing.code} ${missing.text}`);
@@ -913,10 +883,13 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     if (await j.eval(() => !!window.openfini.prefs.labsSound)) {
       await j.until(() => window.openfini.doc?.office?.kind === "sound" && !!window.openfini.soundUI, "the song", 30000);
       ok((await j.eval(() => Object.values(window.openfini.doc.office.model.clips).map((c) => c.type).join())) === "audio", "no recording in the song");
+      await j.eval(() => window.openfini.soundUI.transport.start());
+      await j.until(() => window.openfini.soundUI.runtime.meters().master.peak[0] > -40, "the MP3 at the output", 20000);
+      await j.eval(() => window.openfini.soundUI.transport.stop());
     } else await j.until(() => document.querySelector("sl-dialog[open]"), "the question about the Sound Studio", 30000);
     await shot("music-opened");
     await closeAll();
-    return `${made.type}, ${facts.fps} frames per second, ${facts.seconds.toFixed(1)} s`;
+    return `MP4 and MP3, ${facts.fps} frames per second, ${facts.seconds.toFixed(1)} s`;
   });
 
   await step("Vibe: a scripted run with sub-agents", async () => {
