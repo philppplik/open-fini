@@ -12,8 +12,8 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+  public static IntPtr Find(string cls) { return FindWindowEx(IntPtr.Zero, IntPtr.Zero, cls, null); }
   public static int Count(string cls) { int n = 0; IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero) n++; return n; }
   [StructLayout(LayoutKind.Sequential)] public struct HC { public int Size, Flags; public IntPtr Scheme; }
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint what, uint p, ref HC hc, uint how);
@@ -45,8 +45,8 @@ function Open-Setup([string]$Exe, [string]$With) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $p = if ($With) { Start-Process -FilePath $Exe -ArgumentList $With -PassThru } else { Start-Process -FilePath $Exe -PassThru }
   $null = $p.Handle # without it PowerShell forgets the exit code
-  while (($h = [Win]::FindWindow($class, $null)) -eq [IntPtr]::Zero) {
-    if ($clock.Elapsed.TotalSeconds -gt 40) { throw "no window for $With" }
+  while (($h = [Win]::Find($class)) -eq [IntPtr]::Zero) {
+    if ($clock.Elapsed.TotalSeconds -gt 40) { throw "no window for $With; exit code $($p.ExitCode)" }
     Start-Sleep -Milliseconds 10
   }
   $script:opened = $clock.ElapsedMilliseconds

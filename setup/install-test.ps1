@@ -150,7 +150,7 @@ Part 'The updater of the app' {
   $most = 0; $asked = $false; $clock = [Diagnostics.Stopwatch]::StartNew(); $pictured = $false
   while (-not $p.HasExited -and $clock.Elapsed.TotalSeconds -lt 180) {
     $n = [Win]::Count($class); $most = [Math]::Max($most, $n)
-    if ($n -and -not $pictured) { $script:window = [Win]::FindWindow($class, $null); Start-Sleep -Milliseconds 700; if ((Get-Words) -match 'Try again|Install$') { $asked = $true }; [void](Save-Picture 'updater'); $pictured = $true }
+    if ($n -and -not $pictured) { $script:window = [Win]::Find($class); Start-Sleep -Milliseconds 700; if ((Get-Words) -match 'Try again|Install$') { $asked = $true }; [void](Save-Picture 'updater'); $pictured = $true }
     Start-Sleep -Milliseconds 20
   }
   Test-That 'Updater: one window, no question, ends by itself with 0' ($p.HasExited -and $p.ExitCode -eq 0 -and $most -eq 1 -and -not $asked) "windows $most, exit code $($p.ExitCode), $([int]$clock.Elapsed.TotalSeconds) s"
