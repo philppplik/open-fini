@@ -680,11 +680,11 @@ export class Doc extends Emitter {
           {
             story: id,
             redo: () => {
-              entry.story = story;
+              entry.story = this.rebaseStory ? this.rebaseStory(entry.story, prev, story) : story;
               for (const f of frames) this.touch(f);
             },
             undo: () => {
-              entry.story = prev;
+              entry.story = this.rebaseStory ? this.rebaseStory(entry.story, story, prev) : prev;
               for (const f of frames) this.touch(f);
             },
             touched: frames,

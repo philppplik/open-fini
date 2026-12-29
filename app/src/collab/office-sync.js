@@ -24,18 +24,24 @@
 // Public API
 //   new OfficeSync(adapter, model, { site, state? })   state = stateJSON() of the member we got the snapshot from
 //   sync.local(model) → stamped ops to send           sync.skipped (ops too large to send, cumulative)
-//   sync.remote(ops, model) → { model, changed, lost }  ops must be validated (validateRecordOp) by the caller
+//   sync.remote(ops, model, { site?, merge? }) → { model, changed, lost, ops }   ops must be validated
+//                                                      (validateRecordOp) by the caller; the returned ops are to be sent:
+//                                                      my own change on top of a value that replaced it (collab/merge3.js)
+//   sync.mergeOnto(since) → { model, ops, keys }       after replaceState: what I wrote since then goes on top again
 //   sync.rollback(model) → model                       the model reset to the shared view where it differs locally
 //   sync.rebase(cur, from, to) → model                 apply the step from → to on top of cur (Undo/Redo)
 //   sync.replaceState(state, model) → model            Resync
 //   sync.stateJSON() → json                            CRDT state without media chunks (the snapshot has the bytes)
-// Invariants: a remote op never produces an outgoing op (no echo); the same ops in any order give the same model on
+// Invariants: a remote op produces an outgoing op only when it replaced a value I wrote moments ago without knowing it; the same ops in any order give the same model on
 // every replica (as far as the adapter is deterministic); media chunk records are content-addressed and immutable.
 import { RecordsCRDT, RECORD_LIMITS } from "./office-records.js";
+import { RecentWrites, rebaseValue } from "./merge3.js";
 
 export const BLOB = "blob:";
 export const BLOB_CHUNK = 45 * 1024; // raw bytes per chunk: base64 plus the record's JSON stays below 64 KiB
 export const BLOB_MAX = 32 * 1024 * 1024; // media larger than this stay local (Resync brings them)
+
+export const MERGE_WINDOW_MS = 4000; // an edit older than this was seen by whoever writes the same value now
 
 const same = (a, b) => a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
 const isBlob = (k) => k.startsWith(BLOB);
@@ -123,6 +129,8 @@ export class OfficeSync {
     this.site = String(site || "");
     this.skipped = 0;
     this.unapplied = new Set();
+    this.recent = new RecentWrites();
+    this.merges = adapter.mergeRecords !== false; // false: the fields of a record only make sense together
     const recs = this.records(model);
     this.crdt = state ? RecordsCRDT.fromJSON(state, this.site) : RecordsCRDT.fromRecords(recs, this.site);
     this.crdt.site = this.site;
@@ -157,7 +165,27 @@ export class OfficeSync {
       if (op.k.length > RECORD_LIMITS.keyChars || (op.v !== null && JSON.stringify(op.v).length > RECORD_LIMITS.valueChars)) this.skipped++;
       else fit.push(op);
     }
-    return this.crdt.applyLocal(fit);
+    return this.#write(fit);
+  }
+
+  #write(ops) {
+    if (this.merges) for (const { k, v } of ops) if (!isBlob(k)) this.recent.note(k, this.crdt.map.get(k)?.v, v, true);
+    return this.crdt.applyLocal(ops);
+  }
+
+  /** My change on top of the value that replaced it, when its author did not know mine: ops to send. */
+  #resolve(key, since, site) {
+    const theirs = this.crdt.map.get(key)?.v ?? null;
+    const v = this.recent.resolve(key, theirs, { since, mineFirst: this.site < String(site) });
+    return v === undefined || JSON.stringify(v).length > RECORD_LIMITS.valueChars ? [] : [{ k: key, v }];
+  }
+
+  /** After replaceState: puts what I wrote since `since` on top of the values that came instead. */
+  mergeOnto(since, model) {
+    const fit = this.recent.own(since).flatMap((k) => this.#resolve(k, since, ""));
+    const ops = this.#write(fit);
+    const keys = new Set(ops.map((o) => o.k));
+    return { model: keys.size ? this.#reconcile(model, keys) : model, ops, keys };
   }
 
   /** Does the model differ from what was last seen (a local edit not yet turned into ops)? */
@@ -166,21 +194,30 @@ export class OfficeSync {
   }
 
   /** Applies validated remote ops; returns the model to show (the same object when nothing changed). */
-  remote(ops, model) {
+  remote(ops, model, { site = "", merge = false } = {}) {
+    const since = Date.now() - MERGE_WINDOW_MS;
+    const merged = [];
     const keys = new Set(this.unapplied);
     let lost = 0;
     let changed = false;
     for (const op of ops) {
+      const before = this.crdt.map.get(op.k)?.v;
       const r = this.crdt.apply(op);
+      let mine = [];
       if (r.changed) {
         keys.add(op.k);
         changed = true;
+        if (this.merges && !isBlob(op.k)) {
+          if (merge) mine = this.#resolve(op.k, since, op.s || site);
+          this.recent.note(op.k, before, op.v, false);
+          merged.push(...this.#write(mine));
+        }
       }
-      if (r.overwrote) lost++;
+      if (r.overwrote && !mine.length) lost++;
     }
-    if (!keys.size) return { model, changed: false, lost };
+    if (!keys.size) return { model, changed: false, lost, ops: merged };
     const next = this.#reconcile(model, keys);
-    return { model: next, changed: changed || next !== model, lost };
+    return { model: next, changed: changed || next !== model, lost, ops: merged };
   }
 
   /** Local edits of a member who may not edit (or while paused): put the shared values back. */
@@ -192,9 +229,11 @@ export class OfficeSync {
   /** Undo/Redo: the change from `from` to `to`, applied on top of `cur` (remote edits made since stay). */
   rebase(cur, from, to) {
     if (cur === from) return to;
-    if (typeof this.a.rebase === "function") return this.a.rebase(cur, from, to);
+    const value = this.merges ? rebaseValue : (_now, _was, v) => v;
+    if (typeof this.a.rebase === "function") return this.a.rebase(cur, from, to, value);
     const changes = {};
-    for (const { k, v } of diffRecords(this.a.records(from), this.a.records(to))) changes[k] = v;
+    const [now, was] = [this.a.records(cur), this.a.records(from)];
+    for (const { k, v } of diffRecords(was, this.a.records(to))) changes[k] = value(now[k], was[k], v);
     return Object.keys(changes).length ? this.a.applyRecords(cur, changes) : cur;
   }
 

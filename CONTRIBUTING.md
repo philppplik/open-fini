@@ -65,6 +65,22 @@ Read the [developer guide](docs/development.md) (module map, recipes, Git workfl
 7. Open a pull request using the template. Describe the problem, the approach and how you verified it.
    Screenshots or short recordings help for UI changes.
 
+## Definition of done
+
+A feature people see is done when every point holds. **"Does not apply, because …" is a fine answer; leaving a point out is not.**
+Fixes and internal changes only answer the points they touch.
+
+1. **Understood without help.** A layperson finds it, names what it does and gets a first good result without reading anything. Few
+   controls at first, the rest under *More*. It looks and behaves like the rest of OpenFini.
+2. **Keyboard and screen reader.** Everything works without a pointer, with names, visible focus and announced results. Color is never the only sign.
+3. **German.** All texts are in US English and translated into German; the longer German words fit.
+4. **AI tool and skill.** The assistant can do it with a tool that says what changed, and a skill tells it when and how to do it well.
+5. **Command line.** `ofini` can do it without the app, with `--json` and honest exit codes.
+6. **MCP.** Agents from outside get the same tool with the same permissions and checks.
+7. **Undo.** One action is one step back, also when the assistant did it.
+8. **Guide page.** Docs or wiki say what it is for, how to do it, and what it cannot do.
+9. **A sample project** made in OpenFini, creative and good enough to become a template, with own or free material and its source.
+
 ## Good first contributions
 
 * Pick an item from the [roadmap](docs/roadmap.md) or the [known limits](docs/known-limits.md).

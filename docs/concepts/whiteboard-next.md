@@ -1,6 +1,6 @@
 # Concept: the next whiteboard
 
-Status: **study done on 2026-12-29; package W1 is being built behind a Labs switch, the rest waits for a decision**. Checked
+Status: **study done and plan approved on 2026-12-29; package W1 is being built behind a Labs switch**. Checked
 against 1.4.0-beta.4. It builds on [office-board.md](../office-board.md), the placement language of `precise-placement.md`
 (branch `feat/precise-placement`) and `creative-lab.md` (branch `docs/creative-lab`), whose packages C12 and C13 bring the
 brushes; they are not planned again here.

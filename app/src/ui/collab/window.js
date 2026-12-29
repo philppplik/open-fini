@@ -736,6 +736,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
       builtinBox,
       inviteBox,
     );
+    const notLive = c.notLiveText?.(app.doc);
     // documents shared in this room ("Edit together", beta)
     const sharedBox = h("div");
     c.live().then((live) => {
@@ -754,7 +755,7 @@ export function mountCollabPanel(app, c, { compact: startCompact = false, onComp
     rows.push(memberRow({ id: s.id, profile: s.profile, presence: c.presencePayload(), online: true }, true));
     for (const m of s.members) rows.push(memberRow(m, false));
     const filesBox = c.received.size ? h("section.of-collab-card", h("h3", t("Received files")), ...[...c.received.values()].map(({ transfer }) => h("div.of-filecard", icon("file-earmark"), h("div.of-filecard__meta", h("strong", transfer.name), h("span", formatBytes(transfer.size))), h("div.of-filecard__acts", btn(t("Open"), async () => (await confirmDialog({ title: "Open received file", message: t("Open “{name}”? Only open files from people you trust.", { name: transfer.name }), ok: "Open" })) && c.openReceived(transfer.fid, "copy").catch((e) => app.toast(e.message, "danger"))), btn(t("Save…"), () => c.saveReceived(transfer.fid).catch(report)), btn("", () => c.dismissReceived(transfer.fid), { ic: "x", title: t("Dismiss") }))))) : null;
-    body.replaceChildren(h("div.of-collab-people", status, sharedBox, h("section.of-collab-card", h("h3", t("Members")), h("ul.of-collab-members", ...rows)), filesBox));
+    body.replaceChildren(h("div.of-collab-people", status, notLive ? h("p.of-collab-note", icon("exclamation-triangle"), notLive) : null, sharedBox, h("section.of-collab-card", h("h3", t("Members")), h("ul.of-collab-members", ...rows)), filesBox));
   }
 
   function memberRow(m, isMe) {

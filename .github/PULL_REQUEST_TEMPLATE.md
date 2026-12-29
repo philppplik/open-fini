@@ -15,3 +15,17 @@
 - [ ] No new runtime dependency (or the reason is explained above)
 - [ ] The bundle stays within the size budget in `scripts/size-budget.json`
 - [ ] Docs updated where behavior changed
+
+## Definition of done
+
+<!-- For features people see. Tick, or write "does not apply, because …". Details: CONTRIBUTING.md ▸ Definition of done. -->
+
+- [ ] A layperson understands it without help
+- [ ] Keyboard and screen reader
+- [ ] German
+- [ ] AI tool and skill
+- [ ] `ofini` command
+- [ ] MCP
+- [ ] Undo in one step
+- [ ] Guide page
+- [ ] Sample project made in OpenFini

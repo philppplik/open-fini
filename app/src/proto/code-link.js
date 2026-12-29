@@ -30,7 +30,7 @@ import { realApp } from "../core/real-app.js";
 import { byAgent } from "../core/history.js";
 import { agentMayChange, markByAgent } from "../core/security.js";
 import { pathOf, programFile, secretFile } from "../engine/mcp/files.js";
-import { opStep } from "./controller.js";
+import { opStep, redone, undone } from "./controller.js";
 
 const KIND = "proto";
 const isProto = (doc) => doc?.office?.kind === KIND;
@@ -175,8 +175,8 @@ class LinkController extends Emitter {
     const prj = this.prj;
     this.doc.tx(label, () =>
       this.doc._do({
-        redo: () => prj.set(step.redo(prj.model), { origin: "redo", label }),
-        undo: () => prj.set(step.undo(prj.model), { origin: "undo", label }),
+        redo: () => prj.set(redone(prj, step), { origin: "redo", label }),
+        undo: () => prj.set(undone(prj, step), { origin: "undo", label }),
         meta: true,
         bytes: 256,
       }),
