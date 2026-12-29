@@ -284,6 +284,12 @@ test("a grave question needs words that name the action, a harmless one is answe
   assert.equal(answer, null);
   await say("Keep them");
   assert.equal(answer, "Keep them");
+  s.question({ question: "Darf ich weitermachen?", options: ["Los", "Warten"], permission: true, resolve: (v) => (answer = v) });
+  answer = null;
+  for (const x of ["Los", "Brückenge", "ja gerne"]) await say(x);
+  assert.equal(answer, null, "a permission without a name for the action takes a click");
+  await say("Warten");
+  assert.equal(answer, "Warten");
   q("Blau oder grün?");
   await say("grün");
   assert.equal(answer, "grün");

@@ -231,7 +231,7 @@ export class VibeSession extends Emitter {
     }
     return new Promise((resolve) => {
       const endWait = this.status_.wait("question", { question });
-      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, chatId: this.id, resolve: (v) => {
+      const q = { id: uid("ask"), question, options: choices.map((c) => c.label), choices, allowText, permission, chatId: this.id, resolve: (v) => {
         endWait();
         this.pendingAsks = this.pendingAsks.filter((x) => x !== q);
         this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
