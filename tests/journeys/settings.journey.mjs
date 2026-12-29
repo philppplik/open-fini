@@ -126,3 +126,17 @@ export const journeys = ["en", "de"].map((lang) => ({
     j.ok(s.tabs > 10 && !s.body && s.focus === "appearance", "narrow: back to the same place in the list");
   },
 }));
+
+// several links in the same moment, before the first dialog of the session is ready: one dialog, on the newer page
+journeys.push({
+  name: "settings-two-links",
+  options: { studio: "vector" },
+  async run(j) {
+    await installState(j);
+    await j.eval(() => { for (const tab of ["terminal", "models", "tools", "memory", "terminal", "web"]) window.openfini.emit("dialog", { id: "preferences", section: "ai", tab }); });
+    await ready(j);
+    await new Promise((r) => setTimeout(r, 500)); // a second one would be here by now
+    const s = await j.eval(state);
+    j.equal([s.current, s.dialogs, await j.eval(() => document.querySelectorAll("sl-dialog.of-settings").length)], ["ai.web", 1, 1]);
+  },
+});
