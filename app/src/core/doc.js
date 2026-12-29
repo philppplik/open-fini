@@ -166,6 +166,12 @@ export class Doc extends Emitter {
     return result;
   }
 
+  /** Something that is saved but is no step of Undo has changed (the loop of a song). */
+  markChanged() {
+    this.#dirty();
+    this.emit("change", { nodes: new Set(), structure: false, meta: true });
+  }
+
   #dirty() {
     this.rev++;
     this.modifiedAt = Date.now();

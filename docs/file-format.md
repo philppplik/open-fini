@@ -236,7 +236,8 @@ A Sound Studio song (Labs) is an Office project of the kind `sound`: the model i
 stored under `office/sound/media/`. The model has a `schema` number (1), song settings (`tempo`, `meter`, `key`, `chords`,
 `swing`, `seed`, `rate`, `start`) and flat maps by id: `sections`, `tracks`, `clips`, `patterns`, `instruments`, `effects`,
 `curves`, `designs`, `markers`, `sources`, `media`, `frozen`. Times are ticks, 960 per beat; offsets into sound files are
-samples. `app/src/engine/sound/model.js` lists every field with its limits. A song with a higher schema or with an error
+samples. `app/src/engine/sound/model.js` lists every field with its limits. The optional `loop` says what is repeated while
+playing: `{ mode: "off" | "song" | "part", at, len }`. A song with a higher schema or with an error
 opens locked and is saved unchanged.
 
 ### World scenes

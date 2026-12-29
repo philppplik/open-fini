@@ -462,9 +462,9 @@ impl Engine {
     pub fn latency(&self) -> usize {
         self.latency
     }
-    /// The next frame of the song that is computed.
+    /// The next frame of the song that is computed; also while a start still waits for old sound to fade.
     pub fn position(&self) -> i64 {
-        self.position
+        self.waiting.map_or(self.position, |(at, _)| at)
     }
     pub fn length(&self) -> i64 {
         self.length
@@ -477,8 +477,7 @@ impl Engine {
     /// same as in an export.
     pub fn start(&mut self, position: i64, turn: Option<(i64, i64)>) {
         let position = position.clamp(0, plan::MAX_FRAMES);
-        let turn = turn.map(|(a, b)| (a.clamp(0, plan::MAX_FRAMES), b.clamp(0, plan::MAX_FRAMES)));
-        let turn = turn.filter(|(a, b)| b - a >= MIN_LOOP);
+        let turn = usable(turn);
         if self.playing {
             (self.position, self.turn) = (position, turn);
             self.jump(position, false);
@@ -487,6 +486,21 @@ impl Engine {
             self.waiting = Some((position, turn));
         } else {
             self.begin(position, turn);
+        }
+    }
+
+    /// Changes the loop while the song goes on, without a gap. A playhead outside the new loop runs on, or with `inside`
+    /// moves to the same place of a turn.
+    pub fn set_loop(&mut self, turn: Option<(i64, i64)>, inside: bool) {
+        let turn = usable(turn);
+        if let Some((_, waiting)) = &mut self.waiting {
+            *waiting = turn;
+        }
+        self.turn = turn;
+        if let Some((a, b)) = turn.filter(|(a, b)| self.playing && inside && !(*a..*b).contains(&self.position)) {
+            self.position = a + (self.position - a).rem_euclid(b - a);
+            self.turn_pending = false;
+            self.jump(self.position, false);
         }
     }
 
@@ -827,6 +841,12 @@ impl Engine {
         self.meter.process(&self.out, BLOCK);
         &self.out
     }
+}
+
+/// A loop the engine can turn in, or none.
+fn usable(turn: Option<(i64, i64)>) -> Option<(i64, i64)> {
+    let turn = turn.map(|(a, b)| (a.clamp(0, plan::MAX_FRAMES), b.clamp(0, plan::MAX_FRAMES)));
+    turn.filter(|(a, b)| b - a >= MIN_LOOP)
 }
 
 fn moment(tempo: &[Tempo], position: i64, rate: u32) -> Moment {

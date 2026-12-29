@@ -2,6 +2,7 @@
 // and the page itself (when neither works) all use this one, so they behave alike.
 //
 //   in    { t: "load" | "patch", plan, seq }   { t: "start", at, loop, run }   { t: "stop" }
+//         a patch may carry { loop, run }: the loop that belongs to the changed song. { t: "loop", loop, run }: only that
 //         { t: "trigger", key, track, note, velocity }   { t: "release", key }
 //         { t: "chunk", source, index, data }   { t: "drop", source, index }
 //   out   { t: "done", seq, error }                       after load and patch
@@ -22,6 +23,16 @@ export function createHost(code, post, rate) {
   let quiet = 0; // blocks of silence
   const live = new Map();
 
+  /** Another loop without a gap. `run` marks the states from now on: older ones speak of the old loop. */
+  function turnIn(m, inside) {
+    if (start) return void ((start.loop = m.loop), (start.run = m.run));
+    if (!playing) return;
+    engine.loop(m.loop, inside);
+    ({ loop, run } = m);
+    turns = 0;
+    report = true;
+  }
+
   return {
     handle(m) {
       if (m.t === "load" || m.t === "patch") {
@@ -31,8 +42,10 @@ export function createHost(code, post, rate) {
         }
         const error = m.t === "load" ? engine.load(m.plan) : engine.patch(m.plan);
         loaded ||= !error;
+        if (!error && m.t === "patch" && m.run !== undefined) turnIn(m, false);
         post({ t: "done", seq: m.seq, error });
-      } else if (m.t === "start") start = m;
+      } else if (m.t === "start") start = { ...m };
+      else if (m.t === "loop") turnIn(m, true);
       else if (m.t === "stop") {
         if (start) start = null;
         if (playing) engine.stop();
