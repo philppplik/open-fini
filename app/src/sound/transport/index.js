@@ -78,6 +78,7 @@ export const COMMANDS = [
 const PROBLEMS = {
   "too-slow": N_("This device cannot keep up, so the sound may crackle. Close other programs or mute a track."),
   "engine-lost": N_("The sound stopped working for a moment and was started again."),
+  "no-answer": N_("The sound output does not answer. Trying again…"),
   "effect-failed": N_("An effect of this song does not work here and is left out."),
 };
 
@@ -86,7 +87,7 @@ const FAILED = {
   load: N_("The sound could not be loaded. Check your internet connection, then restart the audio."),
   "no-output": N_("No sound output was found. Connect speakers or headphones, then restart the audio."),
   blocked: N_("The browser or the computer holds the sound back. Restart the audio to hear your song."),
-  lost: N_("The sound stopped and did not come back by itself. Your song is safe. Restart the audio to go on."),
+  lost: N_("The sound stopped and did not come back by itself. Your song is safe. Try again when speakers or headphones are connected."),
 };
 const LOOPS = {
   off: { state: N_("Off"), tip: N_("Loop is off: playing stops at the end. Click to repeat the whole song.") },
@@ -121,7 +122,7 @@ export function mountTransport(ws) {
   const silent = ws.runtime.kind === "silent" ? h("span.of-sound-transport__note", { title: t("There is no sound output here. You can build and save, but you will not hear anything.") }, h("sl-icon", { name: "info-circle", "aria-hidden": "true" }), t("Preview without sound")) : null;
   const music = h("span.of-sound-transport__music", tempo.el, tapping, meter);
   const why = h("span");
-  const notice = h("div.of-sound-transport__failed", { role: "alert", hidden: true }, h("sl-icon", { name: "exclamation-triangle", "aria-hidden": "true" }), why, button(N_("Restart Audio"), () => ws.transport.restart(), { variant: "primary" }));
+  const notice = h("div.of-sound-transport__failed", { role: "alert", hidden: true }, h("sl-icon", { name: "exclamation-triangle", "aria-hidden": "true" }), why, button(N_("Try again"), () => ws.transport.restart(), { variant: "primary" }));
   const bar = h("div.of-sound-transport", { role: "toolbar", "aria-label": t("Playback") }, toStart, play, record, loop, click, position, music, h("span.of-sound-transport__space"), silent, loud);
   const el = h("div.of-sound-transport__area", bar, notice);
 

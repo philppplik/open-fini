@@ -28,7 +28,8 @@
 //                                       until something was measured. `effects`: how much an effect turns the level down
 //   renderOffline(plan, { from, to }?, { sources, onProgress?, signal? }?) → Promise<{ rate, channels: [Float32Array, Float32Array] }>
 //   onProblem(cb) → off()               cb({ code, message, track?, clip?, source?, effect? }): "no-output", "suspended",
-//                                       "missing-source", "too-slow", "effect-failed", "engine-lost". Playing goes on
+//                                       "missing-source", "too-slow", "effect-failed", "engine-lost" (it plays again),
+//                                       "no-answer" (a new device is silent too; the next try follows). Playing goes on
 //                                       without the part
 //   onState(cb) → off()                 cb(state, code?): "ended" at the end of a song without a loop; "blocked" while
 //                                       the browser or the system holds the sound back and "running" when it is let go;
@@ -36,8 +37,9 @@
 //   release() → Promise                 lets go of the engine and the device; the next load() begins with new ones
 //   dispose()
 //
-// Playing never ends in silence: once a second the runtime looks whether the engine still answers. A device that was
-// pulled out or did not survive the sleep of the computer is opened again in the same place.
+// Playing never ends in silence: once a second the runtime looks whether the engine still answers. A device that only
+// paused goes on by itself. One that was pulled out or did not survive the sleep of the computer is closed and opened
+// again in the same place, three times with growing pauses; then the state is "failed" and nothing is tried any more.
 //
 // Without an audio device (Node.js) the engine is the silent one: its clock runs, so transport, playhead and loops work;
 // nothing is heard and offline renders are silence of the right length. render.js makes real exports there.
@@ -52,6 +54,7 @@ const SILENCE = Object.freeze({ peak: [-Infinity, -Infinity] });
 const IDLE = 30000; // ms of silence after which the audio device is released
 const dB = (x) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const PAUSES = [5000, 8000, 12000]; // ms without an answer before each new try with another device; after the last one: failed
 const PATIENCE = 15000; // ms for opening the device and loading the engine
 const limited = (work, ms = PATIENCE) => {
   let timer;
@@ -98,6 +101,8 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
   const first = ["worklet", "worker", "page"].indexOf(prefer);
   let level = first; // how far the fallback went
   let crashes = 0;
+  let mended = null; // what went wrong before a repair that is not heard yet
+  let retry = 0;
   let queue = Promise.resolve(); // load and patch, one after the other
   let playing = false;
   let from = 0;
@@ -155,6 +160,10 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
       ctx.suspend().finally(() => (resting = 0));
     }
     if (late || !playing || m.run !== run) return;
+    if (mended && m.playing) {
+      problem("engine-lost", `${mended} It was started again.`, {}, false); // only now: the new one may be silent as well
+      mended = null;
+    }
     if (m.playing && m.position >= plan.length && !(loop && m.position <= loop[1]) && position() >= plan.length) return ended();
     feed(Math.max(0, m.position)).catch(() => {});
   }
@@ -171,6 +180,8 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     launch++;
     run++;
     clearInterval(watching);
+    clearTimeout(retry);
+    mended = null;
     backend?.send({ t: "stop" });
   }
   const absent = new Set();
@@ -279,7 +290,10 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
     launched = false;
     run++;
     if (++crashes > 1 && !device) level = Math.min(2, level + 1);
-    if (crashes > 4) return failed();
+    clearTimeout(retry);
+    if (crashes > PAUSES.length) return failed();
+    if (mended && playing) problem("no-answer", "The sound output does not answer yet. Another try follows.", {}, false);
+    mended = message;
     inOrder(async () => {
       if (device) {
         backend?.close();
@@ -287,12 +301,18 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
         await closeDevice();
       }
       await setup();
-      problem("engine-lost", `${message} It was started again.`, {}, false); // only now: it may not have worked
       if (!playing) return void feed(from, true).catch(() => {});
       const awake = wake();
       await go(from);
       if (!(await awake) && playing) blocked();
-    }).catch((err) => failed(err.code));
+    }).catch((err) => {
+      if (!playing || !device || crashes >= PAUSES.length) return failed(err.code);
+      // no device at all: perhaps it is plugged in again
+      problem("no-answer", "There is no sound output at the moment. Another try follows.", {}, false);
+      clearTimeout(retry);
+      retry = setTimeout(() => playing && recover(message, { device }), PAUSES[crashes]);
+      retry.unref?.();
+    });
   }
 
   /** While a song plays: does the engine still answer? Timers sleep on hidden pages, and a late one proves nothing. */
@@ -311,7 +331,7 @@ export function createSoundRuntime({ now, prefer = "worklet", decode = decodeFil
         silentFor = 0;
         if (mark !== seen && ++well > 60) crashes = 0;
         seen = mark;
-      } else if (++silentFor === 3) {
+      } else if (++silentFor * 1000 >= PAUSES[Math.min(crashes, PAUSES.length - 1)]) {
         silentFor = 0;
         recover("The sound output did not answer.", { device: true });
       }

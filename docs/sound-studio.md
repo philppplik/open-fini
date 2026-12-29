@@ -27,8 +27,8 @@ the strip above the bars marks any other part.
 ## When you hear nothing
 
 OpenFini notices when the sound output is gone, for example unplugged headphones or a computer that slept, and starts it again
-in the same place. When that does not help, a red line says why, with one button: **Restart Audio**. It is also in the
-*Playback* menu. Your song is never affected.
+in the same place. After three tries it stops, and a red line says why, with one button: **Try again**. *Restart Audio* in the
+*Playback* menu does the same. Your song is never affected.
 
 ## Pads and step grid
 

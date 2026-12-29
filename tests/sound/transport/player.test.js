@@ -8,7 +8,7 @@ import { compilePlan } from "../../../app/src/engine/sound/plan.js";
 import { emptyModel, starterModel } from "../../../app/src/engine/sound/model.js";
 import { apply } from "../../../app/src/engine/sound/ops.js";
 import { loopFrames } from "../../../app/src/engine/sound/loop.js";
-import { fakeDevice, tick } from "../engine/device.mjs";
+import { fakeDevice, fakeTime, tick } from "../engine/device.mjs";
 
 const top = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
@@ -190,8 +190,8 @@ test("the device is gone, also after sleep: opened again in the same place, by i
   await tick(50);
   assert.equal(s.player.state, "playing");
   assert.ok(Math.abs(s.player.position() - at) < 5000, `${s.player.position()} ${at}`);
-  assert.deepEqual(s.messages, ["engine-lost"]);
   await s.audible("the new device");
+  assert.deepEqual(s.messages, ["engine-lost"]);
 });
 
 test("two songs at once: each has its own state", async (t) => {
@@ -211,4 +211,102 @@ test("an empty song in a loop is a place to record", async (t) => {
   await s.d.play(9);
   assert.equal(s.player.state, "playing");
   assert.ok(s.player.position() < 8 * 48000 + 1, "four bars at 120");
+});
+
+// The device stands still although the browser says that it runs. The clock of the test is moved by hand.
+const open = (s) => s.d.contexts.filter((c) => c.state !== "closed").length;
+async function stalled(t, options = {}) {
+  const s = studio(t, { mode: "part", part: [0, 7680], ...options });
+  s.run = fakeTime(t, s.d);
+  await s.player.start();
+  await s.run(1.5);
+  s.at = s.player.position();
+  assert.equal(s.player.state, "playing");
+  s.stall = async (seconds) => ((s.d.dead = true), await s.run(seconds), (s.d.dead = false), await s.run(0.5));
+  s.goesOn = async (from, what) => {
+    assert.equal(s.player.state, "playing", what);
+    assert.ok(Math.abs(s.player.position() - from) < 0.8 * 48000, `${what}: in the same place, ${from} → ${s.player.position()}`);
+    assert.equal(open(s), 1, `${what}: one device`);
+    assert.ok(top((await s.d.play(2.5))[0]) > 0.05, `${what}: it can be heard`);
+  };
+  return s;
+}
+
+for (const seconds of [1, 4])
+  test(`the device stands still for ${seconds} s: it goes on by itself, nothing is opened and nothing said`, async (t) => {
+    const s = await stalled(t);
+    await s.stall(seconds);
+    await s.goesOn(s.at, "after the pause");
+    assert.deepEqual([s.d.contexts.length, s.messages], [1, []]);
+  });
+
+test("again and again for 4 s: still the same device and the same loop", async (t) => {
+  const s = await stalled(t);
+  for (let i = 0; i < 6; i++) {
+    const at = s.player.position();
+    await s.stall(4);
+    await s.goesOn(at, `pause ${i + 1}`);
+  }
+  assert.deepEqual([s.d.contexts.length, s.messages], [1, []]);
+  await s.run(5);
+  assert.ok(s.player.position() < loopFrames(s.model, "part", [0, 7680])[1], "it still turns in its loop");
+});
+
+test("30 s: three tries with growing pauses, never two devices, and it goes on in the same place", async (t) => {
+  const s = await stalled(t);
+  const opened = [];
+  s.d.dead = true;
+  for (let i = 0; i < 300; i++) {
+    const n = s.d.contexts.length;
+    await s.run(0.1);
+    if (s.d.contexts.length > n) opened.push(i / 10);
+    assert.ok(open(s) <= 1, "never two devices");
+  }
+  assert.equal(opened.length, 3);
+  assert.ok(opened[1] - opened[0] < opened[2] - opened[1], `${opened}`);
+  assert.deepEqual(s.messages, ["no-answer", "no-answer"], "nobody says that it plays while it does not");
+  s.d.dead = false;
+  await s.run(0.5);
+  assert.deepEqual(s.messages, ["no-answer", "no-answer", "engine-lost"]);
+  await s.goesOn(s.at, "after 30 s");
+});
+
+test("it never comes back: a plain failure, nothing is opened any more, and Play again repairs it with the loop", async (t) => {
+  const s = await stalled(t);
+  const song = s.model;
+  s.d.dead = true;
+  await s.run(60);
+  assert.deepEqual([s.player.state, s.player.problem, s.d.contexts.length], ["failed", "lost", 4]);
+  await s.run(120);
+  assert.equal(s.d.contexts.length, 4, "no more tries");
+  assert.ok(Math.abs(s.player.position() - s.at) < 5000, "the place is kept");
+  s.d.dead = false;
+  const again = s.player.restart();
+  await s.run(0.4);
+  await again;
+  await s.goesOn(s.at, "after the button");
+  assert.equal(s.model, song);
+  await s.run(5);
+  assert.ok(s.player.position() < loopFrames(s.model, "part", [0, 7680])[1], "the loop is kept");
+});
+
+test("no device at all for a while: the tries go on, and Stop ends them", async (t) => {
+  const s = await stalled(t);
+  s.d.dead = true;
+  s.d.fail = new Error("no device");
+  await s.run(7);
+  assert.equal(s.player.state, "playing");
+  s.d.fail = null;
+  s.d.dead = false;
+  for (let i = 0; i < 100 && !s.messages.includes("engine-lost"); i++) await s.run(0.1);
+  await s.goesOn(s.at, "plugged in again");
+  await s.run(65); // a minute without trouble: the tries begin anew
+  s.d.dead = true;
+  s.d.fail = new Error("no device");
+  await s.run(7);
+  assert.equal(s.player.state, "playing", "the next try waits");
+  s.player.stop();
+  const n = s.messages.length;
+  await s.run(60);
+  assert.deepEqual([s.player.state, s.messages.length], ["paused", n]);
 });
