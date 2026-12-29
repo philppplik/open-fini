@@ -62,6 +62,41 @@ export const journeys = [
     },
   },
   {
+    // the assistant's tools in the studio: a new song, notes, the loop, play and stop
+    name: "sound-tools",
+    options: { studio: "vector", lang: "en", view: { width: 1280, height: 800 }, prefs: { labsSound: true } },
+    async run(j) {
+      const call = (name, args = {}) =>
+        j.eval(async (n, a) => {
+          const { createOpenFiniTools } = await import("/src/vibe/tools/index.js");
+          const { capabilityToolsReady } = await import("/src/vibe/tools/capabilities.js");
+          await capabilityToolsReady?.();
+          const tool = createOpenFiniTools(window.openfini, {}).find((x) => x.name === n);
+          try {
+            return await tool.run(a, {});
+          } catch (e) {
+            return { failed: e.message };
+          }
+        }, name, args);
+      const made = await call("sound_new", { title: "Night", tempo: 124 });
+      j.ok(!made.failed, made.failed);
+      await j.until(() => window.openfini.soundUI?.timeline, "the new song");
+      j.ok((await call("sound_play", { playback: "start" })).failed.includes("nothing to play"), "an empty song says so");
+      await call("sound_track", { action: "create", type: "drums", name: "Beat" });
+      await call("sound_clip", { action: "create", track: "Beat" });
+      await call("sound_notes", { pattern: "Beat", steps: { Kick: "X..." } });
+      await j.settle();
+      const played = await call("sound_play", { playback: "start", loop: "song" });
+      j.equal([played.failed, played.state, await button(j)], [undefined, "playing", ["LoopWhole song", "true"]], "it plays and repeats, and the studio shows it");
+      await wait(2600);
+      j.equal(await state(j), ["playing", null], "after the end of the song it goes on");
+      await j.shot("playing");
+      j.equal((await call("sound_play", { playback: "stop" })).state, "paused", "stopped");
+      await call("sound_play", { loop: "part", bar: 1, bars: 0.5 });
+      j.equal([await button(j), await loop(j)], [["LoopPart", "true"], [0, BAR / 2]], "a part");
+    },
+  },
+  {
     // a quarter of a second per turn: beat and recording together, more than a hundred seams
     name: "sound-loop-endless",
     options: { studio: "vector", prefs: { labsSound: true }, view: { width: 1280, height: 800 } },

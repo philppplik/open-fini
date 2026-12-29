@@ -6,10 +6,12 @@ import { cliExample, cliFlags, cliInput, cliName } from "../../app/src/capabilit
 import { runCapability } from "../../app/src/capabilities/run.js";
 import { CapabilityError, errorResult, errorText } from "../../app/src/capabilities/errors.js";
 import layout from "../../app/src/capabilities/defs/layout/index.js";
+import sound from "../../app/src/capabilities/defs/sound/index.js";
 import world from "../../app/src/capabilities/defs/world/index.js";
 import { UsageError } from "./args.mjs";
 import { CliError, EXIT, projectKind, readOfini, writeOfini } from "./project.mjs";
 import { needArgs, readInput, replaceFile, writeOutput } from "./io.mjs";
+import { SOUND_COMMANDS as SONG_COMMANDS } from "./sound.mjs";
 import { openWorld, saveWorld, TEXTURES, WORLD_COMMANDS as SCENE_COMMANDS } from "./world.mjs";
 
 const WRITE = {
@@ -21,11 +23,11 @@ const WRITE = {
 const CODES = { invalid_input: EXIT.USAGE, needs_window: EXIT.UNSUPPORTED, unsupported: EXIT.UNSUPPORTED };
 
 /** Files per studio: open(ctx, cap, path, check) → { path, doc, save(flags) → written path }. */
-const DESIGN = {
+const OFINI = (fits, says) => ({
   open(ctx, cap, path, changes) {
     const file = readInput(ctx, path);
     const { doc, entries, newer } = readOfini(file.bytes, file.name);
-    if (projectKind(doc) !== "design") throw new CliError(`${path} is a ${projectKind(doc)} file; “ofini ${cap.studio}” works on Vector, Pixel and Layout documents.`, EXIT.UNSUPPORTED);
+    if (projectKind(doc) !== fits) throw new CliError(`${path} is a ${projectKind(doc)} file; “ofini ${cap.studio}” works on ${says}.`, EXIT.UNSUPPORTED);
     if (newer && changes) throw new CliError(`${path} was written by a newer OpenFini; update ofini before you change it.`, EXIT.UNSUPPORTED);
     const save = (flags) => {
       const bytes = writeOfini(doc, entries);
@@ -33,7 +35,9 @@ const DESIGN = {
     };
     return { doc, save };
   },
-};
+});
+const DESIGN = OFINI("design", "Vector, Pixel and Layout documents");
+const SOUND = OFINI("sound", "songs of the Sound Studio");
 const WORLD = {
   async open(ctx, cap, path, changes) {
     const { doc, state, input } = await openWorld(ctx, path, changes);
@@ -58,6 +62,7 @@ async function run(cap, files, flags, args, ctx) {
     if (ctx.out.json) ctx.out.data({ ...data, ...(written && { written }) });
     else if (written !== "-") {
       ctx.out.result(`${r.summary || "Done."}${dry && !reads ? ctx.out.c.dim(" (dry run, nothing written)") : ""}`);
+      if (reads && typeof r.text === "string") ctx.out.result(r.text);
       if (reads) for (const list of Object.values(r).filter(Array.isArray)) for (const x of list) ctx.out.result(`  ${typeof x === "object" ? Object.entries(x).map(([k, v]) => `${ctx.out.c.dim(`${k}=`)}${typeof v === "object" ? v?.name || JSON.stringify(v) : v}`).join("  ") : x}`);
     }
     for (const w of r.warnings || []) ctx.out.warn(w);
@@ -94,3 +99,5 @@ export const LAYOUT_SUMMARY = "Pages and master pages of a layout: list, add, co
 export const LAYOUT_COMMANDS = group(layout, LAYOUT_SUMMARY, DESIGN).subcommands;
 /** The file commands of world.mjs and the building commands of the registry. */
 export const WORLD_COMMANDS = { ...SCENE_COMMANDS, ...group(world, "", WORLD, { ...WRITE, ...TEXTURES }).subcommands };
+/** The file commands of sound.mjs and those of the registry. */
+export const SOUND_COMMANDS = { ...SONG_COMMANDS, ...group(sound, "", SOUND).subcommands };

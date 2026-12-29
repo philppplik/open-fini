@@ -20,7 +20,7 @@ import { ERR, Handled, LIMITS, RpcError, SETTINGS_PATH, ToolError, fieldsOf, isO
 
 const SUITE_SCHEME = "ofini";
 const SKILL_SCHEME = "ofini-skill";
-export const STUDIO_SETS = Object.freeze(["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"]);
+export const STUDIO_SETS = Object.freeze(["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world", "sound"]);
 
 const DOC = { type: "string", description: "Document id from list_documents (default: the document in front)" };
 const VERSION = { type: "integer", description: "Only change the document while it still has this version (default: the version you last saw)" };

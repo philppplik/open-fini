@@ -24,6 +24,15 @@ the strip above the bars marks any other part.
 * *Whole song* ends with the last bar and grows with your song. A song of recordings only ends with the last sound.
 * The loop is saved with the song. It is no step of *Undo*, and when you edit together each person has their own.
 
+## The assistant
+
+Ask Vibe, for example *"Make a calm beat with bass and chords, 80 BPM"*, *"Let the chorus come at bar 9"* or *"Repeat bars 5 to 8"*.
+It writes notes and drum steps, changes tracks, clips, tempo and sections, sets the loop, plays, stops and exports. Everything
+stays editable, and each step can be undone. It cannot hear, so tell it what you like.
+
+The same tools work for other programs through the [MCP server](mcp-server.md) and in the terminal with
+[`ofini sound`](cli.md#sound).
+
 ## When you hear nothing
 
 OpenFini notices when the sound output is gone, for example unplugged headphones or a computer that slept, and starts it again

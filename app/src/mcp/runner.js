@@ -39,7 +39,7 @@ const STUDIO_OF = {
   "Layers and vector": "vector", Pixel: "pixel", "Image editing": "pixel", "Pages and master pages": "layout", "Tables and charts": "layout",
   "Code and websites": "code", "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code",
   "Office documents": "document", Presentation: "slides", Spreadsheets: "sheet", Whiteboard: "board", Scene: "scene", "Scene understanding": "scene",
-  "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
+  "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world", Sound: "sound",
 };
 /** Tools that open a new document from the one of the call; the others of that class need none. */
 const FROM_DOCUMENT = /_to_/;
@@ -64,7 +64,7 @@ const inVersion = new WeakMap(); // document → the person's last step that is 
 const OF_DOCUMENT = new Set(["selection", "activePage", "active"]);
 
 /** What shows the structure of a document of each kind, and what draws it. */
-const OUTLINE = { document: "office_list_sections", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe", scene: "scene_describe", proto: "proto_describe", world: "world_describe", website: "list_files", design: "list_layers" };
+const OUTLINE = { document: "office_list_sections", sheet: "sheet_describe", slides: "slides_describe", board: "board_describe", scene: "scene_describe", proto: "proto_describe", world: "world_describe", sound: "sound_describe", website: "list_files", design: "list_layers" };
 const PICTURE = {
   proto: ["proto_screenshot", (a) => ({ ...(a.id ? { id: a.id } : {}) })],
   world: ["world_screenshot", () => ({})],
@@ -486,6 +486,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
         const doc = byId(id);
         // no tool draws a website: its preview is a sandboxed frame that the app cannot read back
         if (doc.web) throw new ToolError("OpenFini cannot take pictures of websites yet. Look with get_page_outline, inspect_element and measure_element, or open the files in a browser of your own.", { code: "unsupported" });
+        if (kindOf(doc) === "sound") throw new ToolError("A song has no picture. Read it with sound_describe.", { code: "unsupported" });
         const [name, args] = pictureOf(doc);
         const page = kindOf(doc) === "design" && a.page ? doc.pages[a.page - 1] : null; // the tool draws the page in front
         if (kindOf(doc) === "design" && a.page && !page) throw new ToolError(`There is no page ${a.page}. The document has ${doc.pages.length}.`, { code: "not_found" });

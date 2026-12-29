@@ -69,12 +69,19 @@ export const STUDIO_MAP = [
     start: ["scene_new"], look: ["scene_describe", "scene_render_frame"],
     note: "Video editing and 2D motion on a timeline (tracks, clips, keyframes, effects, captions, sound). Look at your work with scene_render_frame; understand footage with scene_transcribe, scene_analyze_audio, scene_detect_shots and scene_sample_frames before you cut. Something 3D that has to move is changed in World (world_animate), never with keyframes here.",
   },
+  {
+    id: "sound", name: "Sound", labs: true, makes: "beats and songs: drums, bass, chords and melodies on tracks, song structure, mixing, WAV export",
+    not: [["the sound of a film: voice, music under a video, captions", "scene"], ["notes and lyrics as a text", "document"]],
+    start: ["sound_new"], look: ["sound_describe"],
+    note: "Bars and beats count from 1. sound_track makes a track, sound_clip places a pattern on it, sound_notes writes what it plays. You cannot hear the result: check it with sound_describe, let the person listen with sound_play and ask how it sounds. You cannot record or generate voices and recordings here.",
+  },
 ];
 
 /** How work goes from one studio to the next. `tools` do it; without tools it needs nothing. */
 export const HANDOFFS = [
   { from: ["vector"], to: ["pixel", "layout"], how: "one document with the same layers: go on working, nothing to convert" },
   { from: ["world"], to: ["scene"], how: "a linked clip that follows the 3D scene; then titles, sound and scene_export", tools: ["world_to_scene"] },
+  { from: ["sound"], to: ["scene"], how: "export the song as a WAV file, then import it into the film", tools: ["sound_export", "scene_import_media"] },
   { from: ["proto"], to: ["code"], how: "tokens and components stay linked with the web project, or are written once", tools: ["proto_code_link", "proto_to_code"] },
   { from: ["sheet"], to: ["document", "slides"], how: "a range as a table, or as data for a chart", tools: ["office_sheet_to_document", "sheet_chart_data"] },
   { from: ["document"], to: ["slides", "sheet"], how: "the outline as a draft of slides, tables as sheets", tools: ["office_document_to_slides", "office_tables_to_sheet"] },
@@ -96,17 +103,15 @@ export function studioTable() {
 }
 
 /** One line for small models and tool descriptions. */
-export const STUDIO_LINE = "Which studio: logo, icon, graphic = vector; photo = pixel; pages for print = layout; running website or app = code; text = document; numbers = sheet; presentation = slides; diagram, notes = board; interface design = proto; 3D objects and their movement = world; video, titles, sound = scene (a 3D scene gets there with world_to_scene).";
+export const STUDIO_LINE = "Which studio: logo, icon, graphic = vector; photo = pixel; pages for print = layout; running website or app = code; text = document; numbers = sheet; presentation = slides; diagram, notes = board; interface design = proto; 3D objects and their movement = world; video, titles, its sound = scene; beats, songs = sound (a 3D scene gets there with world_to_scene).";
 
 /** What the assistant has to know while this studio is open. */
 export function studioNote(studio) {
   if (studio === "office") return "You are working in the Office studio, an office suite: text documents, and every other Office app this version has (office_formats lists them: spreadsheets, presentations, whiteboards). Call office_describe first to see the active document and its kind, then use that app's tools; create documents with office_new. Every edit is one undoable step; never claim a format or app that office_formats does not list.";
-  // not in the table yet: tasks go only to studios with tools
-  if (studio === "sound") return "You are working in the Sound Studio (Labs preview): beats and songs with drum pads and a step grid. A person can play them there and export them as WAV, but this version has no assistant tools for sound: say that plainly instead of promising a result; you can still help with ideas, chords, rhythms and structure in words.";
   if (studio === "export") return "You are working in the Export studio: choosing formats, sizes and quality. Explain trade-offs briefly.";
   const s = by.get(studio);
   if (!s) return "The user is in Vibe Studio and sees the open document next to the chat. You can drive every studio through tools. Pick the studio that fits the task and say what you are doing.";
-  return `You are working in the ${s.name} studio${s.labs ? " (Labs preview)" : ""}: ${s.makes}. ${s.note || ""}${["scene", "proto", "world"].includes(s.id) ? ` Call ${s.look[0]} first and load studio-guide-${s.id}; every tool call is one undo step.` : ""}`;
+  return `You are working in the ${s.name} studio${s.labs ? " (Labs preview)" : ""}: ${s.makes}. ${s.note || ""}${["scene", "proto", "world", "sound"].includes(s.id) ? ` Call ${s.look[0]} first and load studio-guide-${s.id}; every tool call is one undo step.` : ""}`;
 }
 
 /** What one studio is for and not for, in two sentences (MCP server). */

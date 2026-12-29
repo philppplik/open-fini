@@ -33,6 +33,7 @@ export const STUDIO_TOOLS = {
   scene: ["scene"],
   proto: ["proto"],
   world: ["world"],
+  sound: ["sound"],
   vibe: ["knowledge"],
 };
 const MAX_TASKS = 12;

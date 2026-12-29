@@ -14,7 +14,7 @@ const slash = (p) => p.replace(/\\/g, "/");
  * Modules that need a window. They are reached only through dynamic imports (an Office app's view, a panel, the PDF
  * renderer), never run headless, and would add 5 MB. Importing one in the program fails with a message that says so.
  */
-export const WINDOW_ONLY = [/^app\/src\/ui\//, /^app\/src\/(office|scene|proto|world)\/(.+\/)?(view|host|workspace)\.js$/, /^app\/src\/studios\//, /^app\/vendor\/(pdfjs|codemirror|codemirror-modes|katex)\//];
+export const WINDOW_ONLY = [/^app\/src\/ui\//, /^app\/src\/(office|scene|proto|world)\/(.+\/)?(view|host|workspace)\.js$/, /^app\/src\/sound\/(index|workspace|export\/index)\.js$/, /^app\/src\/studios\//, /^app\/vendor\/(pdfjs|codemirror|codemirror-modes|katex)\//];
 
 /** The one exception: it also builds the Document templates of `ofini new document --template`. */
 const HEADLESS_UI = "app/src/ui/office/dialogs.js";
@@ -32,6 +32,7 @@ const plugin = {
       if (a.kind === "dynamic-import" && isWindowOnly(rel)) return { path: rel, namespace: "window-only" };
       // the WebAssembly file is an asset of the archive, not a file next to the script
       if (rel === "app/vendor/manifold/manifold.js" && !slash(a.importer).startsWith(slash(JS))) return { path: resolve(JS, "manifold.mjs") };
+      if (rel === "cli/lib/sound-engine.mjs") return { path: resolve(JS, "sound-engine.mjs") };
       return undefined;
     });
     b.onLoad({ filter: /.*/, namespace: "window-only" }, (a) => ({ contents: `throw Object.assign(new Error(${JSON.stringify(`${a.path} needs the OpenFini app window`)}), { code: "OFINI_WINDOW_ONLY" });`, loader: "js" }));
@@ -64,6 +65,7 @@ export async function bundleCli({ version, minify = true } = {}) {
   const files = new Map();
   for (const f of res.outputFiles) files.set(slash(relative(resolve(ROOT, "out"), f.path)), f.contents);
   files.set("manifold.wasm", readFileSync(resolve(ROOT, "app/vendor/manifold/manifold.wasm")));
+  files.set("of-sound.wasm", readFileSync(resolve(ROOT, "app/vendor/engines/of-sound.wasm")));
   return { files, metafile: res.metafile };
 }
 

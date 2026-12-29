@@ -16,9 +16,9 @@ import { exportProject, formatsFor, formatFromName, projectText } from "./export
 import { plural, withoutExt, readInput, writeOutput, needArgs, eachFile, safeFileName } from "./io.mjs";
 import { PROTO_COMMANDS, PROTO_SUMMARY } from "./proto.mjs";
 import { WORLD_SUMMARY, MODEL_FORMATS } from "./world.mjs";
-import { SOUND_COMMANDS, SOUND_SUMMARY } from "./sound.mjs";
+import { SOUND_SUMMARY } from "./sound.mjs";
 import { SCENE_COMMANDS, SCENE_SUMMARY } from "./scene.mjs";
-import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS } from "./capability-cli.mjs";
+import { LAYOUT_COMMANDS, LAYOUT_SUMMARY, WORLD_COMMANDS, SOUND_COMMANDS } from "./capability-cli.mjs";
 import { EXTENSION_COMMANDS, EXTENSION_SUMMARY } from "./extension.mjs";
 import { APP_COMMANDS, APP_SUMMARY } from "./app.mjs";
 import { MCP_COMMAND, cmdMcp } from "./mcp.mjs";

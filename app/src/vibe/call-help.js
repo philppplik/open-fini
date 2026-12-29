@@ -6,7 +6,7 @@ import { TOOL_GROUPS } from "./tools/index.js";
 import { GUIDE_FOR_STUDIO } from "../ai/packs/index.js";
 
 const NOT_FOUND = /\b(no|unknown|not found|does not exist|not exist|missing)\b/i;
-const STUDIO_OF = [[/^scene_/, "scene"], [/^proto_/, "proto"], [/^world_/, "world"], [/^office_/, "document"], [/^sheet_/, "sheet"], [/^slides_/, "slides"], [/^board_/, "board"], [/^layout_/, "layout"]];
+const STUDIO_OF = [[/^scene_/, "scene"], [/^proto_/, "proto"], [/^world_/, "world"], [/^sound_/, "sound"], [/^office_/, "document"], [/^sheet_/, "sheet"], [/^slides_/, "slides"], [/^board_/, "board"], [/^layout_/, "layout"]];
 const GROUP_STUDIO = { "Layers and vector": "vector", "Power tools": "vector", "Design checks and assets": "vector", Pixel: "pixel", "Image editing": "pixel", "Code and websites": "code", "Pages and master pages": "layout", "Tables and charts": "layout" };
 
 const clean = (s) => String(s || "").replace(/["“”\s]+/g, " ").trim().slice(0, 50);

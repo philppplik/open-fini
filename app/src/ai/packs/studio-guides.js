@@ -287,6 +287,49 @@ Ground, main thing, surroundings, materials, world_light, world_camera, movement
 ## Verify
 world_screenshot after every larger step (sheet shows four sides at once; objects looks closely at one thing; time looks at a moment of the animation). world_lint before you say you are done.`,
 
+  `${fm("sound", "How to make music in the Sound Studio: tracks, patterns, drum steps, notes, song structure, loop, listening and mixing.", "sound_describe, sound_new, sound_song, sound_track, sound_clip, sound_notes, sound_play, sound_export", "make a beat, song, drum pattern, bass line, melody, chords, tempo, mix, loop, music")}
+# Sound studio guide
+
+## Start
+1. sound_describe: tempo, key, loop, tracks, clips and every note. No song open: sound_new.
+2. Decide tempo, key and mood in one line. Slow and soft: 70 to 90 BPM with swing 0.56 to 0.62; house 120 to 126; techno 128 to 138; pop 95 to 120.
+
+## Behavior
+- A track holds clips, a clip plays a pattern, a longer clip repeats it. Several clips can play the same pattern: a change is heard in all of them.
+- Bars and beats count from 1. In a pattern of 4 bars in 4/4, bar 2 begins at beat 5.
+- Drums are steps, sixteen for a bar. Melody, bass and chords are notes [note, beat, beats, velocity]; a chord is several notes on the same beat.
+- One call is one undo step and works completely or changes nothing.
+
+## Order
+Drums first (sound_track with a kit, sound_clip, sound_notes, or a built-in rhythm), then bass, chords, melody. Let them loop, ask the person how it sounds, and only then build sections and longer clips.
+
+## What sounds good
+- Bass: the root of each chord, between E1 and G2, often together with the kick. Chords: three or four notes between C3 and C5; move each note as little as possible to the next chord. Melody: above the chords, with pauses.
+- Vary the loudness: X on the main beats, o in between; velocity 60 to 110.
+- Leave out something in the intro and add one thing with each section.
+- Mix: drums at 0 dB, the rest between -4 and -12. When it is too loud, turn the others down.
+
+## Example: a calm beat with bass and chords
+sound_song {"tempo":80,"key":"A minor","swing":0.58,"sections":[{"name":"Intro","bars":4},{"name":"Main","bars":8}]}
+sound_track {"action":"create","type":"drums","name":"Beat","kit":"rainy"}
+sound_clip {"action":"create","track":"Beat","bar":1,"bars":12}
+sound_notes {"pattern":"Beat","steps":{"Kick":"X.....x...x.....","Snare":"....x.......x...","Hat":"x.o.x.o.x.o.x.oo"}}
+sound_track {"action":"create","type":"synth","name":"Low","volume":-4}
+sound_clip {"action":"create","track":"Low","bar":5,"bars":8}
+sound_notes {"pattern":"Low","beats":16,"notes":[["A1",1,1.5],["A1",2.5,1,80],["F1",5,1.5],["F1",6.5,1,80],["C2",9,1.5],["C2",10.5,1,80],["G1",13,1.5],["G1",14.5,1,80]]}
+sound_track {"action":"create","type":"synth","name":"Keys","volume":-9}
+sound_clip {"action":"create","track":"Keys","bar":1,"bars":12}
+sound_notes {"pattern":"Keys","beats":16,"notes":[["A3",1,3.5,70],["C4",1,3.5,64],["E4",1,3.5,66],["A3",5,3.5,70],["C4",5,3.5,64],["F4",5,3.5,66],["G3",9,3.5,70],["C4",9,3.5,64],["E4",9,3.5,66],["G3",13,3.5,70],["B3",13,3.5,64],["D4",13,3.5,66]]}
+sound_play {"loop":"song"}
+
+## Pitfalls
+- A clip shorter than its pattern plays only the beginning: write beats and bars that fit.
+- notes replaces every note of the pattern; use add to keep them.
+- You cannot hear. Never claim that it sounds good; say what you made and offer to play it (sound_play playback start).
+
+## Verify
+sound_describe after every larger step: do clips end where the sections end, are the notes in the key?`,
+
   `${fm("vibe", "How Vibe itself works: skills, sub-agents, plan_work orchestration, blackboard, approvals and verification.", "use_skill, update_plan, plan_work, work_task, blackboard, spawn_agent, wait_agent, ask_user, search_knowledge", "multi studio, orchestrate, several files, website with logo, plan, agents, how vibe works")}
 # Vibe guide
 

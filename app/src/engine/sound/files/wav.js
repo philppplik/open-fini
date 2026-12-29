@@ -2,6 +2,8 @@
 //
 //   encodeWav({ rate, channels }, { bits: 16 | 24 }) → Uint8Array     PCM; 16 bit with dither from a fixed seed, so the
 //                                                                      same song always gives the same file
+//   decodeWav(bytes) → { rate, channels }                             PCM with 8 to 32 bits and floating point; throws for
+//                                                                      anything else
 //   trimEnd({ rate, channels }, from) → { rate, channels }            cuts silence off, but nothing before frame `from`
 //   foldLoop({ rate, channels }, length) → { rate, channels }         exactly `length` frames: what still sounds after the
 //                                                                      end is laid over the beginning, so it loops cleanly
@@ -33,6 +35,34 @@ export function encodeWav({ rate, channels }, { bits = 16 } = {}) {
       at += size;
     }
   return out;
+}
+
+export function decodeWav(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (at) => (at + 4 <= bytes.length ? String.fromCharCode(...bytes.subarray(at, at + 4)) : "");
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("it is not a WAV file");
+  let fmt = null;
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const size = v.getUint32(at + 4, true);
+    const body = at + 8;
+    if (tag(at) === "fmt " && size >= 16 && body + size <= bytes.length) {
+      const code = v.getUint16(body, true);
+      // "extensible" files say in their first extra bytes what they really are
+      fmt = { code: code === 0xfffe && size >= 26 ? v.getUint16(body + 24, true) : code, count: v.getUint16(body + 2, true), rate: v.getUint32(body + 4, true), bits: v.getUint16(body + 14, true) };
+    } else if (tag(at) === "data" && fmt) {
+      const { code, count, rate, bits } = fmt;
+      const read = {
+        "1/8": (p) => (v.getUint8(p) - 128) / 128, "1/16": (p) => v.getInt16(p, true) / 32768, "1/24": (p) => ((v.getInt8(p + 2) << 16) | v.getUint16(p, true)) / 8388608,
+        "1/32": (p) => v.getInt32(p, true) / 2147483648, "3/32": (p) => v.getFloat32(p, true), "3/64": (p) => v.getFloat64(p, true),
+      }[`${code}/${bits}`];
+      if (!read || !count) throw new Error("this kind of WAV file is not supported");
+      const width = bits / 8;
+      const n = Math.floor(Math.min(size, bytes.length - body) / (width * count));
+      return { rate, channels: Array.from({ length: count }, (_, c) => Float32Array.from({ length: n }, (_x, i) => read(body + (i * count + c) * width))) };
+    }
+    at = body + size + (size % 2);
+  }
+  throw new Error("the WAV file has no sound");
 }
 
 export function trimEnd({ rate, channels }, from = 0) {

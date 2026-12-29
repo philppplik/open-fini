@@ -33,7 +33,7 @@ import { Emitter, h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { setPanelSlot } from "../ui/panels/slots.js";
 import { createSoundRuntime } from "../platform/sound/index.js";
-import { apply, applyAll } from "../engine/sound/ops.js";
+import { runStep } from "../engine/sound/step.js";
 import { compilePlan } from "../engine/sound/plan.js";
 import { errorText, openModel } from "../engine/sound/validate.js";
 import { loopFrames, songRange } from "../engine/sound/loop.js";
@@ -47,15 +47,6 @@ import { mountMixer } from "./mixer/index.js";
 import { mountLibrary, mountPads, mountSteps } from "./beat/index.js";
 
 const PANELS = { "sound-library": mountLibrary, "sound-details": mountDetails, "sound-pads": mountPads, "sound-steps": mountSteps, "sound-mixer": mountMixer };
-
-/** Applies an operation to a model that may have changed since (live editing); null when it no longer fits. */
-const replay = (model, op) => {
-  try {
-    return apply(model, op);
-  } catch {
-    return null;
-  }
-};
 
 export function mountSound(host, doc, app) {
   const prj = doc.office;
@@ -83,31 +74,7 @@ export function mountSound(host, doc, app) {
     on: (event, fn) => events.on(event, fn),
     run(op, label, { coalesce = null } = {}) {
       if (ws.readOnly) throw new Error(t("This song is read-only."));
-      const before = prj.model;
-      const res = Array.isArray(op) ? applyAll(before, op) : apply(before, op);
-      if (res.model === before) return res.ids;
-      const name = t(label || N_("Edit Sound"));
-      let again = Array.isArray(op) ? { op: "batch", ops: op } : op;
-      const go = (origin, from, to, step, done) => () => {
-        const cur = prj.model;
-        // edited together: only the records of this step go back, on top of what others did since (sound/collab.js)
-        const r = cur === from ? { model: to } : prj.rebase ? { model: prj.rebase(cur, from, to) } : replay(cur, step());
-        if (!r) return;
-        done?.(r);
-        prj.set(r.model, { origin, label: name });
-      };
-      doc.tx(
-        name,
-        () =>
-          doc._do({
-            redo: go("redo", before, res.model, () => again),
-            undo: go("undo", res.model, before, () => res.inverse, (r) => r.inverse && (again = r.inverse)),
-            meta: true,
-            bytes: 256 + JSON.stringify(res.inverse, (k, v) => (ArrayBuffer.isView(v) ? v.byteLength : v)).length,
-          }),
-        coalesce ? { coalesce: `sound:${coalesce}` } : {},
-      );
-      return res.ids;
+      return runStep(doc, op, t(label || N_("Edit Sound")), { coalesce });
     },
     plan() {
       const { solo, rows, click } = ws.session;

@@ -156,6 +156,7 @@ const STUDIO_FIRST = {
   scene: ["scene_describe", "scene_title", "scene_add_layer", "scene_trim_clip", "scene_delete_clips"],
   proto: ["proto_describe", "proto_create", "proto_write_html", "proto_update", "proto_delete"],
   world: ["world_describe", "world_create", "world_edit", "world_material", "world_light", "world_camera"],
+  sound: ["sound_describe", "sound_notes", "sound_clip", "sound_track", "sound_song", "sound_play"],
 };
 STUDIO_FIRST.layout = STUDIO_FIRST.vector;
 

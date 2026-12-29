@@ -22,6 +22,7 @@ export const PACK_SKILLS = [
   ["studio-guide-scene", G, "How to work in the Scene Studio: timeline model, understanding footage, editing tools, motion presets and checking frames."],
   ["studio-guide-proto", G, "How to work in the Proto Studio: the design model, auto layout specs, components, variables, lint and checking frames."],
   ["studio-guide-world", G, "How to work in the World Studio: units, names, building steps, looking at the picture, checks and common mistakes."],
+  ["studio-guide-sound", G, "How to make music in the Sound Studio: tracks, patterns, drum steps, notes, song structure, loop, listening and mixing."],
   ["studio-guide-vibe", G, "How Vibe itself works: skills, sub-agents, plan_work orchestration, blackboard, approvals and verification."],
   ["studio-guide-computer", G, "How to operate the user's computer with the computer tool: screenshot first, one action at a time, verify, keyboard first, and when to stop and ask."],
   ["openfini-overview", K, "What OpenFini is: idea, philosophy and the big picture, for questions like what is OpenFini or why does it exist."],
@@ -60,7 +61,7 @@ export const PACK_SKILLS = [
   ["world-to-scene", W, "Turn a World Studio animation into a finished video in Scene Studio: shots, loop, rendering, titles and sound."],
 ].map(([name, pack, description]) => ({ name, pack, description }));
 
-export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", world: "studio-guide-world", vibe: "studio-guide-vibe" };
+export const GUIDE_FOR_STUDIO = { vector: "studio-guide-vector", pixel: "studio-guide-pixel", layout: "studio-guide-layout", code: "studio-guide-code", document: "studio-guide-document", office: "studio-guide-document", sheet: "studio-guide-sheet", slides: "studio-guide-slides", board: "studio-guide-board", scene: "studio-guide-scene", proto: "studio-guide-proto", world: "studio-guide-world", sound: "studio-guide-sound", vibe: "studio-guide-vibe" };
 
 /** @param {"guides"|"knowledge"|"proto"|"world"|"sound"} pack */
 export async function loadPack(pack) {

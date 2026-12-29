@@ -151,3 +151,19 @@ test("what needs a person is refused without a window", async () => {
     assert.ok(["needs_person", "not_allowed"].includes(r.code), `${tool}: ${r.text}`);
   }
 });
+
+test("a song: described, changed and looped through its tools", async () => {
+  const path = join(dir, "song.ofini");
+  const made = await createProject("sound", { template: "song", title: "Song" });
+  writeFileSync(path, writeOfini(made.doc || made));
+  const { call } = await connect(await host(path, true));
+  const found = await call("find_tools", { query: "write drum steps" });
+  assert.match(found.text, /sound_notes/);
+  const edit = await call("run_tool", { tool: "sound_song", input: { tempo: 90 } });
+  assert.ok(edit.ok, edit.text);
+  const loop = await call("run_tool", { tool: "sound_play", input: { loop: "song" } });
+  assert.ok(loop.ok, loop.text);
+  assert.match((await call("run_read_tool", { tool: "sound_describe", input: {} })).text, /Loop: whole song/);
+  const m = readOfini(new Uint8Array(readFileSync(path)), "song.ofini").doc.office.model;
+  assert.deepEqual([m.tempo[0].bpm, m.loop.mode], [90, "song"]);
+});

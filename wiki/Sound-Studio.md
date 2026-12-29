@@ -11,7 +11,8 @@ Make beats and songs with pads, a step grid, a timeline and a mixing desk. The s
 - **Timeline:** move, trim, split, fade, crossfade, loop and automate, by mouse, touch or keyboard.
 - **Mixing desk:** faders, levels, mute, solo, effects, sends, buses and a limiter on the master.
 - **Recordings:** drop audio files where they should start.
-- **Export:** WAV, 16 or 24 bits.
+- **Assistant:** ask Vibe for beats, bass lines, chords, sections or a loop. Also through MCP and with `ofini sound`.
+- **Export:** WAV, 16 or 24 bits, in the studio or with `ofini sound export`.
 
 Recording from a microphone, a piano roll and MP3 export are not there yet.
 
