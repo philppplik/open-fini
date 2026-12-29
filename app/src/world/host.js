@@ -9,6 +9,7 @@
 // Invariants: one workspace per document, created on first activation and destroyed when the document closes; a
 // document that is not a World scene never mounts a workspace. Edits are undo steps of the document (doc.tx), so
 // Undo, the History panel, autosave and session restore work as for every other document.
+import { mounted } from "../studios/mounted.js";
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
@@ -123,6 +124,7 @@ export async function syncWorld(app, into = area) {
     const m = mounts.get(doc);
     live.delete(doc);
     mounts.delete(doc);
+    mounted.delete(doc);
     if (app.worldUI === m?.inst) app.worldUI = null;
     try {
       m?.inst?.destroy();
@@ -150,6 +152,7 @@ export async function syncWorld(app, into = area) {
     area.replaceChildren(el); // the viewport measures its stage, so it mounts attached
     m = { el, inst: mountWorld(el, doc, app) };
     mounts.set(doc, m);
+    mounted.set(doc, m.inst);
     live.add(doc);
   }
   if (app.worldUI && app.worldUI !== m.inst) app.worldUI.deactivate();

@@ -17,6 +17,7 @@
 //   beat/      pads, steps, sounds panel (SO-A3)                                   export/   import and export (SO-A4)
 // A package adds commands by filling its COMMANDS list (commands/sound.js describes an entry); they appear in the
 // menus and in the palette by themselves.
+import { mounted } from "../studios/mounted.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
@@ -91,6 +92,7 @@ export async function syncSound(app, into = area) {
   for (const [doc, m] of mounts) {
     if (app.docs.includes(doc)) continue;
     mounts.delete(doc);
+    mounted.delete(doc);
     if (app.soundUI === m.ui) app.soundUI = null;
     m.ui.destroy();
   }
@@ -109,6 +111,7 @@ export async function syncSound(app, into = area) {
     const el = h("div.of-sound-host");
     m = { el, ui: mountSound(el, app.doc, app) };
     mounts.set(app.doc, m);
+    mounted.set(app.doc, m.ui);
   }
   if (app.soundUI !== m.ui) app.soundUI?.deactivate();
   if (area.firstChild !== m.el) area.replaceChildren(m.el);
