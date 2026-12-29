@@ -142,3 +142,14 @@ test("mock: the tasks of a planned job make what the plan says, whatever the rul
   assert.equal(made[1].name, "add_text");
   assert.equal(made[1].input.text, "Launch");
 });
+
+test("the demo reaches tools that are not in the short list through call_tool", async () => {
+  const p = createMockProvider();
+  const tools = [{ name: "new_document" }, { name: "call_tool" }];
+  const messages = [{ role: "user", content: "Orchestrate a launch kit" }, { role: "assistant", content: [{ type: "tool_use", id: "a", name: "new_document", input: {} }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "{}" }] }];
+  const calls = [];
+  for await (const e of p.stream({ messages, tools })) if (e.type === "tool_call") calls.push(e);
+  assert.equal(calls[0].name, "call_tool");
+  assert.equal(calls[0].input.name, "plan_work");
+  assert.equal(calls[0].input.args.tasks.length, 2);
+});
