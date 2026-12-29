@@ -62,10 +62,13 @@ export async function shapeTools(cond, { rpc, listed, studios }) {
   }
   if (short) tools = tools.map((t) => ({ ...t, description: firstSentence(t.description), inputSchema: bare(t.inputSchema) }));
   const names = new Set(tools.map((t) => t.name));
+  const off = new Set(["read_skill", ...(cond.tools === "search" ? [] : SEARCH_ONLY)]);
   return {
     tools,
     async call(name, args) {
-      if (!names.has(name)) return { result: { isError: true, structuredContent: { code: "unknown_tool" }, content: [{ type: "text", text: `There is no tool “${name}” in this run.` }] } };
+      // The real server also runs a tool that is not in its list, for example one that find_tools has just named. Only what
+      // the condition takes away on purpose is refused.
+      if (off.has(name) && !names.has(name)) return { result: { isError: true, structuredContent: { code: "unknown_tool" }, content: [{ type: "text", text: `There is no tool “${name}”.` }] } };
       const r = await rpc("tools/call", { name, arguments: args });
       if (name !== "describe_tools" || !r.result?.structuredContent?.tools || (!short && cond.examples === "on")) return r;
       const value = { tools: r.result.structuredContent.tools.map(({ examples, ...t }) => ({ ...t, ...(short && { description: firstSentence(t.description), input: bare(t.input) }), ...(examples && cond.examples === "on" && { examples }) })) };

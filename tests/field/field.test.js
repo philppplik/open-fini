@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compare, wilson } from "../../scripts/field/stats.mjs";
-import { conditionName, parseCondition } from "../../scripts/field/conditions.mjs";
+import { conditionName, parseCondition, shapeTools } from "../../scripts/field/conditions.mjs";
 import { claimOf, fromTranscript, repeated, toolsReached } from "../../scripts/field/result.mjs";
 import { TASKS } from "../../scripts/field/tasks.mjs";
 import { busyDelay, main } from "../../scripts/field/field.mjs";
@@ -196,4 +196,18 @@ test("free models only: rules", () => {
   assert.throws(() => mustBeFree({ data: [{ id: "a", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["seed"] }] }, "a"), /cannot call tools/);
   assert.equal(allowance({ data: { free_model_daily_requests: { used: 100, limit: 1000, remaining: 900 } } }, 0.5).left, 400);
   assert.throws(() => allowance({ data: {} }), /does not say/);
+});
+
+test("a tool that the search has named can be called directly, as with the real server", async () => {
+  const asked = [];
+  const rpc = async (method, params) => {
+    if (method === "tools/list") return { result: { tools: [{ name: "find_tools", description: "Finds.", inputSchema: {} }, { name: "read_skill", description: "Guide.", inputSchema: {} }] } };
+    asked.push(params.name);
+    return { result: { content: [] } };
+  };
+  const listed = (await rpc("tools/list")).result.tools;
+  const t = await shapeTools(parseCondition(""), { rpc, listed, studios: ["sheet"] });
+  await t.call("sheet_read_range", {});
+  assert.deepEqual(asked, ["sheet_read_range"]);
+  assert.equal((await t.call("read_skill", {})).result.isError, true);
 });
