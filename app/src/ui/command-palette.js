@@ -79,7 +79,7 @@ export function openCommandPalette(app, initial = "") {
   }
   function refresh() {
     items = rankCommands(entries, input.value, { studio: app.studio, recent: app.prefs.recentCommands || [] });
-    const guide = guideFor?.(input.value);
+    const guide = guideFor?.(input.value, app);
     if (guide) items.unshift({ id: "help.showMe", label: t("Show me: {what}", { what: tm(guide.title) }), section: "Help", question: input.value });
     sel = 0;
     paint();

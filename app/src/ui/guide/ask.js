@@ -12,7 +12,7 @@ import { paletteEntries } from "../command-palette.js";
 import { searchTools, stem } from "../../vibe/tool-search.js";
 import { PANELS } from "../panels/index.js";
 import { exists } from "./controls.js";
-import { GUIDES, guideFor } from "./guides.js";
+import { GUIDES, guideFor, whereIs } from "./guides.js";
 import { startGuide, stepsGuide } from "./show.js";
 
 // words of a question that say nothing about the thing itself
@@ -38,7 +38,7 @@ export function findControls(app, question) {
 
 /** The guide for a question, or null and the nearest controls. */
 export function answerFor(app, { question, steps } = {}) {
-  const ready = guideFor(question);
+  const ready = guideFor(question, app);
   if (ready) return { guide: ready };
   const given = (Array.isArray(steps) ? steps : []).slice(0, 12).filter((s) => s && typeof s.control === "string");
   const real = given.filter((s) => exists(app, s.control)).map((s) => ({ control: s.control, say: String(s.say || "").slice(0, 200) }));
@@ -51,7 +51,7 @@ export function answerFor(app, { question, steps } = {}) {
 }
 
 export function openShowMe(app, question = "") {
-  if (question && guideFor(question)) return startGuide(app, guideFor(question));
+  if (question && guideFor(question, app)) return startGuide(app, guideFor(question, app));
   const input = h("sl-input", { value: question, placeholder: t("How do I cut somebody out?"), "aria-label": t("What do you want to do?"), autofocus: true });
   const out = h("div.of-guidelist", { "aria-live": "polite" });
   let dialog = null;
@@ -60,7 +60,11 @@ export function openShowMe(app, question = "") {
     setTimeout(() => startGuide(app, g), 0); // the dialog is gone, and the focus is back
   };
   const row = (label, run) => h("button.of-guidelist__item", { type: "button", onclick: run }, label);
-  const list = () => out.replaceChildren(...GUIDES.map((g) => row(tm(g.title), () => start(g))));
+  const all = [...(app.doc ? [whereIs(app.studio)] : []), ...GUIDES];
+  const here = all.filter((g) => !g.studio || g.studio === app.studio || g.studio === app.doc?.office?.kind);
+  const rows = (gs) => gs.map((g) => row(tm(g.title), () => start(g)));
+  const rest = all.filter((g) => !here.includes(g));
+  const list = () => out.replaceChildren(...rows(here), h("details.of-guidelist__more", { open: here.length < 5 }, h("summary", t("In other studios")), ...rows(rest)));
   const find = (asked) => {
     const q = (typeof asked === "string" ? asked : String(input.value || "")).trim(); // sl-input has no value before it is defined
     if (!q) return list();
