@@ -134,3 +134,8 @@ test("a comment is settled only when the edit really happened", async () => {
   const r = await job({ readOnly: true });
   assert.deepEqual([r.done.headline, r.done.resolved], [false, false]);
 });
+
+test("the commas German asks for do not make a job large; a list of jobs still does", () => {
+  for (const s of ["Ändere die Überschrift so, wie es der Kommentar verlangt, und erledige den Kommentar.", "Trage in B6 eine Formel ein, die B2 bis B5 zusammenzählt.", "Please change the title, as the comment asks, and resolve the comment."]) assert.equal(isSmallJob(s), true, s);
+  for (const s of ["Ändere den Titel, die Farbe, das Logo und den Fuß.", "Change the title, the color, the logo and the footer.", "Trage alle Umsätze ein, und gestalte die Seite neu."]) assert.equal(isSmallJob(s), false, s);
+});
