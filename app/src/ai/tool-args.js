@@ -198,9 +198,11 @@ function fixObject(value, schema, path, notes, strict) {
   return out;
 }
 
-/** Fields that say where or whether something happens. Leaving one out would run the call on another document, or for real. */
+/** Fields that say where something happens: without one the call would run on another document. */
 const AIM = /^(doc|document|file|project|page)(id|name|title|index|number)?$|^(version|rev|revision)$/;
-const TRIAL = /^(dryrun|preview|simulate)$/;
+/** Fields that say whether, how far or on what a call works (a trial, a question first, a limit, an exception): never left out, for any tool. */
+const MEANING = new Set("dry dryrun trial preview simulate simulation test noop validate check confirm confirmed confirmation ask approve approved approval undo revert force overwrite replace append recursive all enabled disabled only limit max maximum min minimum top first last count exclude excluding except without skip ignore keep preserve filter where when if unless until range from to scope selection selected".split(" "));
+const changesMeaning = (k) => MEANING.has(plain(k)) || k.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().split(/[\s_-]+/).some((w) => MEANING.has(w));
 
 /** A name that could be a slip of one of these: worth asking instead of leaving out.
  *  A plain label never changes what a call does. */
@@ -220,7 +222,7 @@ function dropStrange(value, schema, path, notes, aim = false) {
   for (const [k, v] of Object.entries(value)) {
     const twin = SAME[plain(k)];
     if (own(props, k)) out[k] = dropStrange(v, props[k], path ? `${path}.${k}` : k, notes, aim);
-    else if (schema.additionalProperties !== false || TRIAL.test(plain(k)) || (aim && AIM.test(plain(k))) || similar(k, free) || (twin && own(value, twin))) out[k] = v;
+    else if (schema.additionalProperties !== false || changesMeaning(k) || (aim && AIM.test(plain(k))) || similar(k, free) || (twin && own(value, twin))) out[k] = v;
     else notes.push(`${path ? `${path}.` : ""}${k}: there is no such field here; left out. Fields: ${Object.keys(props).join(", ").slice(0, 200) || "none"}`);
   }
   return out;
@@ -303,7 +305,7 @@ function sample(schema, key) {
     case "boolean":
       return true;
     case "array":
-      return [sample(schema.items, key)];
+      return Array.from({ length: Math.max(1, schema.minItems || 0) }, () => sample(schema.items, key));
     case "object":
       return Object.fromEntries((schema.required || []).map((k) => [k, sample(schema.properties?.[k], k)]));
     default:

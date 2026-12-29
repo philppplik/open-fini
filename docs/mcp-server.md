@@ -158,7 +158,7 @@ looked, by you, the assistant or another agent; the answer names who and what. W
 **Calls that nearly work.** A number, true or false, or a list sent as text is put right with the same rules as for the assistant in
 the app (`ai/tool-args.js`), before the call is checked and before you are asked: you always see the call that really runs. The
 answer ends with a note that names the correction. For a tool that looks or changes a document, a field that it does not have is
-left out and named; a field that names a document, page or version, or asks for a trial run, is an error instead. Tools that ask you,
+left out and named; a field that names a document, page or version, or changes what the call does (a trial run, a limit, an exception, a question first), is an error instead. Tools that ask you,
 delete, send, publish or run something refuse every unknown field. After the same mistake three times the answer is one call to copy.
 
 **Errors** are tool results with `isError`, a sentence that says what to do next, and a `code`: `invalid_input`, `not_found` (with
