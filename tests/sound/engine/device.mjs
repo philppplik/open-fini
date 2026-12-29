@@ -9,6 +9,31 @@ import { wasm } from "./all.mjs";
 const BLOCK = 128;
 export const tick = (ms = 0) => new Promise((r) => (ms ? setTimeout(r, ms) : setImmediate(r)));
 
+/** Timers and performance.now() that only move when `run(seconds)` is called; the audio clock moves with them. */
+export function fakeTime(t, d) {
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval };
+  let now = 1000;
+  let ids = 0;
+  const timers = new Map();
+  const add = (every) => (fn, ms = 0) => {
+    const id = { n: ++ids, unref() {}, [Symbol.toPrimitive]: () => ids };
+    timers.set(id, { fn, at: now + ms, every: every ? Math.max(1, ms) : 0 });
+    return id;
+  };
+  const drop = (id) => void timers.delete(id);
+  Object.assign(globalThis, { setTimeout: add(false), setInterval: add(true), clearTimeout: drop, clearInterval: drop });
+  Object.defineProperty(performance, "now", { value: () => now, configurable: true });
+  t.after(() => (Object.assign(globalThis, real), delete performance.now));
+  return async function run(seconds) {
+    for (let i = 0; i < Math.round(seconds * 10); i++) {
+      if (d.contexts.length) await d.play(0.1);
+      now += 100;
+      for (const [id, x] of [...timers]) if (timers.has(id) && x.at <= now) (x.every ? (x.at += x.every) : timers.delete(id)), x.fn();
+      for (let k = 0; k < 8; k++) await tick();
+    }
+  };
+}
+
 export function fakeDevice(t, { allowed = true } = {}) {
   const code = wasm();
   const d = { contexts: [], dead: false, allowed, broken: false, fail: null, held: null, skip: 0 };

@@ -13098,7 +13098,6 @@
   "The sound output did not answer.": "Die Tonausgabe hat nicht geantwortet.",
   "The sound output failed.": "Die Tonausgabe ist ausgefallen.",
   "The sound output was closed.": "Die Tonausgabe wurde geschlossen.",
-  "The sound stopped and did not come back by itself. Your song is safe. Restart the audio to go on.": "Der Ton ist ausgefallen und nicht von selbst zurückgekommen. Dein Song ist sicher. Starte den Ton neu, um weiterzumachen.",
   "The whole song is repeated without end. Click for the selected part, or to turn it off.": "Der ganze Song wird endlos wiederholt. Klicke für den ausgewählten Teil oder zum Ausschalten.",
   "There is nothing to play yet. Add a pattern or a recording first.": "Es gibt noch nichts abzuspielen. Füge zuerst ein Pattern oder eine Aufnahme hinzu.",
   "This cannot be heard right now. Press Play again to restart the audio.": "Das ist gerade nicht zu hören. Drück noch einmal auf Abspielen, um den Ton neu zu starten.",
@@ -13241,5 +13240,9 @@
   "Has a mask": "Hat eine Maske",
   "Histogram of the picture": "Histogramm des Bildes",
   "Cyan / Red": "Cyan / Rot",
-  "{input} → {output}": "{input} → {output}"
+  "{input} → {output}": "{input} → {output}",
+  "The sound stopped and did not come back by itself. Your song is safe. Try again when speakers or headphones are connected.": "Der Ton ist ausgefallen und nicht von selbst zurückgekommen. Dein Song ist sicher. Versuch es noch einmal, sobald Lautsprecher oder Kopfhörer angeschlossen sind.",
+  "The sound output does not answer. Trying again…": "Die Tonausgabe antwortet nicht. Neuer Versuch …",
+  "The sound output does not answer yet. Another try follows.": "Die Tonausgabe antwortet noch nicht. Ein weiterer Versuch folgt.",
+  "There is no sound output at the moment. Another try follows.": "Es gibt gerade keine Tonausgabe. Ein weiterer Versuch folgt."
 }
