@@ -4,7 +4,7 @@
 import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
-import { closestTool, explain, repairCall } from "./tool-args.js";
+import { callErrors, closestTool, repairCall } from "./tool-args.js";
 
 export { validateSchema };
 
@@ -291,6 +291,7 @@ export async function runAgent(o) {
   // asked before every step: another studio may be open by then
   const listed = () => tools.filter((t) => !advertise || advertise(t)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} } }));
   const guard = createProgressGuard();
+  const wrongCalls = callErrors();
   let stuck = false;
   let nudged = false;
   let callCount = 0;
@@ -512,8 +513,9 @@ export async function runAgent(o) {
     } else {
       const problems = validateSchema(input, tool.inputSchema, "input");
       if (problems.length) {
-        fail(explain(name, input, tool.inputSchema, problems));
+        fail(wrongCalls.text(name, input, tool.inputSchema, { problems }));
       } else {
+        wrongCalls.ok(name);
         try {
           let reason = tool.needsApproval ? await abortRace(Promise.resolve(tool.needsApproval(input))) : false;
           if (reason) {

@@ -178,7 +178,10 @@ test("tool errors are results with isError; nothing changes", async () => {
     const bad = await t.tool("proto_delete", { ids: ["nope"] });
     assert.equal(bad.isError, true);
     assert.match(bad.content[0].text, /no layer/);
-    assert.equal((await t.tool("proto_get_tree", { bogus: 1 })).isError, true);
+    // a field without a meaning is left out and named in the answer; a slip or a value that says something else is an error
+    assert.match((await t.tool("proto_get_tree", { bogus: 1 })).content.at(-1).text, /bogus: there is no such field/);
+    assert.equal((await t.tool("proto_get_tree", { dpth: 1 })).isError, true);
+    assert.equal((await t.tool("proto_get_tree", { depth: "deep" })).isError, true);
     assert.match((await t.tool("proto_get_node", {})).content[0].text, /needs ids/);
     assert.match((await t.tool("proto_get_tree", { document: "other" })).content[0].text, /no design/);
     const op = await t.tool("proto_apply_ops", { ops: [{ op: "node.delete", ids: ["nope"] }] });
