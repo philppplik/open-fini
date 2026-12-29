@@ -203,13 +203,7 @@ const code = {
 /** The Canvas panel of the Vibe Studio. Changed layers have their rings there already; it follows page by page. */
 const panel = (canvas) => ({
   el: () => canvas.el,
-  rects(app, place) {
-    if (place.doc.office?.kind !== "slides") return [];
-    const { slides } = place.doc.office.model;
-    const s = office.slides.slideOf(place);
-    if (!s || slides.indexOf(s) !== canvas.index()) return [];
-    return s.elements.filter((e) => place.ids.includes(e.id)).map((e) => canvas.toWindow(e));
-  },
+  rects: (app, place) => canvas.marks(place.ids || []).map((b) => canvas.toWindow(b)),
   async reveal(app, place) {
     const { office: o } = place.doc;
     if (!o) {
@@ -221,7 +215,7 @@ const panel = (canvas) => ({
       const { sortedPages } = await import("../../office/board/model.js");
       const id = place.ids?.map((x) => o.model.elements[x]?.page || x).find((x) => o.model.pages.some((p) => p.id === x));
       canvas.showIndex(sortedPages(o.model).findIndex((p) => p.id === id));
-    }
+    } else await canvas.showObjects(place.ids || []);
   },
 });
 

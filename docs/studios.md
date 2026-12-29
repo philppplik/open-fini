@@ -404,6 +404,8 @@ The studios are defined in `app/src/studios/registry.js`. A new studio is one ca
 (`systemIcon` uses a Shoelace icon instead of an `assets/icons` glyph). The header, More menu, Studio menu, `studio.<id>`
 commands, welcome cards, New document dialog and Alt+N shortcuts are all derived from it.
 
+The Canvas panel of the Vibe Studio needs a picture of its documents: add a view in `ui/vibe/canvas-views.js`.
+
 The header shows the studios you pick (preference `visibleStudios`, default Vector, Pixel, Layout, Code, Vibe; any number,
 at least one). When the window is too narrow, the rightmost ones move into **More** one by one (`ui/header-fit.js`), never
 the active one. Every other registered studio is in the **More** menu; opening one from there shows it in place of the More label until you pick
