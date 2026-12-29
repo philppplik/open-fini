@@ -63,8 +63,8 @@ function convertFill(cur, type, fallback = "#7c6df2") {
 }
 
 /** Fill/stroke-paint editor. */
-function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app = null }) {
-  const types = fixIcons(FILL_TYPES.filter((t) => (allowNone || t.value !== "none") && (allowMesh || t.value !== "mesh")));
+function paintEditor({ label, get, set, allowNone = true, allowMesh = false, app = null, control = "" }) {
+  const types = fixIcons(FILL_TYPES.filter((t) => (allowNone || t.value !== "none") && (allowMesh || t.value !== "mesh")).map((t) => (control ? { ...t, control: `${control}.${t.value}` } : t)));
   const body = h("div.of-paint__body");
   let current = get();
   let seg;
@@ -201,6 +201,7 @@ export function createAppearancePanel(app) {
     if (n || forDefault) {
       const fillEd = paintEditor({
         label: "",
+        control: "fill",
         get: fillSrc,
         // mesh gradients fill shapes only (text would show the mean color)
         allowMesh: !forDefault && nodes.length > 0 && nodes.every(isShape),

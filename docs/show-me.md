@@ -21,15 +21,28 @@ the pointer does not glide.
 
 ## Prepared guides
 
-They work without AI and without a connection.
+They work without AI and without a connection. The dialog lists the guides for the studio that is open first; the others are below, under
+**In other studios**.
 
 | Guide | Studio |
 | --- | --- |
-| Cut somebody out of a photo | Pixel |
-| Round the corners of a rectangle | Vector |
-| Add a page number | Layout |
-| Add up a column | Sheet |
-| Cut a clip in two | Scene |
+| Where is what? (a short tour: tools, panels, undo, zoom) | every studio |
+| Write text, change the size, align objects, insert a picture | Vector, Pixel, Layout |
+| Change the color of a shape | Vector, Layout |
+| Export, save, work on it with others | everywhere |
+| Which drawing tool for what? How do the gradients differ? Round the corners of a rectangle | Vector |
+| Crop a picture, cut somebody out of a photo | Pixel |
+| Insert a table, add a page number | Layout |
+| Add up a column, make a chart from numbers | Sheet |
+| Add a slide and present | Slides |
+| Set keyframes in a film, add music, cut a clip in two | Scene |
+| Set keyframes in a 3D scene | World |
+
+**Which tool for what** is a comparison, not a path: the card goes from tool to tool on the real toolbar and says in one sentence what each
+is for. **Next** and **Back** turn the pages; nothing has to be clicked.
+
+Which guides exist is our estimate of what people need most. OpenFini collects no usage data. If a question has no guide,
+please open an issue.
 
 ## For developers
 
@@ -46,7 +59,11 @@ The card and the ring come from `ui/coach.js`, which the tours use too.
 
 A step names a control, never a place on the screen: `cmd:select.subject`, `tool:rect`, `panel:layers`, `studio:pixel`,
 `field:Corner radius`, `control:layer.mask` (`data-control` in the interface) or `area:canvas`. `done(app)` says whether the step has
-happened; without it, running the command or pressing the control counts.
+happened; without it, running the command or pressing the control counts. A step with `look: true` only shows its control and
+waits for **Next**; several of them make a comparison. A guide with `tour` ends in that tour of `ui/tour-steps.js`.
+
+To add a guide, add an entry to `guides.js`. The journey `show-me-every-guide` opens every guide in its studio and fails when a control
+is missing.
 
 `show_me {question, steps?}` needs only the question. A prepared guide comes first, then the steps the model sent, then a control whose
 name has all the words of the question. Steps whose control does not exist are left out, and the answer says so. When nothing fits,

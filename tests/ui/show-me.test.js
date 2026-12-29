@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GUIDES, guideFor, numbersAbove } from "../../app/src/ui/guide/guides.js";
+import { GUIDES, guideFor, keysIn, numbersAbove } from "../../app/src/ui/guide/guides.js";
 import { nextStep } from "../../app/src/ui/guide/show.js";
 import { answerFor } from "../../app/src/ui/guide/ask.js";
 
@@ -13,7 +13,7 @@ const ASKED = {
   sum: ["How do I add up a column?", "sum of these numbers", "total below the list", "Wie rechne ich die Zahlen zusammen?", "Summe unten", "Spalte addieren"],
   "cut-clip": ["How do I split a clip?", "cut the video in two", "Wie schneide ich einen Clip?", "Video teilen", "Clip zerschneiden"],
 };
-const OTHERS = ["How do I export a PDF?", "What is the price?", "Wie ändere ich die Schrift?", "Make the background blue", "Mach den Hintergrund blau", "Wie drehe ich ein Bild?", "Add a page", "Neue Seite", "cut and paste", "Wie füge ich ein Video ein?", "a round table", "eine runde Form zeichnen", "Print the document"];
+const OTHERS = ["What is the price?", "Wie ändere ich die Schriftart?", "Make the background blue", "Mach den Hintergrund blau", "Wie drehe ich ein Bild?", "Add a page", "Neue Seite", "cut and paste", "Wie füge ich ein Video ein?", "a round table", "eine runde Form zeichnen", "Print the document"];
 
 test("everyday questions in English and German find their guide, others find none", () => {
   for (const [id, list] of Object.entries(ASKED)) for (const q of list) assert.equal(guideFor(q)?.id, id, q);
@@ -24,7 +24,7 @@ test("every guide says what is needed first, and every step has a control and a 
   for (const g of GUIDES) {
     assert.ok(g.after && g.after !== g.title, `${g.id} says what comes next`);
     assert.ok(g.title && g.need.control && g.need.say && typeof g.here === "function", g.id);
-    for (const s of g.steps) assert.ok(s.control && s.say && (s.done || /^cmd:/.test(s.control)), g.id);
+    for (const s of g.steps) assert.ok(s.control && s.say && (s.done || s.look || /^cmd:/.test(s.control)), g.id);
   }
 });
 
@@ -64,4 +64,45 @@ test("steps of a model: controls that do not exist are left out and named; witho
   assert.deepEqual(r.guide.steps.map((s) => s.control), ["cmd:file.save"]);
   assert.deepEqual(r.dropped, ["cmd:magic.wand", "nonsense"]);
   assert.equal(answerFor(app, { question: "How do I cut somebody out?", steps: [{ control: "cmd:file.save" }] }).guide.id, "cut-out", "a prepared guide comes first");
+});
+
+test("the most used questions find the right guide and not a similar one", () => {
+  const asked = {
+    "vector-tools": ["Which vector tools are there?", "Welche Vektorwerkzeuge gibt es?", "Which tool should I use for drawing? pen tool"],
+    gradients: ["How do the gradient tools work?", "Wie funktionieren die verschiedenen Verläufe?", "Farbverlauf"],
+    "scene-keyframes": ["How do I set keyframes?", "Wie setze ich Keyframes?", "animate a title"],
+    "world-keyframes": ["keyframes in World", "Wie animiere ich in 3D?", "Keyframes in der World setzen"],
+    crop: ["How do I crop a picture?", "Bild zuschneiden"],
+    resize: ["make the image smaller", "Bild verkleinern", "Größe vom Bild ändern"],
+    text: ["add text", "Wie schreibe ich einen Text?"],
+    color: ["How do I change the color?", "Farbe ändern"],
+    align: ["align two objects", "Objekte ausrichten"],
+    "insert-picture": ["insert a picture", "Wie füge ich ein Bild ein?"],
+    export: ["How do I export a PDF?", "Als PDF speichern", "Video exportieren"],
+    save: ["How do I save?", "Datei speichern"],
+    share: ["work together with others", "Wie teile ich ein Dokument?", "Dokument teilen"],
+    music: ["add music to my video", "Musik einfügen"],
+    table: ["insert a table", "Tabelle einfügen"],
+    chart: ["make a chart", "Diagramm erstellen"],
+    slides: ["add a slide", "Präsentation starten", "neue Folie"],
+  };
+  for (const [id, list] of Object.entries(asked)) for (const q of list) assert.equal(guideFor(q)?.id, id, q);
+  for (const q of ["table of contents", "animate", "What is the price?", "Wie spät ist es?", "Druck die Seite"]) assert.equal(guideFor(q), null, q);
+});
+
+test("Where is what: the studio that is named, else the one that is open", () => {
+  const app = { doc: {}, studio: "pixel" };
+  assert.equal(guideFor("Where is what?", app).tour, "pixel");
+  assert.equal(guideFor("Wo ist was in Vector?", app).tour, "vector");
+  assert.equal(guideFor("Where is what?"), null, "nothing is open and no studio named");
+});
+
+test("a comparison goes on only when the person says so", () => {
+  const steps = [{ look: true }, { look: true }];
+  assert.equal(nextStep(steps, 0, {}, [], new Set()), 0);
+  assert.equal(nextStep(steps, 0, {}, [], new Set([0])), 1);
+});
+
+test("keyframes are counted wherever they are", () => {
+  assert.equal(keysIn({ x: { kf: [{ t: 0 }, { t: 1 }] }, y: 3, fx: [{ p: { a: { kf: [{ t: 0 }] } } }] }), 3);
 });

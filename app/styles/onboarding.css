@@ -23,6 +23,7 @@
 .of-coach__body { margin: 0 0 12px; font-size: var(--of-fs-md); line-height: 1.5; color: var(--of-text-dim); }
 .of-coach.is-guide { width: min(300px, calc(100vw - 16px)); }
 .of-coach.is-guide .of-coach__title { margin: 0; font-size: var(--of-fs-md); }
+.of-coach__nav [hidden], .of-coach__foot [hidden] { display: none; }
 .of-coach.is-guide .of-coach__body { color: var(--of-text); }
 .of-guidelist { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .of-guidelist__item { padding: 8px 10px; border-radius: var(--of-radius-card); text-align: left; color: var(--of-text); background: var(--of-bg-panel); }
