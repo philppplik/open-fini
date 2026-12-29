@@ -83,8 +83,21 @@ export function handleDisk(root, { all = false } = {}) {
           rules.set(`${prefix}.gitignore`, await (await own[1].getFile()).text());
           ignored = createIgnore((p) => rules.get(p) ?? null, rules.keys());
         }
+        // the size and time of 32 files at once: one after the other took seconds in a folder with thousands
+        const ahead = new Map();
+        const fileOf = (name, h, i) => {
+          if (!ahead.has(name)) {
+            for (const [n, x] of [[name, h], ...entries.slice(i + 1, i + 32)]) {
+              if (x.kind !== "file" || ahead.has(n)) continue;
+              const p = x.getFile().catch(missing); // deleted while we look
+              p.catch(() => {}); // the walk may stop before it gets there
+              ahead.set(n, p);
+            }
+          }
+          return ahead.get(name);
+        };
         let n = 0;
-        for (const [name, h] of entries) {
+        for (const [i, [name, h]] of entries.entries()) {
           const path = prefix + name;
           if (h.kind === "directory") {
             if (VCS.test(name)) continue;
@@ -100,7 +113,7 @@ export function handleDisk(root, { all = false } = {}) {
               out.truncated = true;
               return n;
             }
-            const file = await h.getFile().catch(missing); // deleted while we look
+            const file = await fileOf(name, h, i);
             if (!file) continue;
             out.files.push([path, file.size, stampOf(file)]);
             n++;

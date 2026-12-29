@@ -4,6 +4,7 @@
 // `say` goes back to the model as a "[Vibe check]" message and the run continues; `end` is a reason of run-status.js.
 import { CHECK_MARK } from "./chat-ops.js";
 import { openPoints } from "./ledger.js";
+import { asksForChange, claimsChange } from "./claims.js";
 
 export const LIMITS = { cut: 3, announce: 2, idle: 2, verify: 2 };
 
@@ -32,8 +33,9 @@ export const asksUser = (text) => /\?\s*[)"”»*_]*\s*$/.test(String(text || ""
  * @param {object} s
  * @param {string} s.text @param {boolean} [s.truncated]
  * @param {object} [s.ledger] @param {string} [s.request]
- * @param {{changes:number, sinceLook:number, calls:number}} s.stats changes: calls that changed something; sinceLook: those
+ * @param {{changes:number, sinceLook:number, calls:number, effects?:number}} s.stats changes: calls that changed something; sinceLook: those
  *   after the last look at the result
+ * effects: successful calls that can have left something behind; without the number nothing is said about claims
  * @param {object} s.memo counters of this run, kept by the caller ({} at the start)
  * @param {boolean} [s.canList] the model has the tool task_ledger
  * @param {boolean} [s.through] level "Work through"
@@ -58,6 +60,10 @@ export function judge({ text, truncated, ledger, request, stats, memo, canList =
     return { end: points.some((p) => p.status === "blocked") ? "incomplete" : "complete" };
   }
   if (announcesWork(text) && count("announce") <= LIMITS.announce) return say("announce", "You announced the next step but called no tool. Do it now. When everything the user asked for is there, say so in one or two sentences.");
+  if (stats.effects === 0 && claimsChange(request, text)) {
+    if (count("claim") <= 1) return say("claim", "Your answer says that something was changed, but nothing has changed in this run: no call did it. Do it now with the tools, or say plainly that it is not done and why.");
+    if (asksForChange(request)) return { end: "incomplete" };
+  }
   if (canList && stats.calls > 0 && !asksUser(text) && isBigJob(request) && count("list") <= 1) {
     return { ...say("list", `Before you finish: this was a larger request. Read it again, write what must be true at the end as points with task_ledger, look at the real result with ${look}, and mark only the points that hold. Then do what is missing.\n\nThe request: ${String(request).slice(0, 3000)}`), facts: true };
   }

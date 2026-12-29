@@ -221,7 +221,7 @@ export function mountScene(host, doc, app) {
     }),
     h("span.of-scene-strip__sep"),
     snapBtn,
-    ibtn("layout-split", "Split at playhead (Ctrl+K)", () => api.splitAtPlayhead()),
+    ibtn("layout-split", "Split at playhead (Ctrl+K)", () => api.splitAtPlayhead(), { "data-control": "scene.split" }),
     ibtn("trash", "Delete (Delete; Shift+Delete closes the gap)", () => api.deleteSelection()),
     ibtn("bookmark-plus", "Add marker (M)", () => api.addMarker(), { "data-control": "scene.marker" }),
     h("span.of-scene-strip__sep"),
@@ -557,6 +557,7 @@ export function mountScene(host, doc, app) {
     fit: () => timeline.fit(),
 
     // --------------------------------------------------------------------------- editing
+    get time() { return state.t; }, // the playhead, in seconds
     selection: () => [...state.sel].filter((id) => model().clips[id]),
     /** The one clip the panels and the viewer edit: the selected clip, or the picture of a linked pair. */
     primary() {

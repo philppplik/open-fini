@@ -56,6 +56,7 @@ const BUILTIN = {
       "zoom",
     ],
     top: ["color", "brush", "adjustments", "transform"],
+    shares: [0.66, 0.34], // of the height: the graphs of Adjust need room
     bottom: ["layers", "assets", "history", "histogram", "info", "navigator", "comments"],
     closed: ["assets"],
   },

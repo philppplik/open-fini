@@ -1,7 +1,7 @@
 // Settings: one dialog for every studio. A sidebar of sections on the left, the open section on the right.
 // The schema below drives the controls; every entry maps to a real preference (core/app.js defaultPrefs).
 import { h, empty, formatBytes } from "../core/util.js";
-import { openDialog, confirmDialog, shortcutsContent } from "./dialogs.js";
+import { isDialogOpen, openDialog, confirmDialog, shortcutsContent } from "./dialogs.js";
 import { segmented, numField, button } from "./controls.js";
 import { iconEl } from "./toolbox.js";
 import { ACCENTS } from "./appearance.js";
@@ -505,7 +505,7 @@ const readNav = () => {
  */
 export function settingsDialog(app, sectionId = null, { tab = null, find = null } = {}) {
   // a link inside the open dialog moves it instead of opening a second one
-  if (shown?.root.isConnected && shown.root.closest("sl-dialog")?.open) return shown.go(sectionId, tab, find);
+  if (shown && isDialogOpen("settings")) return shown.go(sectionId, tab, find);
   const pages = settingsPages(settingsSections(app));
   const saved = readNav();
   let current = (resolvePage(pages, sectionId, tab) || (sectionId ? null : resolvePage(pages, saved.page)) || resolvePage(pages, "general") || pages[0]).id;
@@ -759,6 +759,6 @@ export function settingsDialog(app, sectionId = null, { tab = null, find = null 
   const done = h("sl-button", { variant: "primary", size: "medium" }, t("Done"));
   done.addEventListener("click", () => closeDlg());
   root.append(h("div.of-set__main", body, h("div.of-set__foot", done)), closeBtn);
-  ({ close: closeDlg } = openDialog({ title: t("Settings"), body: root, width: 980, cls: "of-settings", noHeader: true }));
+  ({ close: closeDlg } = openDialog({ key: "settings", title: t("Settings"), body: root, width: 980, cls: "of-settings", noHeader: true }));
   if (find) locate(find);
 }
