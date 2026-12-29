@@ -1,7 +1,7 @@
 # Settings and the application menu
 
 Click the **OpenFini** logo in the header (or press `Mod+,`) for the application menu: *About*, *Settings…*,
-*Save All*, *Open Folder…*, *Keyboard Shortcuts*, *Documentation* and *Report an Issue…*.
+*Save All*, *Close All*, *Open Folder…*, *Keyboard Shortcuts*, *Documentation* and *Report an Issue…*.
 
 *Settings…* opens one dialog for **every studio**: a sidebar of sections on the left, the open section on the right,
 and a search box that lists single settings from every section; a click or Enter opens the page and highlights the setting. The sidebar groups the sections under headings (App, Studios and tools, AI, Collaboration and privacy, Advanced; `app/src/ui/settings-nav.js`); the list scrolls inside the sidebar (the search box stays pinned on top) and the content pane scrolls separately. *Code studio*, *Artificial intelligence* and *Security and privacy* open into pages; the section of the current page is open, and page and open sections are remembered on this device. One Tab reaches the list, the arrow keys move in it, right and left open and close a section. On narrow windows the list comes first and *All settings* leads back from a page. Changes apply immediately and are stored on this
