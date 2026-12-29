@@ -3,6 +3,8 @@
 //   path(from, to, ms) → { ms, points: [[x, y], …] }      a gentle curve, slow at both ends
 //   sweep(rects) → [[x, y], …]                          the way over the things of one step, in reading order
 //   pointAt(path, ms) → [x, y]                          where it is after `ms`
+//   trail(path) → [{ at: [x, y], angle, length, start, end }, …]     the pieces of the way it leaves behind, each with its time
+//   frameOf(rects, area) → { left, top, width, height } | null         the soft frame around what it works on
 //   labelAt([x, y], [w, h], area, win) → [dx, dy]       offset of the words from the tip, inside of the area
 const STEPS = 24;
 const FAR = 900; // px: farther than this it jumps
@@ -45,6 +47,29 @@ export function pointAt({ ms, points }, at) {
   const f = Math.max(0, Math.min(1, ms ? at / ms : 1)) * (points.length - 1);
   const i = Math.min(points.length - 2, Math.floor(f));
   return [0, 1].map((a) => points[i][a] + (points[i + 1][a] - points[i][a]) * (f - i));
+}
+
+const PIECES = 12;
+const FADE = 130; // ms a piece stays
+/** Every piece appears when the arrow has passed it. Soon after the arrival all of them are gone. */
+export function trail({ ms, points }) {
+  const n = (points.length - 1) / PIECES;
+  return Array.from({ length: PIECES }, (_, i) => {
+    const [a, b] = [points[Math.round(i * n)], points[Math.round((i + 1) * n)]];
+    const start = (ms * Math.round((i + 0.5) * n)) / (points.length - 1);
+    return { at: a, angle: Math.atan2(b[1] - a[1], b[0] - a[0]), length: Math.hypot(b[0] - a[0], b[1] - a[1]), start, end: Math.min(start + FADE, ms + 70) };
+  }).filter((p) => p.length > 0.5);
+}
+
+const AWAY = 10; // px between a thing and the frame: a selection and its handles lie on the thing itself
+const INSIDE = 3; // a thing larger than the view: the frame runs along the edge of the view
+export function frameOf(rects, area) {
+  if (!rects.length || !area) return null;
+  const left = Math.max(Math.min(...rects.map((r) => r.left)) - AWAY, area.left + INSIDE);
+  const top = Math.max(Math.min(...rects.map((r) => r.top)) - AWAY, area.top + INSIDE);
+  const right = Math.min(Math.max(...rects.map((r) => r.left + r.width)) + AWAY, area.right - INSIDE);
+  const bottom = Math.min(Math.max(...rects.map((r) => r.top + r.height)) + AWAY, area.bottom - INSIDE);
+  return right - left > 8 && bottom - top > 8 ? { left: Math.round(left), top: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) } : null;
 }
 
 const EDGE = 6;
