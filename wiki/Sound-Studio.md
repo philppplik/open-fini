@@ -1,0 +1,16 @@
+# Sound Studio
+
+Make beats and songs with pads, a step grid, a timeline and a mixing desk. The studio is a preview: turn it on with
+*Settings ▸ Labs ▸ Sound Studio*.
+
+- **Start** from a song that already plays, from a beat, or by opening an MP3 or WAV file.
+- **Listen first:** the small play button next to a pattern or drum kit plays it in the tempo of your song.
+- **Beat to song:** *Make a Song from This* builds intro, verses, choruses and an end.
+- **Timeline:** move, trim, split, fade, crossfade, loop and automate, by mouse, touch or keyboard.
+- **Mixing desk:** faders, levels, mute, solo, effects, sends, buses and a limiter on the master.
+- **Recordings:** drop audio files where they should start.
+- **Export:** WAV, 16 or 24 bits.
+
+Recording from a microphone, a piano roll and MP3 export are not there yet.
+
+Full guide: [docs/sound-studio.md](https://github.com/philppplik/open-fini/blob/main/docs/sound-studio.md)
