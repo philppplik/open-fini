@@ -60,7 +60,7 @@ Undo restored the picture after every tool.
 
 ## Adjust panel
 
-The panel was built anew for 1.4.0-beta.4 (see the [guide](../pixel-histogram.md#the-adjust-panel)). The last column
+The panel was built anew for 1.4.0-beta.5 (see the [guide](../pixel-histogram.md#the-adjust-panel)). The last column
 says what was wrong before.
 
 | Part | Verdict | What was wrong |
