@@ -6,7 +6,6 @@ import { startTour, isTourActive, endTour, applicableSteps } from "./tour.js";
 import { TOURS } from "./tour-steps.js";
 import { WHATS_NEW, whatsNewFor, latestVersion } from "./whats-new.js";
 
-const STUDIO_TOURS = ["vector", "pixel", "layout", "code", "vibe"];
 let nudge = null;
 
 /** Automation (browser tests, WebDriver) and ?notour never get invitations. */
@@ -60,7 +59,7 @@ export async function runTour(app, key) {
 }
 
 /** The tour of the studio you are in (Help ▸ Take a studio tour). */
-export const runStudioTour = (app) => runTour(app, STUDIO_TOURS.includes(app.studio) ? app.studio : "welcome");
+export const runStudioTour = (app) => runTour(app, TOURS[app.studio] ? app.studio : "welcome");
 
 /** Forget which tours were seen so every invitation and What's new appear again. */
 export function resetTours(app) {

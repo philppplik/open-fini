@@ -73,7 +73,7 @@ export function button(label, onClick, { variant = "default", icon: ic, cls = ""
 export function segmented(options, value, onChange, { cls = "" } = {}) {
   const el = h("div.of-seg", { class: cls, role: "group" });
   const btns = options.map((o) => {
-    const b = h("button.of-seg__btn", { type: "button", "data-tip": t(o.label), "aria-label": t(o.label), "aria-pressed": String(o.value === value) }, o.icon ? h("sl-icon", { name: o.icon, library: o.lib }) : t(o.text || o.label));
+    const b = h("button.of-seg__btn", { type: "button", ...(o.control ? { "data-control": o.control } : {}), "data-tip": t(o.label), "aria-label": t(o.label), "aria-pressed": String(o.value === value) }, o.icon ? h("sl-icon", { name: o.icon, library: o.lib }) : t(o.text || o.label));
     b.addEventListener("click", () => {
       set(o.value);
       onChange(o.value);
