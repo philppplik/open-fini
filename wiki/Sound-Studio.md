@@ -14,3 +14,10 @@ Make beats and songs with pads, a step grid, a timeline and a mixing desk. The s
 Recording from a microphone, a piano roll and MP3 export are not there yet.
 
 Full guide: [docs/sound-studio.md](https://github.com/philppplik/open-fini/blob/main/docs/sound-studio.md)
+
+## See also
+
+- [[Studio Overview]]
+- [[Scene Studio]]
+- [[Command Line Tool]]
+- [[Keyboard Shortcuts]]

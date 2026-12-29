@@ -20,7 +20,7 @@ import { isTooLarge } from "../../platform/common.js";
 import { spanOf } from "./edits.js";
 import { drawTimeline } from "./draw.js";
 import { laneControl } from "./automation.js";
-import { trackColors } from "./tracks.js";
+import { clipName, trackColors } from "./tracks.js";
 import { waves } from "./wave.js";
 import { mountHeads } from "./heads.js";
 import { mountClipList } from "./list.js";
@@ -344,8 +344,6 @@ export function mountArrange(ws) {
     },
   };
 }
-
-export const clipName = (m, c) => c.name || m.patterns[c.pattern]?.name || m.sources[c.src]?.name || m.designs[c.design]?.name || "";
 
 const samePlaces = (a, m) => ["tempo", "sources", "start", "rate"].every((k) => a[k] === m[k]);
 

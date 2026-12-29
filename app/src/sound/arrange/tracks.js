@@ -28,6 +28,7 @@ export function trackColors(model) {
 
 export const chosenTracks = (ws) => ws.session.tracks.filter((id) => id !== MASTER && own(ws.model().tracks, id));
 export const trackName = (model, id) => (id === MASTER ? t("Master") : model.tracks[id]?.name || "");
+export const clipName = (m, c) => c.name || m.patterns[c.pattern]?.name || m.sources[c.src]?.name || m.designs[c.design]?.name || "";
 export const armed = (ws) => ws.session.arm || [];
 
 export const change = (ws, id, field, label) => (value) => ws.run({ op: "track.update", id, set: { [field]: value } }, label, { coalesce: `${id}.${field}` });

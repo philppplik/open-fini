@@ -8,8 +8,7 @@ import { MASTER, own } from "../../engine/sound/model.js";
 import { clipSpan } from "../../engine/sound/validate.js";
 import { formatClock } from "../../engine/sound/time.js";
 import { mountDevices } from "../mixer/devices.js";
-import { records, armTracks, armed, busesFor, change, muteTracks, sendToNewRoom, setSend, soloTracks, trackName } from "./tracks.js";
-import { clipName } from "./index.js";
+import { clipName, records, armTracks, armed, busesFor, change, muteTracks, sendToNewRoom, setSend, soloTracks, trackName } from "./tracks.js";
 
 const slide = (o) => sliderField({ ...o, onInput: o.set, onChange: o.set });
 const group = (title, ...content) => h("section.of-sound-details__group", h("h3", title), ...content);

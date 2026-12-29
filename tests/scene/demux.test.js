@@ -138,5 +138,6 @@ test("an ordinary MP4 from another program is read (H.264 and AAC, tests/fixture
   const { readFile } = await import("node:fs/promises");
   const t = demuxVideo(new Uint8Array(await readFile(new URL("../fixtures/media/clip.mp4", import.meta.url))), "video/mp4");
   assert.deepEqual([t.width, t.height, t.codec], [640, 360, "avc1.4d001e"]);
-  assert.ok(t.samples.length > 50 && t.samples[0].key && t.times.every((x, i) => !i || x > t.times[i - 1]));
+  // where the two pictures of this film meet, the encoder wrote two frames with the same time
+  assert.ok(t.samples.length > 50 && t.samples[0].key && t.times.every((x, i) => !i || x >= t.times[i - 1]));
 });

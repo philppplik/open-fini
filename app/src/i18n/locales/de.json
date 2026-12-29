@@ -13110,5 +13110,6 @@
   "Listen to {name}": "{name} anhören",
   "Record what you play on the pads and keys (Shift+R)": "Nimmt auf, was du auf Pads und Tasten spielst (Umschalt+R)",
   "Your song has {n} bars.": "Dein Song hat {n} Takte.",
-  "Stop the preview": "Anhören beenden"
+  "Stop the preview": "Anhören beenden",
+  "{lufs} LUFS": "{lufs} LUFS"
 }
