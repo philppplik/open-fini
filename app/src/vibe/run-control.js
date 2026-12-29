@@ -4,6 +4,7 @@
 import { t } from "../i18n/index.js";
 import { sleep } from "../ai/util.js";
 import { judge } from "./completion.js";
+import { unchanged } from "./claims.js";
 import { ledgerText, hasContent } from "./ledger.js";
 import { isFree, limitOf } from "./service-limits.js";
 
@@ -61,13 +62,14 @@ export class RunControl {
    * @param {string} o.request the words of the person @param {string} [o.look] tool that shows the result
    * @param {(items: object[]) => Promise<object[]>} o.deliver turns "now" messages into transcript messages
    * @param {() => Promise<string>} [o.facts] what a checking tool says about the document
+   * @param {boolean} [o.fresh] false: an earlier run goes on, so its changes are not known here
    * @param {() => boolean} [o.canList] @param {boolean} [o.quick] a small action without checks @param {string} [o.model]
    * @param {{promptPerM:number, completionPerM:number}|null} [o.prices] @param {boolean} [o.local]
    */
   constructor(o) {
     this.o = o;
     this.limits = limitsOf(o.settings);
-    this.stats = { changes: 0, sinceLook: 0, calls: 0 };
+    this.stats = { changes: 0, sinceLook: 0, calls: 0, tried: 0, effects: 0 }; // tried, effects: claims.js
     this.memo = {};
     this.usage = { input: 0, output: 0, cached: 0 };
     this.steps = 0;
@@ -88,10 +90,11 @@ export class RunControl {
     return p ? ((this.usage.input - this.usage.cached * 0.9) * p.promptPerM + this.usage.output * p.completionPerM) / 1e6 : null;
   }
 
-  /** Counts what the loop and the sub-agents report. `kindOf(name, input)`: "change", "look" or "". */
-  event(ev, kindOf = () => "") {
+  /** Counts what the loop and the sub-agents report. `kindOf(name, input)`: "change", "look" or "";
+   *  `effectOf(name, input)`: true for a call that can leave something behind. */
+  event(ev, kindOf = () => "", effectOf = () => true) {
     if (ev.type === "agent_event") {
-      if (["usage", "tool_start", "tool_end"].includes(ev.ev?.type)) this.event(ev.ev, kindOf);
+      if (["usage", "tool_start", "tool_end"].includes(ev.ev?.type)) this.event(ev.ev, kindOf, effectOf);
       return;
     }
     if (ev.type === "usage") {
@@ -101,9 +104,12 @@ export class RunControl {
       this.o.status.progress({ tokens: this.tokens, cost: this.cost });
     } else if (ev.type === "tool_start") {
       this.stats.calls++;
-      this.kinds.set(ev.id, kindOf(ev.name, ev.input));
+      const effect = effectOf(ev.name, ev.input);
+      if (effect) this.stats.tried++;
+      this.kinds.set(ev.id, { kind: kindOf(ev.name, ev.input), effect });
     } else if (ev.type === "tool_end") {
-      const kind = ev.isError ? "" : this.kinds.get(ev.id);
+      const { kind, effect } = (!ev.isError && this.kinds.get(ev.id)) || {};
+      if (effect) this.stats.effects++;
       this.kinds.delete(ev.id);
       if (kind === "change") {
         this.stats.changes++;
@@ -161,6 +167,7 @@ export class RunControl {
 
   async #news() {
     const now = this.o.queue.takeNow();
+    if (now.length) this.mixed = true; // several requests in one run: which one an answer belongs to is not known
     return now.length ? this.o.deliver(now) : [];
   }
 
@@ -168,7 +175,9 @@ export class RunControl {
     const news = await this.#news();
     if (news.length) return { say: news };
     const s = this.o.settings;
-    const r = judge({ ...a, ledger: this.o.ledger(), request: this.o.quick ? "" : this.o.request, stats: this.stats, memo: this.memo, canList: !this.o.quick && this.o.canList?.() !== false, through: levelOf(s) === "through", look: this.o.look });
+    const one = this.o.fresh !== false && !this.mixed && !this.o.quick;
+    this.nothing = one && unchanged({ request: this.o.request, answer: a.text, tried: this.stats.tried });
+    const r = judge({ ...a, ledger: this.o.ledger(), request: this.o.quick ? "" : this.o.request, stats: one ? this.stats : { ...this.stats, effects: undefined }, memo: this.memo, canList: !this.o.quick && this.o.canList?.() !== false, through: levelOf(s) === "through", look: this.o.look });
     if (r.end) {
       this.reason = r.end;
       return { stop: r.end };
@@ -220,7 +229,7 @@ export class RunControl {
       complete: "",
       answered: "",
       question: t("Vibe needs an answer from you."),
-      incomplete: t("Some points are still open. Vibe did not get further by itself."),
+      incomplete: this.nothing ? t("Nothing was changed, although the answer says so.") : t("Some points are still open. Vibe did not get further by itself."),
       no_progress: t("Paused: the same step failed or repeated again and again."),
       stopped: t("Stopped."),
       error: explainError(error, info),

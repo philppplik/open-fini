@@ -39,7 +39,7 @@ export function createToolbox(app) {
     flyout = h("div.of-flyout");
     for (const id of reg) {
       const C = app.toolClasses.get(id);
-      const row = h("button.of-flyout__item", { type: "button", class: app.tool?.id === id ? "active" : "" }, iconEl(C.icon), h("span", t(C.label)), C.shortcut ? h("kbd", C.shortcut) : null);
+      const row = h("button.of-flyout__item", { type: "button", "data-tool": id, class: app.tool?.id === id ? "active" : "" }, iconEl(C.icon), h("span", t(C.label)), C.shortcut ? h("kbd", C.shortcut) : null);
       row.addEventListener("click", () => {
         lastInGroup.set(entry.group[0], id);
         app.setTool(id);
@@ -64,7 +64,7 @@ export function createToolbox(app) {
       const grouped = entry.group && entry.group.filter((g) => app.toolClasses.has(g)).length > 1;
       const btn = h(
         "button.of-tool",
-        { type: "button", class: app.tool?.id === id ? "active" : "", "data-tool": id, "data-tip": t(C.label), "data-shortcut": C.shortcut || undefined, "data-tip-pos": "right", "aria-label": t(C.label) },
+        { type: "button", class: app.tool?.id === id ? "active" : "", "data-tool": id, "data-group": grouped ? entry.group.join(" ") : undefined, "data-tip": t(C.label), "data-shortcut": C.shortcut || undefined, "data-tip-pos": "right", "aria-label": t(C.label) },
         iconEl(C.icon),
         grouped ? h("span.of-tool__tri") : null,
       );

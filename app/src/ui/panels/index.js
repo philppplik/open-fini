@@ -5,7 +5,7 @@ import { createTransformPanel } from "./transform.js";
 import { createColorPanel } from "./color.js";
 import { createHistoryPanel, createNavigatorPanel } from "./history.js";
 import { createTypePanel } from "./type.js";
-import { createBrushPanel, createAdjustmentsPanel } from "./pixel.js";
+import { createBrushPanel } from "./pixel.js";
 import { createPagesPanel, createStylesPanel } from "./layout.js";
 
 import { h } from "../../core/util.js";
@@ -84,7 +84,7 @@ export const PANELS = {
   navigator: { title: "Navigator", icon: "compass", create: createNavigatorPanel },
   type: { title: "Type", icon: "type", create: createTypePanel },
   brush: { title: "Brush", icon: "brush", create: createBrushPanel },
-  adjustments: { title: "Adjust", icon: "sliders", create: createAdjustmentsPanel },
+  adjustments: { title: "Adjust", icon: "sliders", create: lazyPanel(() => import("../adjust/panel.js").then((m) => m.createAdjustPanel)) },
   histogram: { title: "Histogram", icon: "bar-chart", create: lazyPanel(() => import("../histogram/panel.js").then((m) => m.createHistogramPanel)) },
   info: { title: "Info", icon: "info-circle", create: lazyPanel(() => import("../histogram/info.js").then((m) => m.createInfoPanel)) },
   style: { title: "Style", icon: "palette2", create: lazyPanel(() => import("../code/style-panel.js").then((m) => m.createStylePanel)) },

@@ -35,7 +35,7 @@ test("the assistant gets the reason as data and is told to stop", () => {
   assert.doesNotMatch(e.message, RAW);
   assert.doesNotMatch(e.forAssistant, /ACL/);
   assert.match(e.forAssistant, /Do not send this call again/);
-  assert.deepEqual(refusalIn(e.forAssistant), { code: "window", by: "openfini", app: "" });
+  assert.deepEqual(refusalIn(e.forAssistant), { code: "window", by: "openfini", app: "", cmd: "computer_input" });
   assert.equal(refusalText(refusalIn(e.forAssistant)).fix, "main");
   assert.equal(refusalIn('Refusal: {"code":"constructor"}'), null);
   assert.equal(refusalIn(new NativeRefusal(explain("Actions are coming too fast. Wait a moment, take a screenshot and continue.")).forAssistant), null);
@@ -58,73 +58,80 @@ test("what a second window may ask for", () => {
   assert.ok(mayAsk("computer_input", { ...click, confirmed: true }, null));
 });
 
-// ---- two windows: `window` is the one that acts at the moment
+// ---- two windows: `window` is the one that acts at the moment. The native side between them as in
+// src-tauri/src/native_door.rs: it adds the label of the asking window and passes answers back.
 
-const settle = () => new Promise((r) => setTimeout(r, 30));
-function windowAs(label, calls, open = ["main", "popout-1"]) {
+class Channel {
+  onmessage = () => {};
+}
+let main = null; // the channel the main window opened
+const waiting = new Map();
+function windowAs(label, calls) {
   globalThis.window = { __TAURI__: {
-    core: { invoke: async (cmd, args) => {
+    core: { Channel, invoke: async (cmd, args) => {
+      if (cmd === "native_door_ask" && label !== "main") {
+        if (!main) return void args.answers.onmessage({ type: "gone" });
+        const key = waiting.size + 1;
+        waiting.set(key, args.answers);
+        // messages between windows are copies, and the main window acts in its own page
+        const mine = globalThis.window;
+        globalThis.window = main.window;
+        return void main.questions.onmessage({ key, from: label, message: structuredClone(args.message) }).finally(() => (globalThis.window = mine));
+      }
       if (label !== "main") throw `Command ${cmd} not allowed by ACL`;
+      if (cmd === "native_door_open") return void (main = { questions: args.questions, window: globalThis.window });
+      if (cmd === "native_door_answer") return void waiting.get(args.key).onmessage(args.answer);
       calls.push([cmd, args]);
       if (cmd === "computer_cursor") throw "There is no computer use session.";
       return cmd === "computer_status" ? { supported: true, grant: null } : null;
     } },
     window: { getCurrentWindow: () => ({ label, setFocus: async () => calls.push(["focus"]) }) },
-    webviewWindow: { WebviewWindow: { getByLabel: async (l) => (open.includes(l) ? { label: l } : null) } },
   } };
 }
-let door = null;
 afterEach(() => {
-  door?.close();
-  door = null;
+  main = null;
+  waiting.clear();
   delete globalThis.window;
 });
 /** The main window with its door open; after that `window` is the second one. */
-function twoWindows(open) {
+async function twoWindows(label = "popout-1") {
   const calls = [];
   const events = [];
-  windowAs("main", calls, open);
-  const main = globalThis.window.__TAURI__;
-  door = serveDoor({ emit: (...a) => events.push(a) });
-  // the door reads `window` when it answers: in this one process it must find the main one
-  const handler = door.onmessage;
-  windowAs("popout-1", calls, open);
-  const second = globalThis.window.__TAURI__;
-  door.onmessage = async (ev) => {
-    globalThis.window = { __TAURI__: main };
-    const done = handler(ev);
-    await done;
-    globalThis.window = { __TAURI__: second };
-  };
+  windowAs("main", calls);
+  await serveDoor({ emit: (...a) => events.push(a) });
+  windowAs(label, calls);
   return { calls, events };
 }
 
 test("a second window asks the main window", async () => {
-  const { calls } = twoWindows();
+  const { calls } = await twoWindows();
   assert.equal(isMainWindow(), false);
   assert.deepEqual(await nativeCall("computer_status"), { supported: true, grant: null });
   assert.deepEqual(calls, [["computer_status", {}]]);
-  await settle();
   await assert.rejects(nativeCall("computer_cursor"), (e) => e.refusal.code === "no-session");
-  await settle();
   await assert.rejects(nativeCall("computer_policy_set", { deny: [], allow: [] }), (e) => e.refusal.code === "window");
   assert.ok(!calls.some(([c]) => c === "computer_policy_set"));
 });
 
 test("a second window opens the settings in the main window", async () => {
-  const { calls, events } = twoWindows();
+  const { calls, events } = await twoWindows();
   await openInMain("mcp");
   assert.deepEqual(calls, [["focus"]]);
   assert.deepEqual(events, [["dialog", { id: "preferences", section: "ai", tab: "mcp" }]]);
 });
 
-test("without a main window the text says so", { timeout: 9000 }, async () => {
+test("without a main window the text says so", async () => {
   windowAs("popout-1", []);
   await assert.rejects(nativeCall("computer_status"), (e) => e.refusal.code === "main-gone");
 });
 
-test("a window that does not exist gets no answer", { timeout: 9000 }, async () => {
-  const { calls } = twoWindows(["main"]);
-  await assert.rejects(nativeCall("computer_status"), (e) => e.refusal.code === "main-gone");
+test("only a second window gets an answer", async () => {
+  const { calls } = await twoWindows("panel-1");
+  await assert.rejects(nativeCall("computer_status"), (e) => e.refusal.code === "window");
   assert.deepEqual(calls, []);
+});
+
+test("no message of this kind travels between pages", () => {
+  const src = readFileSync(new URL("../../app/src/platform/native-door.js", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(src, /BroadcastChannel|localStorage|postMessage/);
 });

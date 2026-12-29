@@ -92,8 +92,9 @@ export function createWindowControls({ isDesktop, os, tauri }) {
     /**
      * Intercepts the window's close request (the system close button, Alt+F4, Cmd+Q on macOS, the app's own close
      * button). `confirm()` resolves true when closing is fine; otherwise the window stays open.
+     * `harmless()`: nothing is unsaved, so a window whose question fails closes all the same.
      */
-    async installCloseGuard(confirm) {
+    async installCloseGuard(confirm, harmless) {
       const w = current();
       if (!w || typeof w.onCloseRequested !== "function") return () => {};
       try {
@@ -104,6 +105,7 @@ export function createWindowControls({ isDesktop, os, tauri }) {
             ok = await confirm();
           } catch (err) {
             console.warn("OpenFini: close confirmation failed", err);
+            ok = harmless?.() === true;
           }
           if (ok) await call("destroy");
         });

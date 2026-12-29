@@ -27,7 +27,7 @@ export class RunStatus {
   }
 
   #reset() {
-    Object.assign(this, { runId: null, state: "idle", since: this.now(), tools: new Map(), agents: new Map(), steps: 0, tokens: 0, cost: null, points: { done: 0, total: 0 }, limits: {}, started: 0, ended: 0, paused: 0, person: 0, personAt: 0, times: { wait: 0, first: 0, rest: 0, limited: 0 }, short: null, who: null, asked: 0, loading: false, reason: null, message: "", detail: {} });
+    Object.assign(this, { runId: null, state: "idle", since: this.now(), tools: new Map(), agents: new Map(), steps: 0, tokens: 0, cost: null, points: { done: 0, total: 0 }, limits: {}, started: 0, ended: 0, paused: 0, person: 0, personAt: 0, times: { wait: 0, first: 0, rest: 0, limited: 0 }, short: null, who: null, asked: 0, loading: false, reason: null, message: "", nothing: false, detail: {} });
     this.waits.clear();
   }
 
@@ -132,14 +132,15 @@ export class RunStatus {
     }
   }
 
-  finish(reason, { message = "" } = {}) {
+  /** `nothing`: a change was asked for and none was made; the interface says so in one calm line. */
+  finish(reason, { message = "", nothing = false } = {}) {
     if (!this.runId || this.ended) return;
     if (this.waits.size) this.paused += this.now() - this.pausedAt;
     if (this.#asks()) this.person += this.now() - this.personAt;
     this.short = null;
     this.waits.clear();
     this.tools.clear();
-    Object.assign(this, { state: reason === "stopped" ? "stopped" : "done", since: this.now(), ended: this.now(), reason, message, detail: {} });
+    Object.assign(this, { state: reason === "stopped" ? "stopped" : "done", since: this.now(), ended: this.now(), reason, message, nothing, detail: {} });
     this.#changed();
   }
 
@@ -174,6 +175,7 @@ export class RunStatus {
       ...(wait ? wait.extra : this.detail),
       agents,
       waitsFor: state === "thinking" && this.asked && this.who ? { ...this.who, since: this.asked, loading: this.loading } : null,
+      nothing: this.nothing,
       progress: { steps: this.steps, ms: this.activeMs(), tokens: this.tokens, cost: this.cost, done: this.points.done, total: this.points.total, limits: this.limits },
       spent: this.spent(),
       reason: this.reason,

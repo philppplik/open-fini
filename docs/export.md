@@ -5,6 +5,19 @@ studios. Its **Image & PDF** tab is generated from one declarative options schem
 **Publish** tabs are unchanged. Office documents (word processor, spreadsheet, presentation, whiteboard) have their own
 export dialogs ([office-suite.md](office-suite.md)).
 
+## Export asks first
+
+A rule for every studio and every way in (menu, header button, shortcut, panel, context menu): **nothing is rendered or saved before
+the person has seen the settings and pressed the confirming button.** The window shows the format, what is exported, its size or
+quality where the format has one, and the file name. Then comes the place, and then the work with progress and *Cancel*.
+
+* Vector, Pixel, Layout, Scene, Sound and Office have windows with settings of their own. Everything else uses `askExport` in
+  `app/src/ui/export-ask.js`.
+* The assistant, `ofini` and extensions call the exporters directly: they have no window, and their own rules for permission.
+* Scene, Vector, Pixel and Layout ask for the place when the file is ready, not before.
+* `tests/journeys/export-asks.journey.mjs` opens the export of every studio and fails when something is saved before the click. A new
+  studio is added there.
+
 ## Design
 
 | Module | Role |

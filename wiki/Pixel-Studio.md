@@ -26,7 +26,7 @@ Colors: `X` swaps foreground and background, `D` resets them. `Alt+Backspace` fi
 
 ## Selections
 
-The Select menu has All, Deselect, Reselect, Invert (`Mod+Shift+I`), Feather, Grow, Shrink, Border, Smooth, Color Range, and selection to layer, layer mask or curves. The status bar reports the number of selected pixels.
+**Move** (`V`) moves the selected pixels, with `Alt` it leaves a copy. With a selection tool, drag the outline or nudge it with the arrow keys. The Select menu has All, Deselect, Reselect, Invert (`Mod+Shift+I`), Feather, Grow, Shrink, Border, Smooth, Color Range, and selection to layer, layer mask or curves. The status bar reports the number of selected pixels.
 
 ## Layers
 
@@ -34,12 +34,14 @@ New pixel layer (`Mod+Shift+N`), groups, layer masks (paint on them or build fro
 
 ## Adjustments and filters
 
+The **Adjust** panel shows the histogram, a search, what is *On this picture* already, and a short list by task: Light, Color, Detail and Effects. Click an entry to open it; **Back** without a change takes it off again. Double-click an adjustment in the Layers panel to open its controls.
+
 Adjustments and live filters are **non-destructive layers**: reorder, mask, hide and re-edit them.
 
 - **Adjustments (18):** levels, curves, HSL, white balance, selective color, gradient map and more.
 - **Live filters (22):** Gaussian, motion, radial and zoom blur, unsharp mask, clarity, noise, halftone, oil paint, tilt-shift and more.
 - **Develop** (exposure, shadows and highlights, contrast, clarity, vibrance) and **Tone Mapping** work on decoded 8-bit images; there is no RAW decoding.
-- *Apply to the selected layer only* in the Adjust panel nests an adjustment under one layer instead of affecting everything below.
+- *Only the layer below* in the Adjust panel nests an adjustment under one layer instead of affecting everything below.
 
 Every adjustment layer has Enabled, Opacity, Hold to compare, a mask button, Reset and Apply to layer, plus a small before/after histogram.
 

@@ -132,7 +132,7 @@ function intersectRect(a, b) {
  */
 export function drawDisplayList(ctx, dl, o) {
   const base = o.base || IDENT;
-  const st = { pool: o.pool, region: o.region || { x: 0, y: 0, w: ctx.canvas.width, h: ctx.canvas.height }, scale: scaleOf(base), draft: !!o.draft, fastAdjust: !!o.fastAdjust };
+  const st = { pool: o.pool, region: o.region || { x: 0, y: 0, w: ctx.canvas.width, h: ctx.canvas.height }, scale: scaleOf(base), draft: !!o.draft, fastAdjust: !!o.fastAdjust, swap: o.swap };
   // where the picture begins (ctx pixels) and its width (page pixels): grain and dots of adjustments keep their place
   st.field = { x: base[4], y: base[5], w: dl.width || st.region.w / st.scale };
   drawItems(ctx, dl.items, base, st);
@@ -180,7 +180,7 @@ function drawItem(ctx, it, base, st) {
       break;
     }
     case "image": {
-      const src = it.img.source;
+      const src = st.swap?.source === it.img.source ? st.swap.shown : it.img.source; // swap: what a tool shows while it works
       if (!src) break;
       setT(ctx, base, it.m);
       const crisp = it.img.pixel && st.scale * (it.m[0] || 1) > 3;

@@ -372,16 +372,42 @@ export function getStoryLayout(doc, node, pageNo = 1) {
   return { ...out, index: frames.indexOf(node) };
 }
 
-function textItems(node, ctx) {
-  const lay = getStoryLayout(ctx.doc, node, ctx.pageNo || 1);
-  if (!lay || lay.index < 0) return [];
-  const fr = lay.result.frames[lay.index];
-  if (!fr) return [];
-  const artistic = node.w == null;
-  const w = artistic ? lay.result.artisticWidth || 0 : node.w;
-  const h = artistic || node.h == null ? fr.usedHeight : node.h;
-  node._bounds = { x: 0, y: 0, w, h };
+/** Lays a text out and keeps its real size on the node; whoever asked for the size before the layout asks again. */
+function placeText(doc, node, pageNo) {
+  const lay = getStoryLayout(doc, node, pageNo);
+  const fr = lay && lay.index >= 0 ? lay.result.frames[lay.index] : null;
+  if (!fr) return null;
+  const w = node.w == null ? lay.result.artisticWidth || 0 : node.w;
+  const h = node.w == null || node.h == null ? fr.usedHeight : node.h;
+  const old = node._bounds;
+  if (!old || old.w !== w || old.h !== h) {
+    node._bounds = { x: 0, y: 0, w, h };
+    invalidateBounds(node);
+  }
   node._overflow = !!fr.overflow;
+  return fr;
+}
+
+/**
+ * Gives every text in `nodes` (and inside them) its real size without painting. Texts get their size when they are
+ * painted; tools that place things ask earlier, often in the same step that made the text.
+ */
+export function measureTexts(doc, nodes) {
+  for (const n of nodes) {
+    if (n.type === "text") {
+      try {
+        placeText(doc, n, 1);
+      } catch {
+        /* a host without fonts: the size stays unknown */
+      }
+    }
+    if (n.children?.length) measureTexts(doc, n.children);
+  }
+}
+
+function textItems(node, ctx) {
+  const fr = placeText(ctx.doc, node, ctx.pageNo || 1);
+  if (!fr) return [];
   const boundsForPaint = node._bounds;
   const nodePaint = paintFrom(node.fill, boundsForPaint);
   const strokeSpec = node.stroke && node.stroke.width > 0 ? strokeFrom(node.stroke, boundsForPaint) : null;

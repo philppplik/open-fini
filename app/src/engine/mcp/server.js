@@ -51,6 +51,8 @@ import { STUDIO_LINE, studioScope } from "../../ai/studio-map.js";
 import { ERR, Handled, LATEST_PROTOCOL, LIMITS, PROTOCOL_VERSIONS, RpcError, SETTINGS_PATH, ToolError, isObj, randomId, toContent } from "./protocol.js";
 import { protoProvider } from "./providers/proto.js";
 import { suiteProvider } from "./providers/suite.js";
+import { callErrors, repairCall } from "../../ai/tool-args.js";
+import { validateSchema } from "../../core/json-schema.js";
 
 export { ERR, LATEST_PROTOCOL, LIMITS, PROTOCOL_VERSIONS, toContent };
 export { CATALOG, REPLY_COLOR, URI_SCHEME, countNodes, parseUri, replyNick } from "./providers/proto.js";
@@ -77,7 +79,7 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
   const turns = new Map(); // connection → { running, queue } of its tool calls
 
   function session(extra = {}) {
-    const s = { id: randomId(), initialized: false, client: { name: "", version: "" }, protocolVersion: LATEST_PROTOCOL, scope: null, decided: null, subs: new Map(), notify: null, listed: null, seen: new Map(), sets: new Set(), ...extra };
+    const s = { id: randomId(), initialized: false, client: { name: "", version: "" }, protocolVersion: LATEST_PROTOCOL, scope: null, decided: null, subs: new Map(), notify: null, listed: null, seen: new Map(), sets: new Set(), wrong: callErrors(), ...extra };
     sessions.add(s);
     return s;
   }
@@ -226,14 +228,26 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
     return null;
   }
 
+  /** Tells the model what was put right, after the answer itself, so that it sends the next call correctly. */
+  const withNotes = (result, notes) => (notes.length ? { ...result, content: [...result.content, { type: "text", text: `Note: OpenFini corrected this call: ${notes.slice(0, 8).join("; ")}. Send it right next time.` }] } : result);
+
   async function callTool(s, name, args) {
     const hit = findTool(name);
     if (!hit) throw new RpcError(ERR.PARAMS, `Unknown tool: ${name}`);
     const { p, t } = hit;
     await requireScope(s, t.entry.scope);
+    // values sent as text and the like, put right before anything is checked, asked or run
+    const notes = [];
+    try {
+      const r = p.repair ? p.repair(t, args) : repairCall({ name, inputSchema: t.schema, alwaysAsk: !!t.entry.comments }, args, { aim: true });
+      args = r.input;
+      notes.push(...r.notes);
+    } catch (err) {
+      return { content: [{ type: "text", text: String(err?.message || err) }], structuredContent: { ok: false, message: String(err?.message || err), code: "invalid_input", retry: true }, isError: true };
+    }
     if (!isObj(args)) args = {};
     const started = now();
-    const note = { name, scope: t.entry.scope }; // a provider that runs another tool names it here, for the log
+    const note = { name, scope: t.entry.scope, notes }; // a provider that runs another tool names it here, for the log
     let ok = false;
     let error = "";
     try {
@@ -241,6 +255,9 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
       if (bad.length) throw new ToolError(`Unknown argument${bad.length > 1 ? "s" : ""} ${bad.join(", ")} for ${name}. Arguments: ${Object.keys(t.schema.properties).join(", ") || "none"}.`, { code: "invalid_input" });
       const missing = t.schema.required.filter((k) => args[k] === undefined || args[k] === null);
       if (missing.length) throw new ToolError(`${name} needs ${missing.join(", ")}.`, { code: "invalid_input" });
+      const problems = validateSchema(args, t.schema, "input");
+      if (problems.length) throw new ToolError(s.wrong.text(name, args, t.schema, { problems }), { code: "invalid_input", retry: true });
+      s.wrong.ok(name);
       let out;
       if (p.guarded) out = await p.run(s, t, null, args, note);
       else {
@@ -260,10 +277,10 @@ export function createMcpServer({ host, version = "0.0.0", now = () => Date.now(
       if (out instanceof Handled) {
         ok = !out.result.isError;
         error = ok ? "" : out.result.content?.[0]?.text || "";
-        return out.result;
+        return withNotes(out.result, notes);
       }
       ok = true;
-      return toContent(out);
+      return withNotes(toContent(out), notes);
     } catch (err) {
       if (err instanceof RpcError && !p.guarded) throw err;
       error = String(err?.message || err);

@@ -6,9 +6,34 @@ import { tool, S, withPlainText } from "./helpers.js";
 import { commitOffice } from "../../core/office.js";
 import * as M from "../../office/slides/model.js";
 import * as A from "../../office/slides/anim.js";
+import { layoutText, LINE_HEIGHT } from "../../office/slides/render.js";
+import { measurer } from "../../core/fonts.js";
+import { freeSpot } from "../../engine/place/free-spot.js";
 
 const LAYOUT_IDS = M.LAYOUTS.map((l) => l.id);
 const PH = ["title", "subtitle", "body", "body2"];
+
+/** Where an element goes when the call gives no position: the usual spot, or beside what is already there. */
+function spotOn(deck, slide, a, want) {
+  if (a.x != null || a.y != null) return { x: a.x ?? want.x, y: a.y ?? want.y };
+  const area = { x: 0, y: 0, w: deck.size.w, h: deck.size.h };
+  const all = freeSpot(want, slide.elements, { area });
+  // a full slide: empty text placeholders below the title are not shown, so they may be covered
+  return all.free ? all : freeSpot(want, slide.elements.filter((e) => !e.ph || e.ph === "title" || e.text), { area });
+}
+
+/** Words that are higher than their box, which nobody sees in the numbers of the box. Empty when all is well. */
+function wordsFit(deck, slideId, id) {
+  const e = M.slideById(deck, slideId)?.elements.find((x) => x.id === id);
+  if (typeof e?.text !== "string" || !e.text.trim()) return {};
+  try {
+    const { lines } = layoutText(deck, e, (f, s) => measurer.measure(f, s));
+    const need = Math.ceil(lines.reduce((sum, l) => sum + l.size * LINE_HEIGHT, 0));
+    return need > e.h + 1 ? { tooHigh: `The words need ${need} px, the box is ${Math.round(e.h)} px high: make it larger, or the text smaller or shorter.` } : {};
+  } catch {
+    return {}; // a host without fonts
+  }
+}
 
 export function slidesTools(app, ctx = {}) {
   const deckDoc = () => {
@@ -89,14 +114,14 @@ export function slidesTools(app, ctx = {}) {
         const proto = M.layoutElements(M.LAYOUTS.find((l) => l.ph.some((p) => p[0] === role))?.id || "title-content", deck.size).find((e) => e.ph === role) || { type: "text", x: 60, y: 60, w: 400, h: 80 };
         const r = M.addElement(deck, s.id, { ...proto, ph: role, ...content });
         commit(doc, "Set Text", r.deck);
-        return { ok: true, element: r.id, added: true };
+        return { ok: true, element: r.id, added: true, ...wordsFit(r.deck, s.id, r.id) };
       }
       deck = M.updateElements(deck, s.id, [el.id], content);
       commit(doc, "Set Text", deck);
-      return { ok: true, element: el.id };
+      return { ok: true, element: el.id, ...wordsFit(deck, s.id, el.id) };
     }),
 
-    tool("slides_add_shape", "Adds a shape or a text box to a slide. shape \"textbox\" makes a text box without outline.", {
+    tool("slides_add_shape", "Adds a shape or a text box to a slide. shape \"textbox\" makes a text box without outline. Without x and y it goes to a free place. The answer says where it is and whether the words are higher than the box.", {
       slide: slideArg, shape: S.str("Shape", { enum: ["textbox", ...M.SHAPES] }), ...box,
       fill: S.str("Fill color #rrggbb (none for transparent)"), stroke: S.str("Outline color #rrggbb"), text: S.str("Text inside"),
       size: S.num("Font size in points"), color: S.str("Text color #rrggbb"), bold: S.bool("Bold text"), align: S.str("Text alignment", { enum: ["left", "center", "right"] }), rotation: S.num("Rotation in degrees, clockwise"),
@@ -106,9 +131,12 @@ export function slidesTools(app, ctx = {}) {
       const s = slideOf(deck, a.slide);
       const isText = a.shape === "textbox";
       const style = Object.fromEntries(Object.entries({ size: a.size, color: a.color, bold: a.bold, align: a.align ?? (isText ? undefined : "center"), valign: isText ? undefined : "middle" }).filter(([, v]) => v !== undefined));
-      const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: a.x ?? deck.size.w / 2 - 100, y: a.y ?? deck.size.h / 2 - 60, w: a.w ?? 200, h: a.h ?? (a.shape === "line" ? 0 : 120), rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), ...(await boxText(a.text || "")), style });
+      const w = a.w ?? 200;
+      const h = a.h ?? (a.shape === "line" ? 0 : 120);
+      const spot = spotOn(deck, s, a, { x: deck.size.w / 2 - 100, y: deck.size.h / 2 - 60, w, h });
+      const r = M.addElement(deck, s.id, { type: isText ? "text" : "shape", shape: isText ? undefined : a.shape, x: spot.x, y: spot.y, w, h, rot: a.rotation || 0, fill: a.fill === "none" ? null : a.fill ?? (isText ? null : deck.theme.accent), stroke: a.stroke ?? (isText ? null : undefined), ...(await boxText(a.text || "")), style });
       commit(doc, isText ? "Add Text Box" : "Add Shape", r.deck);
-      return { ok: true, element: r.id };
+      return { ok: true, element: r.id, x: spot.x, y: spot.y, w, h, ...(spot.free === false && { note: "No free place on the slide: it lies on other elements. Give x and y." }), ...wordsFit(r.deck, s.id, r.id) };
     }),
 
     tool("slides_add_image", "Adds a picture to a slide from a file attached in this chat (attachment name) or a data: URI (PNG, JPEG, GIF, SVG, WebP).", {

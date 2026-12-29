@@ -1,5 +1,6 @@
 /* Context menus (app/src/ui/context-menu/, showContextMenu in ui/menus.js). Theme-aware through the --of-* variables. */
 .of-ctxmenu > sl-menu { max-height: var(--of-ctx-max, 90vh); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); }
+.of-menunote { max-width: 300px; padding: 6px 14px; color: var(--of-text-dim); font-size: 12px; line-height: 1.45; white-space: normal; }
 .of-ctxmenu sl-menu-item.of-ctx-last::part(base) { font-weight: 600; }
 .of-ctx-lastbadge { margin-left: 18px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--of-accent) 16%, transparent); color: var(--of-accent); font-size: 10px; line-height: 16px; letter-spacing: 0.02em; }
 .of-ctxmenu sl-menu-item[disabled]::part(base) { opacity: 0.5; }
