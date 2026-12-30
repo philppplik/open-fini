@@ -100,6 +100,59 @@ export const journeys = [
       j.equal((await settled(j)).dock, set.dock, "the height set by hand is back");
     },
   },
+  ...[1028, 1280].map((width) => ({
+    name: `low-window-code-steps-${width}`,
+    timeout: 240000,
+    options: { studio: "code", view: { width, height: 900 }, prefs: { protectedMode: true } },
+    async run(j) {
+      await pageWithTerminal(j);
+      // a real xterm in the panel (a browser has no shell), with text, scrolled back and focused
+      await j.eval(async () => {
+        const { Terminal } = await import("/vendor/xterm/xterm.js");
+        await new Promise((ok) => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/vendor/xterm/xterm.css", onload: ok })));
+        const box = document.createElement("div");
+        document.querySelector(".of-dockhost--bottom .of-bottom__body--term").replaceChildren(box);
+        const term = (window.testTerm = new Terminal({ rows: 5, cols: 40, allowProposedApi: true }));
+        term.open(box);
+        await new Promise((ok) => term.write(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\r\n"), ok));
+        term.scrollToLine(20);
+        term.focus();
+        // what happens to the dock: `draws` new contents, `heights` every other height it gets
+        const seen = (window.seen = { draws: 0, heights: [], loops: 0 });
+        const host = document.querySelector(".of-dockhost--bottom");
+        const layout = document.querySelector(".of-layout");
+        new MutationObserver(() => seen.draws++).observe(host, { childList: true });
+        let last = layout.style.getPropertyValue("--of-dockb-h");
+        new MutationObserver(() => {
+          const now = layout.style.getPropertyValue("--of-dockb-h");
+          if (now !== last) seen.heights.push((last = now));
+        }).observe(layout, { attributes: true, attributeFilter: ["style"] });
+        window.addEventListener("error", (e) => /ResizeObserver/.test(e.message) && seen.loops++);
+      });
+      const term = () => ({ text: window.testTerm.buffer.active.getLine(59)?.translateToString(true), at: window.testTerm.buffer.active.viewportY, shown: document.querySelector(".of-dockhost--bottom .xterm-rows")?.textContent.includes("line 21"), focus: !!document.activeElement?.closest(".of-dockhost--bottom .xterm") });
+      const before = await j.eval(term);
+      j.equal([before.text, before.shown, before.focus], ["line 59", true, true], "the terminal at the start");
+      const heights = Array.from({ length: 29 }, (_, i) => 900 - i * 12);
+      let folds = 0;
+      let was = false;
+      for (const height of [...heights, ...heights.toReversed()]) {
+        await j.eval(() => void Object.assign(window.seen, { draws: 0, heights: [] }));
+        await j.s("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+        const step = await j.eval(async () => {
+          await window.jt.frames(8);
+          const count = () => window.seen.draws + window.seen.heights.length;
+          const n = count();
+          await window.jt.frames(4);
+          return { ...window.seen, rest: count() === n, folded: !!document.querySelector(".of-dkstrip--bottom") };
+        });
+        j.ok(step.rest && step.draws <= 1 && step.heights.length <= 3 && !step.loops, `${height}: ${JSON.stringify(step)}`);
+        if (step.folded !== was) folds++;
+        was = step.folded;
+        if (!step.folded) j.equal(await j.eval(term), before, `the terminal at ${height}`);
+      }
+      j.ok(folds === 2 || (folds === 0 && width === 1280), `folds once and opens once: ${folds}`);
+    },
+  })),
   ...Object.entries(OTHERS).map(([studio, [kind, id, main]]) => ({
     name: `low-window-${studio}`,
     options: { studio },

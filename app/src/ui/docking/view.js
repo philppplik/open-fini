@@ -29,6 +29,7 @@ export function createDocking(app, hosts) {
   let L = M.emptyLayout();
   let suppressClick = false;
   let flyout = null;
+  let held = null; // what had the focus in the bottom dock when it folded
   let sizing = false; // the edge of a dock is being dragged
   let folded = false; // the bottom dock is a strip only because the window is too low (the stored layout does not change)
   let busy = null; // an ongoing drag or keyboard move: { cancel() }
@@ -353,8 +354,13 @@ export function createDocking(app, hosts) {
     const { root, collapsed } = L.regions.bottom;
     if (!root || collapsed || busy || sizing) return;
     if (folds() !== folded) {
+      const at = document.activeElement;
       closeFlyout();
+      if (hosts.bottom.contains(at)) held = at;
       draw();
+      // the focus goes back to the terminal when the dock opens again, unless the person went somewhere else
+      if (!folded && held?.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
+      if (!folded) held = null;
     } else if (!folded) hosts.layout.style.setProperty(VARS.bottom, `${drawnSize("bottom")}px`);
   }
 
@@ -891,6 +897,7 @@ export function createDocking(app, hosts) {
     }
   };
   window.addEventListener("resize", onResize);
+  document.addEventListener("pointerdown", () => (held = null), true);
   app.on("studio", () => (busy?.cancel(), render()));
   app.on("officekind", () => (busy?.cancel(), render()));
   app.on("layout", render);
