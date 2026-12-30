@@ -75,7 +75,7 @@ export function exportTools(app) {
       };
     }, { readOnly: true }),
 
-    tool("export_document", "Exports the active design document. In the Pixel studio say what the file is for with goal (web, instagram, print, icon, email, edit, best): it sets format, size and quality like the Export dialog does, for example { goal: \"instagram\" }. Or full control: any format the dialog offers and any option from list_export_options (pages, range, spreads, size/scale/resolution, several sizes, background, color mode, quality, compression, color profile, bleed, printer marks, PDF/X, image downsampling, fonts, naming, metadata). A preset (built-in id or the user's preset name) fills the options first; format and settings override a goal or preset. One file is saved directly, several as a ZIP; a save dialog opens for the user. Office documents use office_export.", {
+    tool("export_document", "Exports the active design document. In the Pixel studio say what the file is for with goal (web, instagram, print, icon, email, edit, best); it sets format, size and quality like the Export dialog. Or full control: any format and any option from list_export_options (pages, size, resolution, background, color mode, quality, profile, bleed, marks, PDF/X, fonts, naming, metadata). A preset (built-in id or the user's preset name) fills the options first; format and settings override a goal or preset. One file is saved directly, several as a ZIP; a save dialog opens for the user. Office documents use office_export.", {
       goal: S.str("What the file is for: an id from the goals of list_export_options (optional)"),
       format: S.str(`${FORMATS} (optional when a goal or preset gives it)`),
       preset: S.str("Preset id or name from list_export_options (optional)"),
