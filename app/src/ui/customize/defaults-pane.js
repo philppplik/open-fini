@@ -5,7 +5,7 @@ import { button, numField } from "../controls.js";
 import { STUDIOS } from "../../studios/index.js";
 
 const DOC_STUDIOS = ["vector", "pixel", "layout"];
-/** What the New Document dialog uses when nothing is customized (ui/dialogs.js). */
+/** What New uses when nothing is customized (catalog/kinds.js). */
 export const BUILTIN_DOC = { width: 1920, height: 1080, unit: "px", dpi: 96, bg: "#ffffff", transparent: false };
 export const BUILTIN_EXPORT = { format: "png", scale: 1, quality: 0.9, transparent: false };
 export const BUILTIN_TEXT = { fontFamily: "Inter", fontSize: 48, fontWeight: 400, lineHeight: 1.25, align: "left" };
@@ -53,7 +53,7 @@ export function defaultsPane(app) {
       "section.of-set__group",
       h("h3", t("New documents")),
       h("div.of-cz__bar", h("span.of-kb__lbl", t("Studio")), tabs, h("span.of-kb__spacer"), customized ? button(t("Use the built-in defaults"), () => { const all = { ...(app.prefs.newDocDefaults || {}) }; delete all[studio]; app.setPref("newDocDefaults", all); render(); }) : null),
-      row("Size", t("The size the New Document dialog starts with."), numField({ value: cur.width, min: 1, max: 100000, precision: 2, wide: true, onChange: (v) => set("width", v) }).el, h("span", "×"), numField({ value: cur.height, min: 1, max: 100000, precision: 2, wide: true, onChange: (v) => set("height", v) }).el),
+      row("Size", t("The size that New starts with until you have used another one."), numField({ value: cur.width, min: 1, max: 100000, precision: 2, wide: true, onChange: (v) => set("width", v) }).el, h("span", "×"), numField({ value: cur.height, min: 1, max: 100000, precision: 2, wide: true, onChange: (v) => set("height", v) }).el),
       row("Unit", t("Also the unit of the size fields."), select(cur.unit, ["px", "mm", "cm", "in", "pt"].map((u) => [u, u]), (v) => set("unit", v), "Unit")),
       row("Resolution", t("Pixels per inch, used for print units and export."), numField({ value: cur.dpi, min: 36, max: 1200, precision: 0, unit: "dpi", wide: true, onChange: (v) => set("dpi", Math.round(v)) }).el),
       row("Background", null, bg, transparent, h("span.of-set__hint", t("transparent"))),

@@ -808,15 +808,6 @@ sl-dialog::part(panel) { background: var(--of-bg-panel); border: 1px solid var(-
 sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
 .of-dialog__text { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .of-dialog__footer { display: flex; gap: 8px; justify-content: flex-end; }
-.of-newdoc { display: flex; flex-direction: column; gap: 14px; user-select: none; }
-.of-newdoc__studio { display: flex; align-items: center; gap: 10px; }
-.of-newdoc__blank { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 10px 0 0; padding: 8px 12px; width: 100%; height: auto; /* .of-btn is one line high (26px); this button has two */ text-align: left; border: 1px solid var(--of-accent); border-radius: var(--of-radius); background: var(--of-accent-soft); color: var(--of-text); cursor: pointer; }
-.of-newdoc__blank span { font-size: var(--of-fs-sm); color: var(--of-text-dim); }
-.of-newdoc__cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
-.of-presets__tabs { display: flex; gap: 2px; margin-bottom: 10px; flex-wrap: wrap; }
-.of-presets__tab { padding: 5px 11px; border-radius: 999px; color: var(--of-text-dim); font-size: var(--of-fs-sm); }
-.of-presets__tab.active { background: var(--of-accent); color: var(--of-on-accent); }
-.of-presets__list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .of-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--of-border); background: var(--of-bg-raised); text-align: left; }
 .of-preset:hover { border-color: var(--of-accent); }
 .of-preset span { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
@@ -844,13 +835,12 @@ sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
   /* the docks are drawers over the canvas: styles/docking.css */
   .of-layout { grid-template-columns: var(--of-tools-w) minmax(0, 1fr); grid-template-areas: "header header" "tabs tabs" "context context" "tools canvas" "tools dockb" "status status"; }
   .of-status__range { display: none; }
-  .of-newdoc__cols { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   :root { --of-tools-w: 44px; }
   .of-tool { width: 32px; height: 32px; }
   /* long labels wrap instead of ending in "…" or outside the window */
-  .of-seg, .of-newdoc__studio { flex-wrap: wrap; max-width: 100%; }
+  .of-seg { flex-wrap: wrap; max-width: 100%; }
   .of-status__left:has(.of-status__msg:not(:empty)) + .of-status__mid { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

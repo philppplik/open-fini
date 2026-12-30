@@ -82,12 +82,11 @@ export const SCENES = [
   {
     id: "code",
     studio: "code",
-    setup: `openfini.run("file.new"); await customElements.whenDefined("sl-dialog"); await sleep(600); await clickText("Code");
-      await sleep(600); await clickText("Landing page"); await sleep(300); await clickText("Create"); await sleep(2500);`,
+    setup: `await (await import("/src/ui/code/start.js")).newWebsiteFrom(openfini, "landing"); await sleep(2500);`,
   },
   { id: "vibe", studio: "vibe" },
-  { id: "office", studio: "office", setup: `await clickText("Report");` },
-  { id: "scene", studio: "scene", setup: `await clickText("Animated title"); await sleep(800); for (let i = 0; i < 60; i++) openfini.run("scene.stepForward");` },
+  { id: "office", studio: "office", setup: `await (await import("/src/ui/office/open.js")).createOfficeDocument(openfini, "document", { template: "report" }); await sleep(1500);` },
+  { id: "scene", studio: "scene", setup: `(await import("/src/scene/host.js")).newScene(openfini, { template: "title" }); await sleep(800); for (let i = 0; i < 60; i++) openfini.run("scene.stepForward");` },
   { id: "proto", studio: "vector", setup: `openfini.setPref("labsProto", true); await (await import("/src/proto/host.js")).newProtoFromTemplate(openfini, "mobile"); await sleep(1500);` },
 ];
 

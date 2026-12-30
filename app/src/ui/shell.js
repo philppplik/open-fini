@@ -251,11 +251,13 @@ export function createShell(app, root) {
     customElements.whenDefined("sl-alert").then(() => a.toast());
   });
 
-  app.on("dialog", (d) => {
+  app.on("dialog", async (d) => {
     switch (d.id) {
       case "new":
       {
         // the welcome window at New, with the sizes of the studio you are in (Office: of the document you are in)
+        const target = STUDIOS[d.studio || app.studio];
+        if (target?.newDocument && !(await import("../catalog/kinds.js")).kindOfStudio(target.id)) return target.newDocument(app, d); // a studio of an extension
         const own = d.studio ? null : app.doc?.office?.kind;
         return app.run("file.welcome", { page: "new", kind: own || undefined, of: d.studio || app.studio });
       }
