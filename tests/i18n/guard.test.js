@@ -62,3 +62,13 @@ test("a backslash and braces in a template stay what they are in the message", (
   const [found] = findTexts("app.toast(`C:\\\\Users {x} ${name}`)");
   assert.equal(found.value, "C:\\\\Users \\{x\\} {name}");
 });
+
+test("the guard finds a text that a helper takes by position", () => {
+  assert.deepEqual(at("ui/x.js", 'const num = (label, get) => field({ label, get }); num("Header cols", 3);'), ["Header cols"]);
+  assert.deepEqual(at("ui/x.js", 'function num(key, title = "") {} num("rows", "Header cols"); num("rows", t("Known text"));'), ["Header cols"]);
+  assert.deepEqual(at("ui/x.js", 'const f = (value, run) => run(value); f("Two words");'), [], "a parameter that is not a text");
+  const inEngine = (text) => findTexts(text).filter((x) => handling("engine/pixel/x.js", x) === "show").map((x) => x.value);
+  assert.deepEqual(inEngine('import { rangeControl as range, selectControl } from "./effect.js"; range("reds", "Reds", 0, 1); selectControl("m", "Method", [["rel", "Relative"]], "rel");'), ["Reds", "Method", "Relative"]);
+  assert.deepEqual(inEngine('const SEL_LABELS = ["Reds", "Yellows"];'), ["Reds", "Yellows"]);
+  assert.deepEqual(inEngine('const fail = (code, message) => {}; fail("type", "must be an object of this kind");'), [], "a report for the model");
+});

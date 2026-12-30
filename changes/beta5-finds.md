@@ -4,3 +4,4 @@
 - Sheet: Ctrl+S in the middle of a formula no longer writes an error into the cell and the file. The formula stays open, OpenFini says that it is not in the file yet, and the document stays unsaved.
 - Sheet: after typing in the formula bar or a cell, one click on another sheet's tab is enough.
 - Opening a video finds its real frame rate when the file has a frame twice or lost some (30 instead of 31 frames per second).
+- German: the Adjust panel of Pixel, the Add pane of the Code Studio, the table and chart panel and about 230 more names that were still in English. The check that guards the translation now sees them.
