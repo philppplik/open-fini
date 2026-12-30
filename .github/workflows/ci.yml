@@ -173,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3] # one more part: add a number, the step below counts them
+        part: [1, 2, 3, 4] # one more part: add a number, the step below counts them
     steps:
       - name: Check out
         uses: actions/checkout@v7
