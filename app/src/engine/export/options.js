@@ -2,7 +2,7 @@
 // See docs/export.md.
 //
 // Public API
-//   EXPORT_FORMATS                    [{ id, label, ext, mime, kind: "raster"|"svg"|"pdf"|"psd"|"ora", alpha, encoder?, studios? }]
+//   EXPORT_FORMATS                    [{ id, name, note, label, ext, mime, kind: "raster"|"svg"|"pdf"|"psd"|"ora", alpha, encoder?, studios? }]
 //   EXPORT_OPTIONS                    [{ key, type, label, group, advanced, formats, default, when?, choices?, ... }]
 //   EXPORT_GROUPS                     ordered group ids with their headings
 //   BUILTIN_PRESETS                   [{ id, name, settings }]
@@ -34,16 +34,16 @@ function fail(tpl, params) {
 }
 
 export const EXPORT_FORMATS = [
-  { id: "png", label: N_("PNG — lossless, transparency"), ext: "png", mime: "image/png", kind: "raster", alpha: true },
-  { id: "jpeg", label: N_("JPEG — photos, small files"), ext: "jpg", mime: "image/jpeg", kind: "raster", alpha: false },
-  { id: "webp", label: N_("WebP — modern, small files"), ext: "webp", mime: "image/webp", kind: "raster", alpha: true, encoder: "image/webp" },
-  { id: "avif", label: N_("AVIF — next generation, smallest files"), ext: "avif", mime: "image/avif", kind: "raster", alpha: true, encoder: "image/avif" },
-  { id: "tiff", label: N_("TIFF — print, CMYK, lossless"), ext: "tif", mime: "image/tiff", kind: "raster", alpha: true },
-  { id: "ico", label: N_("ICO — Windows and website icon, several sizes"), ext: "ico", mime: "image/x-icon", kind: "raster", alpha: true },
-  { id: "svg", label: N_("SVG — scalable vector"), ext: "svg", mime: "image/svg+xml", kind: "svg", alpha: true },
-  { id: "pdf", label: N_("PDF — print and share"), ext: "pdf", mime: "application/pdf", kind: "pdf", alpha: false },
-  { id: "psd", label: N_("PSD — Photoshop, one file layer per layer"), ext: "psd", mime: "image/vnd.adobe.photoshop", kind: "psd", alpha: true },
-  { id: "ora", label: N_("OpenRaster — layers for Krita, GIMP and MyPaint"), ext: "ora", mime: "image/openraster", kind: "ora", alpha: true, studios: ["pixel"] },
+  { id: "png", name: "PNG", note: N_("No loss"), label: N_("PNG — lossless, transparency"), ext: "png", mime: "image/png", kind: "raster", alpha: true },
+  { id: "jpeg", name: "JPEG", note: N_("Photos"), label: N_("JPEG — photos, small files"), ext: "jpg", mime: "image/jpeg", kind: "raster", alpha: false },
+  { id: "webp", name: "WebP", note: N_("Small"), label: N_("WebP — modern, small files"), ext: "webp", mime: "image/webp", kind: "raster", alpha: true, encoder: "image/webp" },
+  { id: "avif", name: "AVIF", note: N_("Smallest"), label: N_("AVIF — next generation, smallest files"), ext: "avif", mime: "image/avif", kind: "raster", alpha: true, encoder: "image/avif" },
+  { id: "tiff", name: "TIFF", note: N_("Print"), label: N_("TIFF — print, CMYK, lossless"), ext: "tif", mime: "image/tiff", kind: "raster", alpha: true },
+  { id: "ico", name: "ICO", note: N_("Icon"), label: N_("ICO — Windows and website icon, several sizes"), ext: "ico", mime: "image/x-icon", kind: "raster", alpha: true },
+  { id: "svg", name: "SVG", note: N_("Shapes"), label: N_("SVG — scalable vector"), ext: "svg", mime: "image/svg+xml", kind: "svg", alpha: true },
+  { id: "pdf", name: "PDF", note: N_("Document"), label: N_("PDF — print and share"), ext: "pdf", mime: "application/pdf", kind: "pdf", alpha: false },
+  { id: "psd", name: "PSD", note: N_("Photoshop"), label: N_("PSD — Photoshop, one file layer per layer"), ext: "psd", mime: "image/vnd.adobe.photoshop", kind: "psd", alpha: true },
+  { id: "ora", name: "ORA", note: N_("Krita, GIMP"), label: N_("OpenRaster — layers for Krita, GIMP and MyPaint"), ext: "ora", mime: "image/openraster", kind: "ora", alpha: true, studios: ["pixel"] },
 ];
 const FORMAT = Object.fromEntries(EXPORT_FORMATS.map((f) => [f.id, f]));
 export const formatInfo = (id) => FORMAT[id] || FORMAT.png;

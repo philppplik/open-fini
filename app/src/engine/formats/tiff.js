@@ -187,7 +187,19 @@ function decompress(comp, src, expected, predictor, rowBytes, bytesPerSample, sp
   return out;
 }
 
-function decodePage(r, tags, budget, warnings) {
+/** Ink bytes to 0xrrggbb through a color engine; 32 steps per ink are kept, so a photograph asks it only now and then. */
+function inkColors(cmykToHex) {
+  const seen = new Map();
+  const step = (v) => ((v >> 3) * 100) / 31;
+  return (c, m, y, k) => {
+    const key = ((c >> 3) << 15) | ((m >> 3) << 10) | ((y >> 3) << 5) | (k >> 3);
+    let v = seen.get(key);
+    if (v === undefined) seen.set(key, (v = parseInt(cmykToHex([c, m, y, k].map(step)).slice(1, 7), 16)));
+    return v;
+  };
+}
+
+function decodePage(r, tags, budget, warnings, inks) {
   const one = (t, d) => (tags.get(t) ? tags.get(t)[0] : d);
   const width = one(256, 0);
   const height = one(257, 0);
@@ -273,6 +285,11 @@ function decodePage(r, tags, budget, warnings) {
           rgba[dst] = ps[0];
           rgba[dst + 1] = ps[1];
           rgba[dst + 2] = ps[2];
+        } else if (photo === 5 && inks) {
+          const c = inks(ps[0], ps[1], ps[2], ps[3]);
+          rgba[dst] = c >> 16;
+          rgba[dst + 1] = (c >> 8) & 255;
+          rgba[dst + 2] = c & 255;
         } else if (photo === 5) {
           const k = 255 - ps[3];
           rgba[dst] = ((255 - ps[0]) * k) / 255;
@@ -297,17 +314,17 @@ function decodePage(r, tags, budget, warnings) {
       }
     }
   }
-  if (photo === 5) warnings.push('CMYK TIFF colors were converted with a simple formula (no ICC profile), so they can look different from the original.');
+  if (photo === 5 && !inks) warnings.push('CMYK TIFF colors were converted with a simple formula (no ICC profile), so they can look different from the original.');
   if (bps === 16) warnings.push('16-bit TIFF data was reduced to 8 bits per channel.');
   return { width, height, rgba };
 }
 
 /**
  * @param {Uint8Array} bytes
- * @param {{ maxPixels?: number, maxPages?: number }} [opts]
+ * @param {{ maxPixels?: number, maxPages?: number, cmykToHex?: (c: number[]) => string }} [opts] `cmykToHex`: percent to '#rrggbb', instead of the simple formula
  * @returns {{ pages: { width: number, height: number, rgba: Uint8ClampedArray, name: string }[], warnings: string[] }}
  */
-export function readTiff(bytes, { maxPixels = 150e6, maxPages = 64 } = {}) {
+export function readTiff(bytes, { maxPixels = 150e6, maxPages = 64, cmykToHex = null } = {}) {
   if (!isTiff(bytes)) {
     if (bytes && bytes.length > 3 && (bytes[2] === 0x2b || bytes[3] === 0x2b)) throw new Error('BigTIFF files (larger than 4 GB) are not supported.');
     throw new Error('This is not a TIFF file.');
@@ -328,7 +345,7 @@ export function readTiff(bytes, { maxPixels = 150e6, maxPages = 64 } = {}) {
       continue;
     }
     try {
-      const page = decodePage(r, tags, budget, warnings);
+      const page = decodePage(r, tags, budget, warnings, cmykToHex && inkColors(cmykToHex));
       pages.push({ ...page, name: `Page ${pages.length + 1}` });
     } catch (e) {
       if (!pages.length) throw e;
