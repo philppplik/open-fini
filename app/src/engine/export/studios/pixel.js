@@ -32,7 +32,7 @@ export const PIXEL = defineExport({
     {
       id: "icon", more: true, label: N_("App icon"), icon: "grid-3x3-gap", hint: N_("One icon file for Windows and websites, or a picture for each size."), words: "favicon ico launcher android ios play store apple 512 1024",
       settings: (env, format) => ({ background: "transparent", metadata: false, ...(format === "png" ? { sizes: "16w, 32w, 48w, 64w, 128w, 256w, 512w, 1024w", naming: "{name}-{w}" } : {}) }),
-      formats: ["ico", "png"], show: ["format", "sizes", "icoSizes", "background"],
+      formats: ["ico", "png"], show: ["format", "sizes", "icoSizes", "background"], only: { sizes: ["png"] },
       checked: "2026-12-30", source: ["https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction", "https://support.google.com/googleplay/android-developer/answer/9866151", "https://developer.apple.com/design/human-interface-guidelines/app-icons"],
     },
     {

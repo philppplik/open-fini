@@ -22,7 +22,7 @@ import { iconEl } from "../toolbox.js";
 import { openLink } from "../links.js";
 import { nameField } from "../export-ask.js";
 import { searchSettings } from "../settings-nav.js";
-import { goalOf, goalFormats, isOld, searchEntries, MAX_SHOWN } from "../../engine/export/contract.js";
+import { goalOf, goalFormats, isOld, searchEntries, shownOn, MAX_SHOWN } from "../../engine/export/contract.js";
 import { createChoices, rememberDoc } from "../../engine/export/choice.js";
 import { BUILTIN_PRESETS, validPresetList, presetFile, readPresetFile } from "../../engine/export/options.js";
 import { fieldRow, formatTiles } from "./fields.js";
@@ -86,6 +86,19 @@ export async function openExportFrame(app, def, createSession, { format = null, 
   const nameView = () => `page:${(def.pages.find((p) => p.custom === "name") || def.pages.at(-1)).id}`;
   const narrow = () => getComputedStyle(tabs).getPropertyValue("--narrow").trim() === "1";
 
+  // A button that is replaced while it is pressed never gets its click: redraws that a person did not ask for wait.
+  let pressed = false;
+  const waiting = new Map();
+  const whenFree = (id, fn) => (pressed ? void waiting.set(id, fn) : fn());
+  const release = () => setTimeout(() => { // after the click
+    pressed = false;
+    const list = [...waiting.values()];
+    waiting.clear();
+    if (root.isConnected) for (const fn of list) fn();
+  });
+  root.addEventListener("pointerdown", () => (pressed = true), true);
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, release, true);
+
   // ---------------------------------------------------------------- changes
   /** `final` is false while something is dragged or typed: the controls stay as they are. */
   function set(key, value, final = true) {
@@ -103,12 +116,12 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     if (final) {
       // after the event, so that Tab has moved on and the new field gets the focus back
       clearTimeout(redraw);
-      redraw = setTimeout(() => {
+      redraw = setTimeout(() => whenFree("redraw", () => {
         if (!root.isConnected) return;
         if (isDrawn()) renderReset();
         else renderOptions(document.activeElement?.closest?.(".of-exp__options [data-key]")?.dataset.key);
         renderNav();
-      });
+      }));
     }
     renderFoot();
     ask();
@@ -126,6 +139,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     if (to === id && (next.goal || next.preset)) return go(to);
     choice = kept.get(to) || next;
     st = choices.settings(choice);
+    state = { ...state, phase: "busy", tiles: {} };
     go(to);
     ask(true);
   }
@@ -266,7 +280,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     const [kind, name] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
     const can = visible();
     const use = (keys) => keys.filter((k) => k === "format" || can.has(k));
-    if (kind === "goal") return [{ options: use(goalOf(def, name).show) }];
+    if (kind === "goal") return [{ options: use(shownOn(goalOf(def, name), st.format)) }];
     if (kind === "preset") {
       const p = presets().find((x) => x.name === name);
       const keys = ["format", ...Object.keys(p?.settings || {}), "quality", "sizeMode", "background"];
@@ -293,6 +307,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     rowFacts = new Map();
     tiles = null;
     const top = options.scrollTop;
+    const had = options.contains(document.activeElement);
     const [kind, name] = [view.slice(0, view.indexOf(":")), view.slice(view.indexOf(":") + 1)];
     const goal = kind === "goal" ? goalOf(def, name) : null;
     const pg = kind === "page" ? def.pages.find((p) => p.id === name) : null;
@@ -310,7 +325,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
         const ids = goal ? goalFormats(goal, all) : null;
         const formats = ids ? ids.map((id) => all.find((f) => f.id === id)) : all;
         if (!formats.some((f) => f.id === st.format)) formats.push(all.find((f) => f.id === st.format));
-        const made = formatTiles({ formats, value: st.format, sizes: state.tiles, onChange: (v) => set("format", v, true) });
+        const made = formatTiles({ formats, value: st.format, sizes: goal ? state.tiles : {}, onChange: (v) => set("format", v, true) });
         if (goal) tiles = made;
         made.el.append(fact("format"));
         return made.el;
@@ -338,9 +353,11 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     drawn = { shape: shapeOf(), values: Object.fromEntries(groupsOf(view).flatMap((g) => g.options).map((k) => [k, st[k]])) };
     options.scrollTop = top;
     if (focusKey) focusField(focusKey);
+    else if (had) options.querySelector("h2").focus({ preventScroll: true });
   }
   const resetRow = h("div.of-exp__reset");
   function renderReset() {
+    const had = resetRow.contains(document.activeElement);
     const isChanged = !!(choice.goal || choice.preset) && (choice.format !== null || Object.keys(choice.edits).length > 0);
     const undo = () => {
       choice = choices.reset(choice);
@@ -350,6 +367,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
       ...(isChanged ? [h("button", { type: "button", onclick: undo }, iconEl("arrow-counterclockwise"), choice.goal ? t("Back to the goal") : t("Back to the preset"))] : []),
       h("button", { type: "button", onclick: savePreset }, iconEl("bookmark-plus"), t("Save as preset")),
     );
+    if (had) options.querySelector("h2").focus({ preventScroll: true }); // the button is gone
   }
   function nameRow() {
     const f = nameField(fileName);
@@ -455,14 +473,14 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     if (state.phase === "error" && !problems.some((p) => p.level === "stop")) list.unshift({ id: "error", level: "stop", text: state.error });
     if (state.phase === "stopped") list.unshift({ id: "stopped", level: "info", text: t("The preview was stopped."), fix: { label: t("Show again"), run: () => ask(true) } });
     const key = JSON.stringify(list.map((x) => [x.text, x.fix?.label]));
-    if (notes.dataset.key !== key) {
+    if (notes.dataset.key !== key) whenFree("notes", () => {
       notes.dataset.key = key;
       const show = (x) => (x.page && view !== `page:${x.page}` ? h("button.of-btn", { type: "button", onclick: () => go(`page:${x.page}`, { key: x.key }) }, t("Show")) : null);
       const fix = (x) => (x.fix ? h("button.of-btn", { type: "button", onclick: () => (x.fix.run ? x.fix.run() : apply(x.fix.settings)) }, x.fix.label) : null);
       const note = (x) => h("div.of-exp__note", { class: `is-${x.level}` }, iconEl(x.level === "info" ? "info-circle" : "exclamation-triangle-fill"), h("p", x.text), show(x), fix(x));
       const hidden = list.length - NOTES;
       notes.replaceChildren(...list.slice(0, NOTES).map(note), ...(hidden > 0 ? [h("details", h("summary", t("{n, plural, one {# more note} other {# more notes}}", { n: hidden })), list.slice(NOTES).map(note))] : []));
-    }
+    });
     const stop = problems.some((p) => p.level === "stop");
     goBtn.disabled = stop;
     if (mail) mail.disabled = stop;
@@ -478,7 +496,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     tiles?.sizes(s.tiles || {});
     renderFoot();
     if (s.phase !== "done") return;
-    if (!query) renderNav(); // the number of problems can depend on the picture
+    whenFree("nav", () => query || renderNav()); // the number of problems can depend on the picture
     const text = s.small ? total.textContent : t("Preview, {format}, {w} by {h} pixels, {size}", { format: session.formatName(st), w: s.width, h: s.height, size: fileSize(s.bytes) });
     if (text !== lastSaid) live.textContent = lastSaid = text; // said once, when it has settled
   };
@@ -506,12 +524,14 @@ export async function openExportFrame(app, def, createSession, { format = null, 
   const dialog = openDialog({ key: "export", title: "Export", body: root, width: 1180, cls: "of-settings of-exportframe", noHeader: true, onClose: () => {
     for (const p of parts) p.dispose?.();
     offLang();
+    document.removeEventListener("keydown", onKey, true);
+    for (const ev of ["pointerup", "pointercancel"]) document.removeEventListener(ev, release, true);
     session.dispose();
   } });
   const close = () => dialog.close();
   dialog.dlg.ofActions = { buttons: [{ label: "Export", run: () => finish("run") }, ...(mail ? [{ label: "Send by email…", run: () => finish("email") }] : []), { label: "Cancel", run: close }], close }; // for the voice control
-  dialog.dlg.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
+  const onKey = (e) => {
+    if (!(e.ctrlKey || e.metaKey) || [...document.querySelectorAll("sl-dialog[open]")].pop() !== dialog.dlg) return;
     if (e.key === "Enter") finish("run");
     else if (e.key.toLowerCase() === "f") {
       if (narrow()) root.classList.remove("is-page");
@@ -520,7 +540,8 @@ export async function openExportFrame(app, def, createSession, { format = null, 
     } else return;
     e.preventDefault();
     e.stopPropagation();
-  }, true);
+  };
+  document.addEventListener("keydown", onKey, true); // the focus may be on nothing after a click
   dialog.dlg.addEventListener("sl-initial-focus", (e) => {
     e.preventDefault();
     goBtn.focus({ preventScroll: true }); // the last goal is ready: Enter exports

@@ -141,7 +141,7 @@ export function createPicturePreview(app, { date, onState }) {
       await show(prep, v, file, signal);
       if (signal.aborted) return;
       const { files } = prep.plan;
-      const base = { phase: "done", error: "", files, name: files > 1 ? file.name : name, warnings: file.warnings, small: about, holes: shown.holes, width: v.job.size?.width || shown.width, height: v.job.size?.height || shown.height };
+      const base = { phase: "done", error: "", files, name: files > 1 ? file.name : name, warnings: file.warnings, small: about, holes: shown.holes, width: shown.told.w, height: shown.told.h };
       const tiles = files === 1 && !about ? { [st.format]: bytes } : {};
       report({ ...base, bytes: files > 1 ? guess(prep, v, bytes) : bytes, about: about || files > 1, tiles });
       clearTimeout(wait);
@@ -242,14 +242,15 @@ export function createPicturePreview(app, { date, onState }) {
     message.hidden = true;
     const width = view?.width || page.w;
     const height = view?.height || page.h;
+    const told = view?.side ? { w: view.side, h: view.side } : { w: v.job.size?.width || width, h: v.job.size?.height || height }; // an icon: its largest size
     const holes = !!original && !page.bg && st.background === "page" && !opaque(ctx2d(original).getImageData(0, 0, original.width, original.height).data);
-    shown = { result: view?.canvas || null, original, width, height, holes, sheet: st.format === "pdf" };
+    shown = { result: view?.canvas || null, original, width, height, told, holes, sheet: st.format === "pdf" };
     const name = formatInfo(st.format).name;
     tagB.textContent = file ? `${name} · ${fileSize(file.bytes.length)}` : "";
     tagA.textContent = t("Original · {w} × {h}", { w: formatNumber(Math.round(v.job.area?.w || page.w)), h: formatNumber(Math.round(v.job.area?.h || page.h)) });
     pic.classList.toggle("is-paper", st.format === "pdf");
     if (original) pic.append(wrapCanvas(original, "of-exp__a", t("Original")));
-    if (view) pic.append(wrapCanvas(view.canvas, "of-exp__b", t("Preview, {format}, {w} by {h} pixels, {size}", { format: name, w: v.job.size?.width || width, h: v.job.size?.height || height, size: fileSize(file.bytes.length) })));
+    if (view) pic.append(wrapCanvas(view.canvas, "of-exp__b", t("Preview, {format}, {w} by {h} pixels, {size}", { format: name, ...told, size: fileSize(file.bytes.length) })));
     layout();
   }
   function wrapCanvas(canvas, cls, label) {

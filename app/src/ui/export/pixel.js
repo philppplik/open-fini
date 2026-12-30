@@ -46,7 +46,7 @@ export async function createSession(app, { onState }) {
       const cm = (n) => formatNumber((n / ppi) * 2.54, { maximumFractionDigits: 1 });
       return t("Prints {w} × {h} cm.", { w: cm(job.size.width), h: cm(job.size.height) });
     }
-    if (key === "format" && st.format === "pdf") return t("PDF/X output converts colors with the document's Color Settings and is checked by OpenFini's preflight, not by a certified validator.");
+    if (key === "standard") return t("PDF/X output converts colors with the document's Color Settings and is checked by OpenFini's preflight, not by a certified validator.");
     if (key === "format" && st.format === "psd") return t("Every top-level layer becomes a Photoshop layer (groups are merged into one). Live effects are baked in.");
     if (key === "format" && st.format === "ora") return t("Pixel layers stay layers. Text, shapes and turned layers are only in the merged picture.");
     if (key === "naming") return `${job.name}.${formatInfo(st.format).ext}`;

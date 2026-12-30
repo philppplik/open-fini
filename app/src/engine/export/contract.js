@@ -5,6 +5,7 @@
 //   goalOf(def, id)                   a goal by id, or null
 //   goalSettings(goal, env, formats, format?)   the settings of a goal for this document and one of its formats
 //   goalFormats(goal, formats)       the formats a goal offers, only those that can be written here
+//   shownOn(goal, format)             the fields of a goal in one of its formats
 //   pageOfOption(def, key)            the page that holds an option
 //   searchEntries(def, options, tr)   entries for searchSettings() of ui/settings-nav.js
 //
@@ -13,6 +14,7 @@
 //   more        boolean              stands behind "More goals"
 //   settings    object | (env, format) => object   values of the option schema that differ from its defaults
 //   show        string[]             option keys on the goal itself, "format" first, at most MAX_SHOWN
+//   only        { [option]: formats }    a field that the goal shows only for some of its formats
 //   formats     string[]             formats to choose from on the goal, best first
 //   checked, source                  date (YYYY-MM-DD) and links, when limits of a platform stand behind it
 // @typedef {object} ExportPage
@@ -79,6 +81,7 @@ export function goalSettings(goal, env, formats, format = null) {
   return { ...(typeof goal.settings === "function" ? goal.settings(env || {}, id) : goal.settings), format: id };
 }
 
+export const shownOn = (goal, format) => goal.show.filter((k) => !goal.only?.[k] || goal.only[k].includes(format));
 export const pageOfOption = (def, key) => def.pages.find((p) => p.groups?.some((g) => g.options.includes(key))) || null;
 
 /** True when the limits behind a goal were looked up more than a year before `now`. */

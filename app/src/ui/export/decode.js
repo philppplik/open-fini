@@ -61,7 +61,7 @@ async function ico(bytes) {
     ctx2d(canvas).drawImage(im.canvas, x, height - im.height);
     x += im.width + gap;
   }
-  return { canvas, width, height, sizes: images.map((im) => im.width) };
+  return { canvas, width, height, side: images[0].width };
 }
 
 async function pdf(bytes, page, max) {
