@@ -5,6 +5,7 @@ import { Doc } from "./doc.js";
 import { Viewport } from "./viewport.js";
 import { solid } from "./nodes.js";
 import { log } from "./log.js";
+import { takeOpenEdits } from "./open-edit.js";
 import { t, tm, locale as i18nLocale, setLocale as setI18nLocale, onLocaleChange } from "../i18n/index.js";
 import { createNetwork } from "./network.js";
 import { isSafeMode } from "./bootguard.js";
@@ -156,6 +157,9 @@ function loadPrefs() {
 /** @deprecated Use app.visibleStudios; kept for extensions and old imports. */
 export const STUDIO_ORDER = [...DEFAULT_VISIBLE_STUDIOS];
 
+/** Commands that write the document somewhere: they get what is still being typed (saving and closing: commands/file.js). */
+const LEAVES = /export|print|publish|popout|saveVersion|saveTemplate|saveWithMedia/i;
+
 export class App extends Emitter {
   /** core/tab-studio.js, loaded right after start (it is not start-up code); null until then (tabs do not switch studios). */
   #tabs = null;
@@ -297,6 +301,7 @@ export class App extends Emitter {
    */
   activateDoc(doc, { followStudio = true } = {}) {
     if (this.doc === doc) return;
+    takeOpenEdits(this.doc);
     const target = followStudio && this.#tabs ? this.#tabs.studioToFollow({ doc, current: this.studio, enabled: this.prefs.studioFollowsTab !== false, known: hasStudio }) : null;
     this.tool?.deactivate();
     this.doc = doc;
@@ -439,6 +444,7 @@ export class App extends Emitter {
     if (!hasStudio(id)) return;
     if (user && this.doc && this.#tabs?.rememberStudio(this.doc, id)) this.emit("tabstudio", this.doc);
     if (this.studio === id) return;
+    takeOpenEdits(this.doc);
     this.studio = id;
     const cls = this.tool && this.toolClasses.get(this.tool.id);
     if (!cls || !this.studioHasTool(id, cls)) this.setTool(this.defaultToolFor(id));
@@ -511,6 +517,7 @@ export class App extends Emitter {
       log.error("command", `Command ${id} failed`, err);
       this.toast(err?.message || t("“{name}” failed.", { name: c.label || id }), "danger", 5000, { label: t("Details"), run: () => this.run("help.troubleshoot") });
     };
+    if (LEAVES.test(id)) takeOpenEdits(this.doc);
     try {
       const r = c.run(this, args);
       // async commands report their failures here too (callers that await the result still see the rejection)

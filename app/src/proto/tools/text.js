@@ -6,6 +6,7 @@
 // existing text is one step that keeps the styles of the runs you did not touch; an emptied text is deleted.
 import { mergeText } from "../../collab/merge3.js";
 import { t } from "../../i18n/index.js";
+import { registerEditor } from "../../core/open-edit.js";
 import { DEFAULT_TEXT_STYLE } from "../../engine/proto/schema.js";
 import { ancestors } from "../../engine/proto/tree.js";
 import { newId } from "../../engine/proto/ids.js";
@@ -90,6 +91,7 @@ export function startTextEdit(ws, id, { create = null } = {}) {
   el.setAttribute("contenteditable", "plaintext-only");
   if (el.contentEditable !== "plaintext-only") el.setAttribute("contenteditable", "true");
   el.setAttribute("spellcheck", "false");
+  el.setAttribute("data-open-edit", "");
   el.setAttribute("role", "textbox");
   el.setAttribute("aria-multiline", "true");
   el.setAttribute("aria-label", t("Text"));
@@ -116,9 +118,11 @@ export function startTextEdit(ws, id, { create = null } = {}) {
   };
   const onInput = () => ws.view.remeasure(root);
   let done = false;
+  const offEdit = registerEditor(ws.doc, finish); // the edit ends: its text is laid out anew by the model
   function finish() {
     if (done) return;
     done = true;
+    offEdit();
     el.removeEventListener("keydown", onKey);
     el.removeEventListener("keyup", stop);
     el.removeEventListener("keypress", stop);
@@ -127,7 +131,7 @@ export function startTextEdit(ws, id, { create = null } = {}) {
     el.removeEventListener("input", onInput);
     let text = el.innerText ?? el.textContent ?? "";
     text = text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
-    for (const a of ["contenteditable", "spellcheck", "role", "aria-multiline", "aria-label"]) el.removeAttribute(a);
+    for (const a of ["contenteditable", "data-open-edit", "spellcheck", "role", "aria-multiline", "aria-label"]) el.removeAttribute(a);
     el.setAttribute("style", keep);
     ws.setEditing(null);
     if (create) {
