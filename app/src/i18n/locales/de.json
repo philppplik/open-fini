@@ -13711,5 +13711,6 @@
   "Whole word": "Ganzes Wort",
   "Yellows": "Gelbtöne",
   "Zebra fill": "Zebrafüllung",
-  "Zoom Tool": "Zoomwerkzeug"
+  "Zoom Tool": "Zoomwerkzeug",
+  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {# Audiodatei öffnen} other {# Audiodateien öffnen}}"
 }

@@ -5,3 +5,5 @@
 - Sheet: after typing in the formula bar or a cell, one click on another sheet's tab is enough.
 - Opening a video finds its real frame rate when the file has a frame twice or lost some (30 instead of 31 frames per second).
 - German: the Adjust panel of Pixel, the Add pane of the Code Studio, the table and chart panel and about 230 more names that were still in English. The check that guards the translation now sees them.
+- With many documents open, the tab of the one you work on is always in the strip, also in a narrow window.
+- Several sound files dropped while the Sound Studio is off: one question for all, and they open together as one song or one film.
