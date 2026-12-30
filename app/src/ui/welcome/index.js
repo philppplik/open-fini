@@ -300,7 +300,7 @@ function createWindow(app, o) {
     recents = list || [];
     if (["home", "recent"].includes(state.page) || state.query) draw();
   });
-  on("recentpicture", (id) => (urls.delete(id), state.page === "recent" && !state.query && draw()));
+  on("recentpicture", (id) => (urls.delete(id), ["home", "recent"].includes(state.page) && !state.query && !main.contains(document.activeElement) && draw()));
   on("doc", () => app.doc && close()); // whatever opened it: a file, a template, the assistant
   on("studio", (id) => {
     if (busy) return;

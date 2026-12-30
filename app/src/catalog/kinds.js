@@ -14,7 +14,7 @@ const SCREEN = [px("fullhd", N_("Full HD"), 1920, 1080, 96), px("hd", N_("HD"), 
 const SOCIAL = [px("square", N_("Square Post"), 1080, 1080), px("story", N_("Story / Reel"), 1080, 1920), px("thumbnail", N_("Video Thumbnail"), 1280, 720), px("opengraph", N_("Open Graph"), 1200, 630), px("header", N_("Header 3:1"), 1500, 500), px("banner", N_("Banner"), 1584, 396)];
 const ICONS = [px("icon1024", N_("App Icon"), 1024, 1024), px("icon512", N_("Icon 512"), 512, 512), px("icon256", N_("Icon 256"), 256, 256), px("icon64", N_("Icon 64"), 64, 64)];
 const PAPER = [mm("a4", N_("A4"), 210, 297), mm("a5", N_("A5"), 148, 210), mm("a3", N_("A3"), 297, 420), inch("letter", N_("US Letter"), 8.5, 11), inch("legal", N_("US Legal"), 8.5, 14), inch("tabloid", N_("Tabloid"), 11, 17)];
-const CARDS = [mm("card-eu", N_("Business card 85 × 55"), 85, 55), mm("dl", N_("DL flyer"), 99, 210), mm("postcard-a6", N_("Postcard A6"), 148, 105), inch("card-us", N_("Business Card"), 3.5, 2), inch("postcard-us", N_("Postcard"), 6, 4)];
+const CARDS = [mm("card-eu", N_("Business card"), 85, 55), mm("dl", N_("DL flyer"), 99, 210), mm("postcard-a6", N_("Postcard A6"), 148, 105), inch("card-us", N_("US business card"), 3.5, 2), inch("postcard-us", N_("Postcard"), 6, 4)];
 const PRINTS = [mm("photo10", N_("10 × 15 cm"), 150, 100), mm("photo13", N_("13 × 18 cm"), 180, 130), inch("photo46", N_("4 × 6 in"), 6, 4), inch("photo57", N_("5 × 7 in"), 7, 5), inch("photo810", N_("8 × 10 in"), 10, 8)];
 const make = (id, name, args, w, h, unit) => ({ id, name, make: args, ...(w ? { w, h, unit } : {}) });
 const EMPTY = [{ label: N_("Empty"), sizes: [make("empty", N_("Empty"), {})] }];

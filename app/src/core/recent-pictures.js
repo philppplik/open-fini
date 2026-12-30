@@ -1,7 +1,7 @@
 // Small pictures of recent files for the welcome window (docs/welcome-window.md ▸ Pictures of recent files). Drawn on this
 // device from the open document, at most 20 KB each, kept in the browser or app profile, encrypted with the app lock.
 // Websites and sounds have none: the window shows their sign instead.
-//   pictureSoon(app, doc, id)    when the document has settled; does nothing when it is closed before
+//   pictureSoon(app, doc, id)    when the document has settled; a drawing that is closed before has none
 //   drawRecent(app, doc)         → canvas | null
 import { setRecentPicture } from "./storage.js";
 
@@ -14,7 +14,7 @@ export function pictureSoon(app, doc, id, wait = 1500) {
   clearTimeout(waiting.get(id));
   waiting.set(id, setTimeout(async () => {
     waiting.delete(id);
-    if (!app.docs.includes(doc) || app.prefs.recentPictures === false || app.prefs.showRecent === false) return;
+    if (app.prefs.recentPictures === false || app.prefs.showRecent === false) return;
     try {
       const picture = await drawRecent(app, doc);
       const bytes = picture && (await encode(picture));

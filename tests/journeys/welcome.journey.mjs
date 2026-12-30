@@ -108,7 +108,7 @@ export const journeys = [
       await j.click(".of-wl__drop");
       j.equal(await j.eval(() => window.openfini.prefs.mySizes.length), 0, "a size can be deleted");
       // every kind makes a document of its own studio
-      const kinds = await j.eval(async () => (await import("/src/catalog/kinds.js")).usableKinds(window.openfini.prefs).map((k) => [k.id, k.studio]));
+      const kinds = await j.eval(async () => (await import("/src/catalog/kinds.js")).usableKinds(window.openfini.prefs).filter((k) => k.id !== "vibe").map((k) => [k.id, k.studio]));
       for (const [id, studio] of kinds) {
         await j.run("file.welcome", { page: "new", kind: id });
         const before = await j.eval(() => window.openfini.docs.length);

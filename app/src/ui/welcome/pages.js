@@ -88,7 +88,7 @@ export function mixed(list, on = true) {
   for (const e of list) by.set(e.studio, [...(by.get(e.studio) || []), e]);
   const out = [];
   for (let i = 0; out.length < list.length; i++) for (const l of by.values()) if (l[i]) out.push(l[i]);
-  return out;
+  return [...new Set([...homePicks(list, 8), ...out])];
 }
 
 // ------------------------------------------------------------------ Recent

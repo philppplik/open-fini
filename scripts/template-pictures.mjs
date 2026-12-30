@@ -66,7 +66,7 @@ if (todo.length) {
     };
     const painter = await open("about:blank", 800, 600);
 
-    /** Any picture → 480 × 300: "cover" cuts from the top, "page" shows the whole page on a quiet ground. */
+    /** Any picture → 480 × 300: "cover" cuts from the top, "whole" shows all of a 16:9 picture and continues its top and bottom edge, "page" shows the whole page on a quiet ground. */
     const finish = async (dataUrl, file, fit = "cover") => {
       const url = await evaluate(painter.s, `(async () => {
         const img = new Image(); img.src = ${JSON.stringify(dataUrl)}; await img.decode();
@@ -80,6 +80,7 @@ if (todo.length) {
         } else {
           const k = Math.max(${W} / iw, ${H} / ih);
           x.fillStyle = "#fff"; x.fillRect(0, 0, ${W}, ${H}); x.drawImage(img, (${W} - iw * k) / 2, 0, iw * k, ih * k);
+          if (${JSON.stringify(fit)} === "whole") { const w = ${W}, h = ih * w / iw; x.drawImage(img, 0, 0, iw, 1, 0, 0, w, (${H} - h) / 2 + 1); x.drawImage(img, 0, ih - 1, iw, 1, 0, (${H} + h) / 2 - 1, w, (${H} - h) / 2 + 1); x.drawImage(img, 0, (${H} - h) / 2, w, h); }
         }
         for (const q of [.86, .78, .7, .6, .5]) { const u = c.toDataURL("image/webp", q); if (u.length < 27000 || q === .5) return u; }
       })()`);
@@ -132,13 +133,13 @@ if (todo.length) {
           await document.fonts.load("800 40px Inter"); const cv = Object.assign(document.createElement("canvas"), { width: 960, height: 540 });
           R.createCompositor({ provider: { source: () => null } }).render(cv.getContext("2d"), m, x.still ?? M.duration(m) * .6, { scale: .5, frame: 60 }); return cv.toDataURL("image/png");
         })()`);
-        if (type) return await finish(type, fileOf(e.id, lang));
+        if (type) return await finish(type, fileOf(e.id, lang), "whole");
         if (["vector", "pixel", "layout"].includes(e.studio)) {
           await sleep(800);
           const [url, wide] = await evaluate(p.s, `(async () => { const { renderExport } = await import("/src/core/export-run.js"); const pg = openfini.doc.pages[0]; const r = await renderExport(openfini, { format: "png", area: "page", pages: "current", scale: Math.min(1, 1200 / Math.max(pg.w, pg.h)) }); const b = r.files[0].bytes; let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return ["data:image/png;base64," + btoa(s), pg.w / pg.h]; })()`);
           return await finish(url, fileOf(e.id, lang), wide > 1.35 && wide < 2 ? "cover" : "page");
         }
-        await evaluate(p.s, `(() => { const s = document.createElement("style"); s.textContent = "* { caret-color: transparent !important } .of-oed__sheet::before, .of-nudge, sl-alert { display: none !important }"; document.head.append(s); document.activeElement?.blur?.(); })()`);
+        await evaluate(p.s, `(() => { const s = document.createElement("style"); s.textContent = ".of-oed__pb { visibility: hidden !important } * { caret-color: transparent !important } .of-oed__sheet::before, .of-nudge, sl-alert { display: none !important }"; document.head.append(s); document.activeElement?.blur?.(); })()`);
         await sleep({ world: 15000, proto: 3000, sound: 2500, board: 1200 }[e.kind] || 1500);
         if (e.kind === "board") await evaluate(p.s, `(async () => { try { openfini.run("board.zoomFit"); } catch {} await new Promise((r) => setTimeout(r, 700)); })()`);
         const clip = await evaluate(p.s, `(() => {
@@ -152,7 +153,7 @@ if (todo.length) {
           if (e.kind === "sound") return box(".of-tl");
           return { marketing: { x: 345, y: 100, width: 900, height: 560 }, mobile: { x: 350, y: 100, width: 870, height: 545 }, dashboard: { x: 285, y: 283, width: 238, height: 150 }, "design-system": { x: 395, y: 325, width: 212, height: 118 }, portfolio: { x: 355, y: 108, width: 860, height: 540 } }[e.template] || { x: 345, y: 100, width: 880, height: 550 };
         })()`);
-        await finish(await shoot(p, clip), fileOf(e.id, lang));
+        await finish(await shoot(p, clip), fileOf(e.id, lang), e.kind === "slides" ? "whole" : "cover");
       } finally {
         await p.close();
       }

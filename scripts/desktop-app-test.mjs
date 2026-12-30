@@ -123,6 +123,11 @@ async function connectMain() {
   j.name = "app";
   await j.until(() => window.jt && window.openfini?.cv && !document.querySelector(".of-splash"), "the app to start", 90000);
   await j.until(() => window.__TAURI__.window.getCurrentWindow().isVisible(), "the window to be shown", 20000);
+  // the welcome window is a journey of its own (welcome-*); here it would stand in front of everything else
+  await j.eval(() => {
+    window.openfini.setPref("showWelcome", false);
+    document.querySelector(".of-wl__x:not(.of-wl__xopen)")?.click();
+  });
 }
 
 /** Starts the installed app and connects to its main window. Returns the seconds until it can be used. */
@@ -544,7 +549,7 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
   });
 
   await step("World: Aurora Isle", async () => {
-    // a first try may have left its document open, and then there is no start page
+    // a first try may have left its document open, and then there is no start screen
     await j.eval(() => { [...window.openfini.docs].forEach((d) => window.openfini.closeDoc(d)); window.openfini.setStudio("world"); });
     await j.click('[data-starter="aurora-isle"]');
     await j.until(() => window.openfini.worldUI?.view.stats()?.triangles > 0, "the island", 120000);

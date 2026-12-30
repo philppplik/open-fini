@@ -491,7 +491,6 @@
   "Bubble width": "Blasenbreite",
   "Build Pages from Markdown (content/ and layouts/)": "Seiten aus Markdown erzeugen (content/ und layouts/)",
   "Bulleted List": "Aufzählung",
-  "Business Card": "Visitenkarte",
   "Canceled.": "Abgebrochen.",
   "Clear audit log": "Zugriffsprotokoll leeren",
   "Clear audit log…": "Zugriffsprotokoll leeren…",
@@ -10970,7 +10969,6 @@
   "The PDF is password protected; open it and save an unprotected copy to index it.": "Das PDF ist mit einem Passwort geschützt; öffne es und speichere zum Indexieren eine ungeschützte Kopie.",
   "The place of this comment was deleted.": "Die Stelle dieses Kommentars wurde gelöscht.",
   "The replacement is the master page that is being deleted.": "Als Ersatz ist genau die Musterseite gewählt, die gelöscht wird.",
-  "The size the New Document dialog starts with.": "Mit dieser Größe startet der Dialog „Neues Dokument“.",
   "The Sketch document.json could not be read.": "Die document.json von Sketch war nicht lesbar.",
   "The Sketch reader follows the documented JSON structure and was verified with synthetic files, not with files from every Sketch version.": "Der Sketch-Import folgt der dokumentierten JSON-Struktur und wurde mit künstlichen Dateien geprüft, nicht mit Dateien aus jeder Sketch-Version.",
   "The Sketch reader follows the public file format reference and was verified with synthetic files, not with files from every Sketch version.": "Der Sketch-Import folgt der öffentlichen Formatbeschreibung und wurde mit künstlichen Dateien geprüft, nicht mit Dateien aus jeder Sketch-Version.",
@@ -13490,7 +13488,6 @@
   "Ask Vibe to make “{words}”": "Vibe „{words}“ machen lassen",
   "Ask Vibe to make it": "Vibe machen lassen",
   "Beat or song": "Beat oder Song",
-  "Business card 85 × 55": "Visitenkarte 85 × 55",
   "Cards": "Karten",
   "Choose what you want to make: a template, an empty document of any size, or a file you worked on. It closes when something opens; the OpenFini menu brings it back.": "Wähle, was du machen willst: eine Vorlage, ein leeres Dokument in jeder Größe oder eine Datei, an der du gearbeitet hast. Das Fenster schließt sich, sobald etwas aufgeht; über das OpenFini-Menü kommt es zurück.",
   "Classic 4:3": "Klassisch 4:3",
@@ -13518,7 +13515,6 @@
   "Letters and texts": "Briefe und Texte",
   "Logos and drawings": "Logos und Zeichnungen",
   "Made by Vibe": "Von Vibe gemacht",
-  "Magazines and cards": "Magazine und Karten",
   "Money": "Geld",
   "More for {name}": "Mehr zu {name}",
   "Music": "Musik",
@@ -13591,5 +13587,9 @@
   "…": "…",
   "Pin to the top": "Oben anheften",
   "Open welcome window": "Willkommensfenster öffnen",
-  "DPI": "DPI"
+  "DPI": "DPI",
+  "Business card": "Visitenkarte",
+  "US business card": "US-Visitenkarte",
+  "Magazines, cards": "Magazine, Karten",
+  "The size that New starts with until you have used another one.": "Die Größe, mit der „Neu“ anfängt, bis du eine andere benutzt hast."
 }
