@@ -16,7 +16,7 @@ import { toDelimited, parseDelimited, rowsToHtml } from "../toolkit/clipboard.js
 import { fmtToCode } from "./numfmt-code.js";
 import * as M from "./model.js";
 import * as N from "./notation.js";
-import { rcKey, keyRC, compareValues, MAX_ROWS, MAX_COLS } from "./formula.js";
+import { parseFormula, rcKey, keyRC, compareValues, MAX_ROWS, MAX_COLS } from "./formula.js";
 import { cellLook, cfStatsFor, chartItems, sparkItems, FONT } from "./render.js";
 import { validationAt, sparklineAt, collapsedIndexes, checkInput, invalidWrites } from "./depth.js";
 import { outlineLevels } from "./depth-io.js";
@@ -25,6 +25,8 @@ import { registerEditor } from "../../core/open-edit.js";
 
 const HEAD_H = 22; // column header height (the outline gutter adds to it)
 const CLIP_MIME = "application/x-openfini-sheet";
+/** What keeps the focus when a cell is left for it. */
+const TAKES_KEYS = 'sl-dialog, dialog, [role="dialog"], [role="alertdialog"], input, textarea, select, sl-input, sl-textarea, sl-select, [contenteditable="true"]';
 let cssLoaded = false;
 let commandsReady = null;
 
@@ -39,6 +41,16 @@ export async function mountSheet(host, doc, app) {
   commandsReady ||= import("../../commands/office-sheet.js").then((m) => m.registerSheetCommands(app));
   await commandsReady;
   return new SheetView(host, doc, app);
+}
+
+/** "=" and "=sum(": the beginning of a formula, or one with a mistake. */
+export function unfinished(text) {
+  if (text[0] !== "=") return false;
+  try {
+    return !text.slice(1).trim() || !parseFormula(text.slice(1).trim());
+  } catch {
+    return true;
+  }
 }
 
 let clipboard = null; // { text, block, from, sid, cut, range }
@@ -189,22 +201,34 @@ export class SheetView {
   }
 
   renderTabs() {
-    const add = h("button.of-sheet__tab-add", { type: "button", "data-control": "sheet.add", "aria-label": t("Add sheet"), title: t("Add sheet") }, h("sl-icon", { name: "plus-lg" }));
-    add.addEventListener("click", () => this.addSheet());
-    const tabs = this.model.sheets.map((s, i) => {
-      const b = h("button.of-sheet__tab", { type: "button", role: "tab", "aria-selected": String(s.id === this.sid), draggable: "true", title: t("Double-click to rename") }, s.name);
-      b.addEventListener("click", () => this.showSheet(s.id));
-      b.addEventListener("dblclick", () => this.renameSheet(s.id));
-      b.addEventListener("contextmenu", (e) => (this.showSheet(s.id), officeContextMenu(this.app, e, "office-sheet", { doc: this.doc, view: this, tab: true })));
-      b.addEventListener("dragstart", (e) => e.dataTransfer?.setData("text/x-sheet", s.id));
-      b.addEventListener("dragover", (e) => e.preventDefault());
-      b.addEventListener("drop", (e) => {
-        const id = e.dataTransfer?.getData("text/x-sheet");
-        if (id && id !== s.id) this.commit("Move Sheet", M.moveSheet(this.model, id, i));
-      });
-      return b;
+    const sheets = this.model.sheets;
+    // The buttons stay the same elements as long as the sheets do. A click on a tab first takes over what is typed in a cell
+    // or the formula bar, which comes here between press and release: a new button there would swallow the click.
+    const known = this.tabsOf || [];
+    if (known.length !== sheets.length || known.some((id, i) => id !== sheets[i].id)) {
+      this.tabsOf = sheets.map((s) => s.id);
+      const add = h("button.of-sheet__tab-add", { type: "button", "data-control": "sheet.add", "aria-label": t("Add sheet"), title: t("Add sheet") }, h("sl-icon", { name: "plus-lg" }));
+      add.addEventListener("click", () => this.addSheet());
+      this.tabs.replaceChildren(add, ...sheets.map((s, i) => this.sheetTab(s.id, i)));
+    }
+    this.tabs.querySelectorAll(".of-sheet__tab").forEach((b, i) => {
+      if (b.textContent !== sheets[i].name) b.textContent = sheets[i].name;
+      b.setAttribute("aria-selected", String(sheets[i].id === this.sid));
     });
-    this.tabs.replaceChildren(add, ...tabs);
+  }
+
+  sheetTab(id, i) {
+    const b = h("button.of-sheet__tab", { type: "button", role: "tab", draggable: "true", title: t("Double-click to rename") });
+    b.addEventListener("click", () => this.showSheet(id));
+    b.addEventListener("dblclick", () => this.renameSheet(id));
+    b.addEventListener("contextmenu", (e) => (this.showSheet(id), officeContextMenu(this.app, e, "office-sheet", { doc: this.doc, view: this, tab: true })));
+    b.addEventListener("dragstart", (e) => e.dataTransfer?.setData("text/x-sheet", id));
+    b.addEventListener("dragover", (e) => e.preventDefault());
+    b.addEventListener("drop", (e) => {
+      const from = e.dataTransfer?.getData("text/x-sheet");
+      if (from && from !== id) this.commit("Move Sheet", M.moveSheet(this.model, from, i));
+    });
+    return b;
   }
 
   // ---------------------------------------------------------------------------------------------------- geometry
@@ -810,7 +834,7 @@ export class SheetView {
 
   showSheet(sid) {
     if (!M.sheetById(this.model, sid)) return;
-    this.stopEdit(true);
+    if (this.stopEdit(true) === false) return;
     this.sid = sid;
     this.doc.office.model = { ...this.model, active: sid }; // the active tab is view state: no undo step
     this.scroller.scrollTop = 0;
@@ -847,49 +871,60 @@ export class SheetView {
     Object.assign(this.editor.style, { left: `${b.x * z}px`, top: `${b.y * z}px`, minWidth: `${b.w * z}px`, height: `${Math.max(b.h, 22) * z}px`, fontSize: `${(((st.size || 11) * 96) / 72) * z}px`, fontWeight: st.b ? "700" : "400" });
   }
 
-  stopEdit(commit, move = null) {
+  /** `left`: the editor lost the focus. False when the text was rejected: then the editor stays open. */
+  stopEdit(commit, move = null, { left = false } = {}) {
     if (!this.editing) return;
-    const ed = this.editing;
-    const shown = this.editor.value;
-    const ok = !commit || this.takeCell();
+    if (commit && !this.takeCell({ again: !!move })) {
+      // the text stays in its field; the caret only comes back when nothing else took it (a question, another field)
+      if (!left) this.editor.focus();
+      return false;
+    }
     this.editing = null;
     this.editor.classList.remove("is-on");
-    if (!ok) {
-      this.select(ed.r, ed.c);
-      return this.startEdit(shown);
-    }
     this.doc.unmarkTyped(); // nothing changed
-    this.focus();
+    if (!left || !document.activeElement?.closest?.(TAKES_KEYS)) this.focus();
     if (move) this.move(move);
+    return true;
   }
 
-  /** Puts what is typed in the cell into the model; the editor stays open. False when the cell's rule rejects it. */
-  takeCell() {
+  /**
+   * Puts what is typed in the cell into the model; the editor stays open. False when it stays only in the editor: the cell's
+   * rule rejects it, or it is half a formula and the document is only being saved or read (core/open-edit.js).
+   */
+  takeCell({ again = false, waits = false, saving = false } = {}) {
     const ed = this.editing;
     if (!ed || ed.sid !== this.sid) return true;
     const shown = this.editor.value;
     const a1 = rcKey(ed.r, ed.c);
     if (shown === ed.taken || shown === this.editText(a1)) return true;
     const text = N.inputToCanonical(shown, this.loc);
-    if (!this.validInput(ed.r, ed.c, text)) return false;
+    if (waits && unfinished(text)) return this.stillTyping(a1, saving);
+    if (!this.validInput(ed.r, ed.c, text, again)) return false;
     this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
     ed.taken = shown; // the model may write it differently (=SUM instead of =sum)
     return true;
   }
 
   /** The same for the formula bar: the text belongs to the cell that was selected when typing began. */
-  takeBar() {
+  takeBar({ waits = false, saving = false } = {}) {
     const b = this.barEdit;
     if (!b) return true;
     const a1 = rcKey(b.r, b.c);
     const shown = this.bar.input.value;
     if (b.sid === this.sid && shown !== this.editText(a1)) {
       const text = N.inputToCanonical(shown, this.loc);
+      if (waits && unfinished(text)) return this.stillTyping(a1, saving);
       if (!this.validInput(b.r, b.c, text)) return false;
       this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
     }
     this.barEdit = null;
     return true;
+  }
+
+  /** Half a formula stays where it is typed: no error in the cell, no undo step. Saving says so. */
+  stillTyping(a1, saving) {
+    if (saving) this.app.toast(t("The formula in {cell} is not finished, so it is not in the file yet. Finish it and save again.", { cell: a1 }), "warning", 6000);
+    return false;
   }
 
   cancelBar() {
@@ -898,11 +933,18 @@ export class SheetView {
     this.doc.unmarkTyped();
   }
 
-  /** Data validation of typed input: a warning toast and false when the cell's rule rejects it. */
-  validInput(r, c, text) {
+  /**
+   * Data validation of typed input: a warning toast and false when the cell's rule rejects it. Leaving the cell and the
+   * question that follows ask about the same text within moments: one notice, except when the person tries `again`.
+   */
+  validInput(r, c, text, again = true) {
     if (!this.sheet.validation?.length) return true;
     const res = checkInput(this.model, this.sheet, r, c, text, (sid, rr, cc) => this.calc.get(sid, rr, cc));
-    if (!res.ok) this.app.toast(`${t("Invalid entry")}: ${res.message}`, "warning", 5000);
+    const what = `${this.sid} ${r} ${c} ${text}`;
+    const now = Date.now();
+    const said = !again && this.refused?.what === what && now - this.refused.at < 3000;
+    if (!res.ok && !said) this.refused = { what, at: now };
+    if (!res.ok && !said) this.app.toast(`${t("Invalid entry")}: ${res.message}`, "warning", 5000);
     return res.ok;
   }
 
@@ -1006,8 +1048,8 @@ export class SheetView {
       this.barEdit = null;
       this.syncBar();
     });
-    this.offEdit = registerEditor(this.doc, () => this.takeCell() && this.takeBar());
-    ed.addEventListener("blur", () => setTimeout(() => this.editing && document.activeElement !== ed && !this.pointing && this.stopEdit(true), 0));
+    this.offEdit = registerEditor(this.doc, ({ leaving = false, saving = false } = {}) => this.takeCell({ waits: !leaving, saving }) && this.takeBar({ waits: !leaving, saving }));
+    ed.addEventListener("blur", () => setTimeout(() => this.editing && document.activeElement !== ed && !this.pointing && this.stopEdit(true, null, { left: true }), 0));
   }
 
   point(e) {
@@ -1070,7 +1112,7 @@ export class SheetView {
       setTimeout(() => ((this.pointing = false), this.editor.focus()), 0);
       return;
     }
-    if (this.editing) this.stopEdit(true);
+    if (this.editing && this.stopEdit(true) === false) return e.preventDefault(); // rejected: the text and the caret stay
     this.focus();
     e.preventDefault();
     if (hit.kind === "cell" && hit.r === this.sel.r && hit.c === this.sel.c && validationAt(this.sheet, hit.r, hit.c)?.type === "list") {

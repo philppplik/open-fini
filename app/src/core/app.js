@@ -301,7 +301,7 @@ export class App extends Emitter {
    */
   activateDoc(doc, { followStudio = true } = {}) {
     if (this.doc === doc) return;
-    takeOpenEdits(this.doc);
+    takeOpenEdits(this.doc, { leaving: true });
     const target = followStudio && this.#tabs ? this.#tabs.studioToFollow({ doc, current: this.studio, enabled: this.prefs.studioFollowsTab !== false, known: hasStudio }) : null;
     this.tool?.deactivate();
     this.doc = doc;
@@ -444,7 +444,7 @@ export class App extends Emitter {
     if (!hasStudio(id)) return;
     if (user && this.doc && this.#tabs?.rememberStudio(this.doc, id)) this.emit("tabstudio", this.doc);
     if (this.studio === id) return;
-    takeOpenEdits(this.doc);
+    takeOpenEdits(this.doc, { leaving: true });
     this.studio = id;
     const cls = this.tool && this.toolClasses.get(this.tool.id);
     if (!cls || !this.studioHasTool(id, cls)) this.setTool(this.defaultToolFor(id));
@@ -517,7 +517,7 @@ export class App extends Emitter {
       log.error("command", `Command ${id} failed`, err);
       this.toast(err?.message || t("“{name}” failed.", { name: c.label || id }), "danger", 5000, { label: t("Details"), run: () => this.run("help.troubleshoot") });
     };
-    if (LEAVES.test(id)) takeOpenEdits(this.doc);
+    if (LEAVES.test(id)) takeOpenEdits(this.doc, { saving: true });
     try {
       const r = c.run(this, args);
       // async commands report their failures here too (callers that await the result still see the rejection)

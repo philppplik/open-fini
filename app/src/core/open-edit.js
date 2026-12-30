@@ -3,10 +3,13 @@
 //
 //   registerEditor(doc, take) → off()   an editor with a text of its own (cell, text box, note). `take()` puts the text
 //                                       into the document and leaves the caret where it is if it can; it returns false
-//                                       when the text is refused (a validation rule). Its field has the attribute
-//                                       data-open-edit, so the document counts as unsaved from the first key.
-//   takeOpenEdits(doc) → boolean        takes all of them now; false when something is still only in its field
-//   openEditsTaken(doc) → Promise       the same, and waits for the end of an IME composition first
+//                                       when the text is refused (a validation rule) or not finished (half a formula). Its
+//                                       field has the attribute data-open-edit, so the document counts as unsaved from the
+//                                       first key.
+//   takeOpenEdits(doc, how) → boolean   takes all of them now; false when something is still only in its field. `how`
+//                                       reaches the take functions: { saving } the person saves and should hear why
+//                                       something stays behind; { leaving } the field goes away: also take what is not finished
+//   openEditsTaken(doc, how) → Promise  the same, and waits for the end of an IME composition first
 //   watchOpenEdits(app)                 once at start. Fields without a hook commit when they are left, so they are left
 //                                       and focused again.
 import { log } from "./log.js";
@@ -46,7 +49,7 @@ function leaveField() {
   }
 }
 
-export function takeOpenEdits(doc) {
+export function takeOpenEdits(doc, how = {}) {
   if (!doc) return true;
   if (composing?.isConnected) return false;
   let ok = true;
@@ -56,7 +59,7 @@ export function takeOpenEdits(doc) {
   try {
     for (const take of [...(editors.get(doc) || [])]) {
       try {
-        if (take() === false) ok = false;
+        if (take(how) === false) ok = false;
       } catch (err) {
         ok = false; // the document stays unsaved, the others are still taken
         log.error("document", "An open edit could not be taken over", err);
@@ -69,10 +72,10 @@ export function takeOpenEdits(doc) {
   return ok;
 }
 
-export async function openEditsTaken(doc) {
+export async function openEditsTaken(doc, how) {
   const end = Date.now() + COMPOSITION_MS;
   while (composing?.isConnected && Date.now() < end) await new Promise((r) => setTimeout(r, 30));
-  return takeOpenEdits(doc);
+  return takeOpenEdits(doc, how);
 }
 
 export function watchOpenEdits(app, root = globalThis.document) {
