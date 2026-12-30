@@ -120,6 +120,16 @@ const JOBS = {
     const buffers = new Set([...Object.values(model.meshes), ...Object.values(model.media)].flatMap((x) => [x.body, x.bytes]).filter(ArrayBuffer.isView).map((x) => x.buffer));
     return { r: model, transfer: [...buffers] };
   },
+  /** args: { img, options of encodeRaster } → the bytes of a PNG, TIFF or ICO file, or the finished pixels (engine/export/raster-encode.js) */
+  async "export.encode"({ img, options }) {
+    const { encodeRaster } = await import("../../engine/export/raster-encode.js");
+    const r = await encodeRaster(asImage(img), options);
+    return { r, transfer: [(r.bytes || r.img.data).buffer] };
+  },
+  /** Nothing: a worker that has answered once takes large buffers without a copy (pool.js) */
+  async "export.ready"() {
+    return { r: true };
+  },
   /** args: { files: fflate zip input, level } → zip bytes */
   async "zip.compress"({ files, level = 6 }) {
     const { zipSync } = await import("../../../vendor/fflate/fflate.js");

@@ -101,9 +101,10 @@ export function refreshCmykPreviews(doc) {
  * OutputIntent and returns the preflight of exactly what was written.
  * The Export dialog passes prepared `lists` (spreads, downsampled images; one entry of `pages` per list gives its page
  * color and bleed), `bleedPx` (custom bleed) and further createPDF options in `pdf` (marks, metadata, viewer layout).
- * @param {{standard?:'x1a'|'x4'|null, bleed?:boolean, bleedPx?:number, cropMarks?:boolean, rasterDpi?:number, dryRun?:boolean, lists?:object[], pdf?:object}} o
+ * `convert`: to DeviceCMYK also in an RGB document without a standard.
+ * @param {{convert?:boolean, standard?:'x1a'|'x4'|null, bleed?:boolean, bleedPx?:number, cropMarks?:boolean, rasterDpi?:number, dryRun?:boolean, lists?:object[], pdf?:object}} o
  */
-export async function printPdf(app, pages, { standard = null, bleed = false, bleedPx, cropMarks = false, rasterDpi = 300, dryRun = false, lists: prepared, pdf = {} } = {}) {
+export async function printPdf(app, pages, { standard = null, bleed = false, bleedPx, cropMarks = false, rasterDpi = 300, dryRun = false, convert: wanted = false, lists: prepared, pdf = {} } = {}) {
   const doc = app.doc;
   const ctx = getColorContext(doc);
   const bleedOf = (p) => (bleedPx !== undefined ? bleedPx : bleed ? p.bleed || 0 : 0);
@@ -116,7 +117,7 @@ export async function printPdf(app, pages, { standard = null, bleed = false, ble
       flattened.push(i);
     });
   }
-  const convert = !!standard || ctx.settings.mode === "cmyk";
+  const convert = wanted || !!standard || ctx.settings.mode === "cmyk";
   const report = {};
   const name = ctx.approximate ? "Custom" : doc.settings.color?.cmykName || ctx.profileName;
   const bytes = await writePdf(app, lists, {

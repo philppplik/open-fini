@@ -2,7 +2,7 @@
 // See docs/export.md.
 //
 // Public API
-//   EXPORT_FORMATS                    [{ id, label, ext, mime, kind: "raster"|"svg"|"pdf"|"psd", alpha, encoder? }]
+//   EXPORT_FORMATS                    [{ id, label, ext, mime, kind: "raster"|"svg"|"pdf"|"psd"|"ora", alpha, encoder?, studios? }]
 //   EXPORT_OPTIONS                    [{ key, type, label, group, advanced, formats, default, when?, choices?, ... }]
 //   EXPORT_GROUPS                     ordered group ids with their headings
 //   BUILTIN_PRESETS                   [{ id, name, settings }]
@@ -43,6 +43,7 @@ export const EXPORT_FORMATS = [
   { id: "svg", label: N_("SVG — scalable vector"), ext: "svg", mime: "image/svg+xml", kind: "svg", alpha: true },
   { id: "pdf", label: N_("PDF — print and share"), ext: "pdf", mime: "application/pdf", kind: "pdf", alpha: false },
   { id: "psd", label: N_("PSD — Photoshop, one file layer per layer"), ext: "psd", mime: "image/vnd.adobe.photoshop", kind: "psd", alpha: true },
+  { id: "ora", label: N_("OpenRaster — layers for Krita, GIMP and MyPaint"), ext: "ora", mime: "image/openraster", kind: "ora", alpha: true, studios: ["pixel"] },
 ];
 const FORMAT = Object.fromEntries(EXPORT_FORMATS.map((f) => [f.id, f]));
 export const formatInfo = (id) => FORMAT[id] || FORMAT.png;
@@ -105,10 +106,17 @@ export const EXPORT_OPTIONS = [
   { key: "width", type: "number", label: N_("Width"), unit: "px", min: 1, max: 16384, precision: 0, group: "size", formats: RASTER, default: 1920, when: (st) => !st.sizes && st.sizeMode === "width" },
   { key: "height", type: "number", label: N_("Height"), unit: "px", min: 1, max: 16384, precision: 0, group: "size", formats: RASTER, default: 1080, when: (st) => !st.sizes && st.sizeMode === "height" },
   { key: "ppi", type: "number", label: N_("Resolution"), unit: "ppi", min: 36, max: 2400, precision: 0, group: "size", formats: RASTER, default: 300, hint: N_("Pixels per inch of the printed page size; also written into the file."), when: (st) => !st.sizes && st.sizeMode === "ppi" },
+  { key: "keepSmall", type: "bool", label: N_("Never enlarge"), hint: N_("A picture that is smaller already keeps its size."), group: "size", formats: RASTER, default: false, advanced: true, when: (st) => !st.sizes && (st.sizeMode === "width" || st.sizeMode === "height") },
+  {
+    key: "sharpen", type: "enum", label: N_("Sharpen"), hint: N_("Brings back the crispness that is lost when a picture gets smaller. Paper needs more than a screen."), group: "size", formats: RASTER, default: "none", advanced: true,
+    choices: [{ value: "none", label: N_("Off") }, { value: "screen", label: N_("For screens") }, { value: "matte", label: N_("For matte paper") }, { value: "glossy", label: N_("For glossy paper") }],
+  },
+  { key: "density", type: "number", label: N_("Print resolution"), unit: "ppi", min: 0, max: 2400, precision: 0, group: "size", formats: ["png", "jpeg", "tiff"], default: 0, advanced: true, hint: N_("Only a note in the file that says how large it prints; the pixels stay the same. 0 uses the resolution of the document."), when: (st) => !st.sizes && st.sizeMode !== "ppi" },
   { key: "sizes", type: "text", label: N_("Export several sizes"), placeholder: "1x, 2x, 3x", hint: N_("One file per size: scales (2x), widths (512w), heights (64h) or resolutions (300ppi), separated by commas. Overrides Size."), group: "files", formats: RASTER, default: "", advanced: true },
 
   // ---------------------------------------------------------------- output
   { key: "quality", type: "number", label: N_("Quality"), unit: "%", min: 1, max: 100, precision: 0, group: "output", formats: [...LOSSY, "svg"], default: 90, when: (st) => st.format !== "svg" || st.svgImages === "jpeg" },
+  { key: "maxKB", type: "number", label: N_("Largest file size"), unit: "KB", min: 0, max: 100000, precision: 0, step: 50, group: "output", formats: LOSSY, default: 0, advanced: true, hint: N_("The quality goes down until the file fits. 0 means no limit.") },
   {
     key: "background", type: "enum", label: N_("Background"), group: "output", formats: RASTER, default: "page",
     choices: [
@@ -228,9 +236,9 @@ export const BUILTIN_PRESETS = [
 /** The default of one option for this document. */
 const defaultOf = (def, env) => (typeof def.default === "function" ? def.default(env || {}) : def.default);
 
-/** Formats the current browser can write (WebP and AVIF depend on the browser's encoder). */
+/** Formats the current browser can write (WebP and AVIF depend on the browser's encoder) and this studio offers. */
 export function availableFormats(env = {}) {
-  return EXPORT_FORMATS.filter((f) => !f.encoder || !env.encoders || env.encoders.has(f.encoder));
+  return EXPORT_FORMATS.filter((f) => (!f.encoder || !env.encoders || env.encoders.has(f.encoder)) && (!f.studios || f.studios.includes(env.studio)));
 }
 
 /** The enum choices that apply now. */
@@ -368,13 +376,14 @@ export function spreadGroups(indices, facing) {
 
 // ------------------------------------------------------------------ planning
 
-/** Pixel size of an area for one size spec (or the Size settings). */
+/** Pixel size of an area for one size spec (or the Size settings). `spec.keepSmall`: never larger than the area. */
 export function pixelSize(area, spec, dpi = 96) {
   let scale;
   if (spec.kind === "width") scale = spec.value / area.w;
   else if (spec.kind === "height") scale = spec.value / area.h;
   else if (spec.kind === "ppi") scale = spec.value / dpi;
   else scale = spec.value;
+  if (spec.keepSmall) scale = Math.min(1, scale);
   return { scale, width: Math.max(1, Math.round(area.w * scale)), height: Math.max(1, Math.round(area.h * scale)), ppi: Math.round(dpi * scale * 100) / 100 };
 }
 
@@ -383,7 +392,8 @@ export function sizeSpecs(st) {
   const list = st.sizes ? parseSizes(st.sizes) : [];
   if (list.length) return list;
   const value = st.sizeMode === "width" ? st.width : st.sizeMode === "height" ? st.height : st.sizeMode === "ppi" ? st.ppi : st.scale;
-  return [{ kind: st.sizeMode || "scale", value, suffix: "" }];
+  const keepSmall = !!st.keepSmall && (st.sizeMode === "width" || st.sizeMode === "height");
+  return [{ kind: st.sizeMode || "scale", value, suffix: "", ...(keepSmall ? { keepSmall } : {}) }];
 }
 
 /**

@@ -25,7 +25,7 @@ test("schema is well formed: unique keys, known formats and groups, choices for 
 });
 
 test("every option is consumed by the export code (no dead controls)", () => {
-  const src = ["../../app/src/core/export-run.js", "../../app/src/engine/export/options.js"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+  const src = ["../../app/src/core/export-run.js", "../../app/src/engine/export/options.js", "../../app/src/engine/export/raster-encode.js"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
   for (const o of EXPORT_OPTIONS) {
     const uses = (src.match(new RegExp(`\\bst\\.${o.key}\\b`, "g")) || []).length;
     assert.ok(uses > 0, `${o.key} is never read by the export code`);

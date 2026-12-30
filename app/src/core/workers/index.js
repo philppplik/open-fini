@@ -22,3 +22,8 @@ function getPool() {
 export async function runJob(name, args, o) {
   return (await getPool()).run(name, args, o);
 }
+
+/** Ends the idle workers now, so that their memory is free (a large export has finished or was closed). */
+export async function closeIdleWorkers() {
+  (await poolPromise)?.close();
+}
