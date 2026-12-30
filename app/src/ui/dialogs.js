@@ -302,6 +302,10 @@ export function createDocument(app, o) {
     const m = Math.round(toPx(12, "mm", o.dpi));
     for (const p of doc.pages) p.margins = { top: m, right: m, bottom: m, left: m };
   }
+  if (o.facing) {
+    doc.settings.facing = true;
+    doc.relayoutPages(true);
+  }
   doc.history.clear();
   doc.saved = true;
   return doc;

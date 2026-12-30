@@ -497,6 +497,8 @@ export const portfolio = {
   description: "A personal portfolio with an intro, a project grid, an about section, your process and a contact call to action.",
   category: "Personal",
   accent: "#c23b20",
+  for: ["job", "websites"],
+  words: "mappe arbeiten persönliche seite work designer",
   files: {
     "index.html": html,
     "css/style.css": compose(FOUNDATION, own),

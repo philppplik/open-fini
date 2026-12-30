@@ -147,6 +147,8 @@ export const pwa = {
   description: "Installable offline-ready web app: manifest, service worker, offline page and local notes.",
   category: "Starter",
   accent: "#4f46e5",
+  for: ["apps", "websites"],
+  words: "app installieren offline webseite",
   framework: true,
   libs: [],
   files: {

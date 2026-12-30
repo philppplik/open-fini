@@ -1,6 +1,7 @@
 // Projects in Node: reading and writing .ofini files, importing Office files and creating new projects with the app's
 // own pure modules (docs/adr/0032-ofini-cli.md). What needs a browser (decoding pictures, rendering pixels, fonts) is
 // replaced by placeholders that keep the original bytes, so a project read here and written back keeps every part.
+import { DESIGN_TEMPLATES, buildDesignTemplate } from "../../app/src/catalog/design/index.js";
 import { strFromU8, strToU8 } from "../../app/vendor/fflate/fflate.js";
 import { setTextMeasurer } from "../../app/src/core/fonts.js";
 import { approxMeasurer } from "../../app/src/engine/layout/measurers.js";
@@ -204,12 +205,15 @@ export function parseSize(spec, studio) {
 
 /** Templates per kind: [{ id, label }]. */
 export async function templatesFor(kind) {
-  if (DESIGN_STUDIOS.has(kind)) return [{ id: "blank", label: "Blank" }];
+  if (DESIGN_STUDIOS.has(kind)) return [{ id: "blank", label: "Blank" }, ...DESIGN_TEMPLATES.filter((t) => t.studio === kind).map((t) => ({ id: t.id, label: t.name }))];
   if (kind === "code") {
     const [{ TEMPLATES }, { STARTERS }] = await Promise.all([import("../../app/src/engine/web/templates.js"), import("../../app/src/engine/web/starters.js")]);
     return [...TEMPLATES.map((t) => ({ id: t.id, label: t.name })), ...STARTERS.filter((s) => !TEMPLATES.some((t) => t.id === s.id)).map((s) => ({ id: s.id, label: s.name }))];
   }
-  if (kind === "scene") return (await import("../../app/src/scene/model.js")).TEMPLATES.map((t) => ({ id: t.id, label: t.label }));
+  if (kind === "scene") {
+    const [{ TEMPLATES }, { TEMPLATE_LIST }] = await Promise.all([import("../../app/src/scene/model.js"), import("../../app/src/scene/templates/index.js")]);
+    return [...TEMPLATES.map((t) => ({ id: t.id, label: t.label })), ...TEMPLATE_LIST.map((t) => ({ id: t.id, label: t.name[0] }))];
+  }
   if (kind === "world") return (await import("./world-model.mjs")).WORLD_TEMPLATES;
   if (kind === "sound") return (await import("./sound.mjs")).SOUND_TEMPLATES;
   if (kind === "proto") {
@@ -227,6 +231,11 @@ export async function createProject(kind, { template = "blank", title = "", size
   const list = await templatesFor(kind);
   if (!list.some((t) => t.id === template)) throw new CliError(`Unknown template “${template}” for ${kind}. Templates: ${list.map((t) => t.id).join(", ")}.`, EXIT.USAGE);
   const n = Math.max(1, Math.min(1000, Number(pages) || 1));
+  if (DESIGN_STUDIOS.has(kind) && template !== "blank") {
+    const doc = await buildDesignTemplate(template);
+    if (title) doc.name = title;
+    return doc;
+  }
   if (DESIGN_STUDIOS.has(kind)) {
     const sz = parseSize(size, kind);
     const doc = new Doc({ name: title || "Untitled", width: sz.width, height: sz.height, dpi: sz.dpi, unit: sz.unit, studio: kind, pages: n });
@@ -246,8 +255,13 @@ export async function createProject(kind, { template = "blank", title = "", size
     return doc;
   }
   if (kind === "scene") {
-    const { templateScene } = await import("../../app/src/scene/model.js");
-    const model = templateScene(template, { title });
+    const { templateScene, TEMPLATES } = await import("../../app/src/scene/model.js");
+    let model;
+    if (TEMPLATES.some((t) => t.id === template)) model = templateScene(template, { title });
+    else {
+      const [{ buildTemplate }, { sceneFromTemplate }] = await Promise.all([import("../../app/src/scene/templates/index.js"), import("../../app/src/scene/templates/use.js")]);
+      model = sceneFromTemplate(await buildTemplate(template));
+    }
     return wrapOffice(model, "scene", title || "Untitled scene");
   }
   if (kind === "world") {

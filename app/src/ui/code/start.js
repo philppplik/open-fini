@@ -163,6 +163,20 @@ export function newWebsiteDialog(app) {
   }
 }
 
+/** A new document with the website template or starter `id` (the catalog, catalog/start.js). */
+export async function newWebsiteFrom(app, id) {
+  const tpl = TEMPLATES.find((x) => x.id === id) || STARTERS.find((x) => x.id === id);
+  if (!tpl) throw new Error(tr(N_("That template is not available.")));
+  const files = await templateFiles(tpl);
+  const doc = new Doc({ name: tr(tpl.name), width: 1280, height: 800, studio: "code" });
+  ensureWeb(doc, files);
+  doc.history.clear();
+  doc.saved = false;
+  app.openDoc(doc);
+  app.setStudio("code");
+  return doc;
+}
+
 /** File > New Blank > Blank Code: a new document with an empty index.html. */
 export function newEmptyWebsite(app) {
   const doc = new Doc({ name: tr(N_("Untitled website")), width: 1280, height: 800, studio: "code" });
@@ -171,4 +185,5 @@ export function newEmptyWebsite(app) {
   doc.saved = false;
   app.openDoc(doc);
   app.setStudio("code");
+  return doc;
 }

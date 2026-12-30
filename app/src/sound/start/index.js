@@ -4,6 +4,7 @@
 //   startScreen(app, { create(start), open: [docs], bare? }) → element      bare: only the cards, for the dialog
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
+import { SOUND_TEMPLATES } from "./templates.js";
 
 export function startScreen(app, { create, open, bare = false }) {
   const card = (start, icon, label, text) => h("button.of-sound-start__card", { type: "button", dataset: { start }, onclick: () => create(start) }, h("sl-icon", { name: icon, "aria-hidden": "true" }), h("b", label), h("span", text));
@@ -14,8 +15,7 @@ export function startScreen(app, { create, open, bare = false }) {
     bare ? null : h("p", t("Make anything you can hear. Everything stays on your device.")),
     h(
       "div.of-sound-start__grid",
-      card("beat", "grid-3x3-gap", t("Beat"), t("A drum pattern to change and grow.")),
-      card("song", "music-note-beamed", t("Song"), t("Drums, bass, chords and a melody to build on.")),
+      ...SOUND_TEMPLATES.map((x) => card(x.id, x.icon, t(x.label), t(x.description))),
       card("empty", "file-earmark-plus", t("Empty"), t("Start from nothing.")),
     ),
     open.length ? h("div.of-sound-start__open", h("h3", t("Open sounds")), ...open.map((d) => h("button.of-sound-start__doc", { type: "button", onclick: () => app.activateDoc(d) }, h("sl-icon", { name: "music-note-beamed", "aria-hidden": "true" }), d.name))) : null,

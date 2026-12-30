@@ -263,6 +263,8 @@ export const linkinbio = {
   description: "A single-column profile with a photo, a short bio and a stack of link buttons for social profiles.",
   category: "Personal",
   accent: "#b4236d",
+  for: ["websites", "promote"],
+  words: "instagram links profil visitenkarte profile",
   files: {
     "index.html": html,
     "css/style.css": compose(CORE, own),

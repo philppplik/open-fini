@@ -614,6 +614,8 @@ export const landing = {
   description: "A product page with a hero, features, steps, testimonials, pricing, FAQ and a call to action.",
   category: "Business",
   accent: "#4f46e5",
+  for: ["websites", "promote"],
+  words: "startseite webseite firma produkt homepage company",
   files: {
     "index.html": html,
     "css/style.css": compose(FOUNDATION, own),

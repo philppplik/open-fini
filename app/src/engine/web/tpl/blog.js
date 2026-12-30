@@ -630,6 +630,8 @@ export const blog = {
   description: "A journal with a featured post, a post grid, a sidebar and a long-form article page.",
   category: "Content",
   accent: "#2a6b4d",
+  for: ["websites"],
+  words: "tagebuch artikel beiträge journal posts",
   files: {
     "index.html": INDEX,
     "posts/finding-your-pace.html": ARTICLE,

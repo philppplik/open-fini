@@ -488,6 +488,8 @@ export const docs = {
   description: "A documentation site with a sidebar, an on-page table of contents, code blocks, notes and two linked pages.",
   category: "Content",
   accent: "#1d4ed8",
+  for: ["websites", "teach"],
+  words: "anleitung handbuch dokumentation manual help",
   files: {
     "index.html": INDEX,
     "configuration.html": CONFIG,

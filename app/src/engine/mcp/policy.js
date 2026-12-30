@@ -58,7 +58,7 @@ const GROUPS = {
 /** Exceptions from the group rule. */
 const TOOLS = {
   // new documents
-  new_document: C, office_new_document: C, office_new: C, office_tables_to_sheet: C, office_document_to_slides: C, office_board_to_document: C,
+  new_document: C, start_from: C, office_new_document: C, office_new: C, office_tables_to_sheet: C, office_document_to_slides: C, office_board_to_document: C,
   create_website: C, scene_new: C, proto_new: C, world_new: C, world_to_scene: C,
   // the server has its own versions: undo reaches the agent's own steps only, the front document changes with show_document
   undo: NO, redo: NO, set_studio: NO, find_tools: NO, call_tool: NO, read_result: NO, restore_checkpoint: NO,

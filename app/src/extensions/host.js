@@ -928,6 +928,11 @@ export class ExtensionHost extends Emitter {
 
   // ------------------------------------------------------------------ templates and file handlers
 
+  /** The templates of the enabled extensions, for the catalog (catalog/extensions.js). */
+  templates() {
+    return [...this.exts.values()].filter((e) => this.#enabled(e)).flatMap((ext) => ext.manifest.contributes.templates.map((template) => ({ ext, template, open: () => this.newFromTemplate(ext.id, template.id) })));
+  }
+
   async newFromTemplate(id, tid) {
     const ext = this.exts.get(id);
     const t = ext?.manifest.contributes.templates.find((x) => x.id === tid);
