@@ -742,6 +742,47 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     }
   }, { limit: 150000 });
 
+  await step("A guest's change that nobody saved stays marked after the app starts again", async () => {
+    if (!alive(app.pid)) await start();
+    const file = join(project, "package.json");
+    const marked = () => j.until(() => window.openfini.doc?.web?.guests.has("package.json") && document.querySelector(".of-roomnote")?.innerText.includes("Gast"), "the mark with the name", 20000);
+    const relay = await startRelay({ port: 0, log: false });
+    let guest = null;
+    try {
+      await j.eval(() => window.openfini.commands.get("collab.resync").run(window.openfini));
+      await j.until(() => !!window.openfini.collab, "the room code");
+      const { invite, doc } = await j.eval(async (port) => {
+        const c = window.openfini.collab;
+        await c.ready;
+        const s = await c.createRoom({ relay: `ws://127.0.0.1:${port}/` });
+        await (await c.live()).share(window.openfini.doc, "live");
+        return { invite: s.shareInviteCode, doc: window.openfini.doc.id };
+      }, relay.port);
+      guest = await joinAsGuest(invite, "Gast");
+      const before = await readFile(file, "utf8");
+      await guest.write(doc, "package.json", "\n");
+      await marked();
+      await j.eval(() => window.openfini.autosaveNow());
+      await sleep(2000);
+      await stop(); // as after a crash: closing the window would ask about the unsaved change
+      await start();
+      await marked();
+      await sleep(3000); // longer than auto save waits
+      ok((await readFile(file, "utf8")) === before, "the guest's change is on disk after the start");
+      ok(await j.eval(() => window.openfini.doc.web.isDirty("package.json")), "the change is lost");
+      await shot("guest-after-start");
+      await j.click("text=Save", { within: ".of-roomnote" });
+      await poll(async () => (await readFile(file, "utf8")) !== before, "the change on disk after saving");
+      return "still marked with the name, on disk only after saving";
+    } finally {
+      await guest?.leave().catch(() => {});
+      await j.eval(() => window.openfini.collab?.leave()).catch(() => {});
+      // as above: the notice would cover the options of the panel below it
+      await j.eval(() => document.querySelectorAll("sl-alert").forEach((a) => a.hide())).catch(() => {});
+      await relay.close();
+    }
+  }, { limit: 150000 });
+
   await step("A single page loads its linked styles", async () => {
     await j.eval(() => window.openfini.docs.forEach((d) => window.openfini.closeDoc(d)));
     await handOver(join(project, "index.html"));

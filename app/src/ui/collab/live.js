@@ -41,7 +41,8 @@ import { validateRecordOp } from "../../collab/office-records.js";
 import { OfficeSync, MERGE_WINDOW_MS } from "../../collab/office-sync.js";
 import { RecentWrites, mapOffset, rebaseValue } from "../../collab/merge3.js";
 import { compareBack } from "../../collab/reconnect.js";
-import { PixelSync, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
+import { PixelSync, TILE, validatePixelOp, decodeTile } from "../../collab/pixel-sync.js";
+import { inReach } from "../../collab/clock.js";
 import { remapBlockIndex } from "../../collab/doc-records.js";
 import { paraText } from "../../engine/office/model.js";
 import { plainText } from "../../engine/layout/text-model.js";
@@ -445,6 +446,15 @@ class LiveManager {
     if (doc.office && pend.mode !== "copy") await loadAdapter(doc); // the binding needs the app's adapter
     if (doc.web) doc.web.gitFiles = null; // the data of version control is never shared
     if (doc.web && pend.mode !== "copy") await learnFiles(doc.web);
+    const known = this.bindings.get(doc.id);
+    if ((pend.mode === "resync" || pend.mode === "catch-up") && known && !known.follows(state)) {
+      // with such a counter the others would refuse everything I write from now on: somebody else is asked
+      log.warn("collab", "Refused a live state: its counter is far ahead");
+      this.behind.set(doc.id, (this.behind.get(doc.id) || new Set()).add(pend.from));
+      for (const m of pend.buffer) known.receive(m.sender, m.msg);
+      this.#catchUp();
+      return this.changed();
+    }
     if (pend.mode === "resync") {
       const b = this.bindings.get(doc.id);
       b?.replaceState(doc, state);
@@ -726,10 +736,11 @@ class LiveManager {
 async function packSnapshot(b, files1 = true) {
   const shared = b.sharedWeb?.(!files1);
   const doc = shared ? Object.create(b.doc, { web: { value: shared.web } }) : b.doc;
+  const px = b.pixelClocks?.(); // before the pictures: an edit made while they are saved is newer than its clock here
   const bytes = await saveOfini(doc, { embedMedia: true }); // the others cannot read files on this computer
   const { unzipSync, zipSync, strToU8 } = await import("../../../vendor/fflate/fflate.js");
   const files = unzipSync(bytes);
-  files[SYNC_FILE] = strToU8(JSON.stringify({ v: 1, kind: b.kind, state: b.stateJSON() }));
+  files[SYNC_FILE] = strToU8(JSON.stringify({ v: 1, kind: b.kind, state: px ? { ...b.stateJSON(), px } : b.stateJSON() }));
   return { bytes: zipSync(files, { level: 6 }), left: shared?.left || [] };
 }
 
@@ -766,6 +777,7 @@ class TreeBinding extends BaseBinding {
     this.px = new PixelSync(opts.site);
     this.dirtyPx = new Set();
     this.waitingPx = new Map(); // layer id → tiles that arrived before the layer itself
+    if (opts.state) this.px.takeState(opts.state.px, doc.pixels, { first: true });
     for (const [id, canvas] of doc.pixels) this.#baseline(id, canvas);
     this.offs.push(
       doc.on("change", (ev) => {
@@ -786,6 +798,13 @@ class TreeBinding extends BaseBinding {
 
   stateJSON() {
     return this.crdt.toJSON();
+  }
+  counters(state) {
+    return [[state?.l, this.crdt.lamport]];
+  }
+
+  pixelClocks() {
+    return this.px.toJSON();
   }
 
   flush() {
@@ -897,13 +916,15 @@ class TreeBinding extends BaseBinding {
       }
     }
     if (!ops.length) return;
+    const own = sender === this.site; // put on top of a state again
+    if (!own && !this.px.accept(ops)) return void log.warn("collab", "Rejected a live pixel edit: the clock is far ahead");
     this.flush(); // my own pending tiles first, so their hashes are current
     const touched = new Set();
-    for (const op of ops) this.#applyTile(op, touched);
+    for (const op of ops) this.#applyTile(op, touched, own);
     if (touched.size) this.#pixelsChanged(touched);
   }
 
-  #applyTile(op, touched) {
+  #applyTile(op, touched, own = false) {
     const doc = this.doc;
     const node = doc.find(op.id);
     if (!node) {
@@ -912,7 +933,7 @@ class TreeBinding extends BaseBinding {
       if (list.length < 4096 && this.waitingPx.size < 256) this.waitingPx.set(op.id, [...list, op]);
       return;
     }
-    const r = this.px.remote(op);
+    const r = this.px.remote(op, own);
     if (!r.apply) return;
     let canvas = doc.pixels.get(op.id);
     if (!canvas || canvas.width !== op.W || canvas.height !== op.H) {
@@ -969,6 +990,7 @@ class TreeBinding extends BaseBinding {
       log.warn("collab", `Rejected a live edit: ${e.message}`);
       return;
     }
+    if (sender !== this.site && !inReach(ops.map((op) => op.c), this.crdt.lamport)) return void log.warn("collab", "Rejected a live edit: the clock is far ahead");
     this.flush(); // my pending edits first, so the diff base stays exact
     const changed = new Set();
     const lost = [];
@@ -1067,7 +1089,12 @@ class TreeBinding extends BaseBinding {
   /** Resync: adopt a fresh state from the owner (also brings pixel bitmaps and image data). */
   replaceState(fresh, state) {
     this.crdt = TreeCRDT.fromJSON(state, this.site);
+    const mine = this.px.takeState(state.px, fresh.pixels, { ms: this.downAt ? Date.now() - this.downAt : 0, keep: this.canEdit });
     for (const [id, c] of fresh.pixels) {
+      const stay = mine.get(id);
+      const old = this.doc.pixels.get(id);
+      if (stay === true && old) continue; // I changed its size later
+      if (stay && old) for (const [x, y] of stay) ctx2d(c).putImageData(ctx2d(old).getImageData(x, y, Math.min(TILE, c.width - x), Math.min(TILE, c.height - y)), x, y);
       this.doc.pixels.set(id, c);
       this.#baseline(id, c);
     }
@@ -1106,6 +1133,9 @@ class OfficeBinding extends BaseBinding {
 
   stateJSON() {
     return this.sync.stateJSON();
+  }
+  counters(state) {
+    return [[state?.clock, this.sync.crdt.clock]];
   }
 
   places() {
@@ -1161,6 +1191,7 @@ class OfficeBinding extends BaseBinding {
       }
     }
     if (!ops.length) return;
+    if (sender !== this.site && !inReach(ops.map((op) => op.c), this.sync.crdt.clock)) return void log.warn("collab", "Rejected a live edit: the clock is far ahead");
     this.flush();
     const r = this.sync.remote(ops, this.doc.office.model, { site: sender, merge: this.canEdit && !this.replaying });
     this.send({ doc: this.doc.id, kind: "office" }, r.ops);

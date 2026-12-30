@@ -19,13 +19,19 @@
 //     .local(id, img) → ops              tiles that changed since the baseline (and the new baseline)
 //     .remote(op) → { apply, resize }    LWW check; on apply the caller (resizes and) writes decodeTile(op) at (x, y),
 //                                        then calls .applied(op, tileRGBA)
+//     .accept(ops) → boolean             may these edits of others follow what we know? (collab/clock.js)
+//     .toJSON()                          the clocks for the snapshot: who joins or comes back needs them, else what
+//                                        they paint counts as older than everything painted before
+//     .takeState(json, sizes, opts)      takes them over, before the pictures of the snapshot are put in place
 //     .forget(id)
 //   encodeTile(img, x, y, w, h) → base64  decodeTile(op) → Uint8ClampedArray (w * h * 4)
 //   validatePixelOp(op) → op             throws on malformed input
 import { deflateSync, inflateSync } from "../../vendor/fflate/fflate.js";
+import { CLOCK_JUMP, CLOCK_MAX, inReach, reachAfter } from "./clock.js";
 
 export const TILE = 128;
-export const PIXEL_LIMITS = { size: 16384, data: 120_000, ops: 4096 };
+export const PIXEL_LIMITS = { size: 16384, data: 120_000, ops: 4096, clocks: 262_144, layers: 4096, sites: 4096 };
+const UNKNOWN_MAX = 2 ** 32; // the counter of a room whose state did not say it (older versions) is at most this
 
 const b64 = (bytes) => {
   if (typeof Buffer !== "undefined") return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
@@ -87,11 +93,98 @@ export function validatePixelOp(op) {
   return { o: "px", id, W, H, s: [op.s[0], op.s[1]], x, y, w, h, d, c: [c[0], c[1]] };
 }
 
+/** The clocks another member sent, for the pictures in `sizes`: Map(id → { s, clocks }), or null when unusable. */
+function readClocks(json, sizes, limit) {
+  if (!json || typeof json !== "object" || !int(json.l, 0, limit) || !Array.isArray(json.layers) || !Array.isArray(json.sites)) return null;
+  const sites = json.sites.slice(0, PIXEL_LIMITS.sites);
+  const clock = (c, s) => (int(c, 0, json.l) && int(s, 0, sites.length - 1) && typeof sites[s] === "string" && sites[s].length <= 64 ? [c, sites[s]] : null);
+  const out = new Map();
+  let left = PIXEL_LIMITS.clocks;
+  for (const row of json.layers.slice(0, PIXEL_LIMITS.layers)) {
+    if (!Array.isArray(row)) continue;
+    const [id, W, H, c, by, tiles] = row;
+    const size = typeof id === "string" && sizes.get(id);
+    const s = clock(c, by);
+    if (!size || !s || size.width !== W || size.height !== H || !Array.isArray(tiles)) continue;
+    const cols = Math.ceil(W / TILE);
+    const count = cols * Math.ceil(H / TILE);
+    const clocks = new Map();
+    for (let i = 0; i + 2 < tiles.length && left > 0; i += 3, left--) {
+      const at = int(tiles[i], 0, count - 1) && clock(tiles[i + 1], tiles[i + 2]);
+      if (at) clocks.set(`${(tiles[i] % cols) * TILE},${Math.floor(tiles[i] / cols) * TILE}`, at);
+    }
+    out.set(id, { s, clocks });
+  }
+  return out;
+}
+
 export class PixelSync {
   constructor(site) {
     this.site = String(site || "");
     this.lamport = 0;
+    this.reach = 0; // up to here a counter is taken without question, see takeState
     this.layers = new Map(); // id → { W, H, s: size clock, hashes: Map, clocks: Map }
+  }
+
+  accept(ops) {
+    const all = ops.flatMap((op) => [op.s[0], op.c[0]]);
+    if (!inReach(all, Math.max(this.lamport, this.reach))) return false;
+    for (const c of all) if (c > this.lamport) this.lamport = c;
+    return true;
+  }
+
+  /** { l, sites, layers: [[id, W, H, size clock, its site, [tile number, clock, site, …]]] }; sites by their number. */
+  toJSON() {
+    const sites = new Map();
+    const site = (s) => sites.get(s) ?? (sites.set(s, sites.size), sites.size - 1);
+    const layers = [];
+    for (const [id, l] of this.layers) {
+      if (!l.s[0] && !l.clocks.size) continue;
+      const cols = Math.ceil(l.W / TILE);
+      const tiles = [];
+      for (const [key, c] of l.clocks) {
+        const [x, y] = key.split(",").map(Number);
+        tiles.push((y / TILE) * cols + x / TILE, c[0], site(c[1]));
+      }
+      layers.push([id, l.W, l.H, l.s[0], site(l.s[1]), tiles]);
+    }
+    return { l: this.lamport, sites: [...sites.keys()], layers };
+  }
+
+  /**
+   * Another member's clocks come with their pictures. `sizes`: Map(layer id → { width, height }) of those pictures;
+   * `ms`: how long I was away; `first`: I know nothing of this room yet; `keep`: my newer tiles stay.
+   * Returns Map(layer id → true | [[x, y], …]): the layers, or tiles of them, where mine are newer and stay in the
+   * picture. What is invalid is left out alone. Clocks only rise; without usable ones my own edits are put on top again.
+   */
+  takeState(json, sizes, { ms = 0, first = false, keep = true } = {}) {
+    const mine = new Map();
+    const limit = first ? CLOCK_MAX : Math.min(CLOCK_MAX, reachAfter(this.lamport, ms));
+    const theirs = readClocks(json, sizes, limit);
+    if (theirs) this.lamport = Math.max(this.lamport, json.l);
+    else {
+      this.reach = first ? UNKNOWN_MAX : limit;
+      // half a jump: above most rooms, so my strokes count, and near enough for everybody to accept them
+      if (first) this.lamport = Math.max(this.lamport, CLOCK_JUMP / 2);
+    }
+    for (const [id, { width, height }] of sizes) {
+      const l = this.#layer(id);
+      const got = theirs?.get(id);
+      if (got && keep && later(l.s, got.s)) {
+        mine.set(id, true);
+        continue;
+      }
+      const other = l.W !== width || l.H !== height;
+      if (!theirs && other) l.guess = true; // the clock of this size is not known
+      if (other || (got && later(got.s, l.s))) Object.assign(l, { W: width, H: height, s: got?.s || [0, ""], clocks: got?.clocks || new Map() });
+      else if (got) {
+        const stay = [];
+        for (const [key, c] of l.clocks) if (keep && later(c, got.clocks.get(key))) stay.push(key.split(",").map(Number));
+        for (const [key, c] of got.clocks) if (later(c, l.clocks.get(key))) l.clocks.set(key, c);
+        if (stay.length) mine.set(id, stay);
+      }
+    }
+    return mine;
   }
 
   #layer(id) {
@@ -127,6 +220,8 @@ export class PixelSync {
     }
     const now = tileHashes(img);
     const ops = [];
+    if (l.guess && !resized && [...now].some(([key, hsh]) => l.hashes.get(key) !== hsh)) l.s = [++this.lamport, this.site]; // say the size anew
+    if (l.guess) l.guess = l.s[1] !== this.site;
     for (const [key, hsh] of now) {
       if (!resized && l.hashes.get(key) === hsh) continue;
       const [x, y] = key.split(",").map(Number);
@@ -143,14 +238,15 @@ export class PixelSync {
   /**
    * LWW check for a validated remote tile. `apply` true = write it (after resizing the canvas to W x H when `resize`).
    * The size is a register of its own (clock `s`): tiles painted on an older size than the current one are dropped,
-   * a newer size replaces the layer's size on every replica.
+   * a newer size replaces the layer's size on every replica. `again`: my own edit, on top of a picture without it.
    */
-  remote(op) {
+  remote(op, again = false) {
     this.lamport = Math.max(this.lamport, op.c[0], op.s[0]);
     const known = this.layers.has(op.id);
     const l = this.#layer(op.id);
     if (known && later(l.s, op.s)) return { apply: false };
     let resize = false;
+    l.guess = false;
     if (!known || later(op.s, l.s)) {
       resize = l.W !== op.W || l.H !== op.H;
       l.s = op.s;
@@ -161,7 +257,8 @@ export class PixelSync {
         l.hashes = new Map();
       }
     } else if (l.W !== op.W || l.H !== op.H) return { apply: false }; // same size clock, another size: malformed
-    if (!later(op.c, l.clocks.get(`${op.x},${op.y}`))) return { apply: false };
+    const at = l.clocks.get(`${op.x},${op.y}`);
+    if (!later(op.c, at) && !(again && op.c[0] === at[0] && op.c[1] === at[1])) return { apply: false };
     return { apply: true, resize };
   }
 

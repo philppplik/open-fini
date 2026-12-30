@@ -349,6 +349,9 @@ remove members: start a new room. Same-device rooms share one profile (nickname)
 Copy-only documents stay copy-only for a reason: without a record (or tree, or text) model there is no unit two
 people can change independently, so a live share could only replace the whole document on every keystroke.
 
+Mixed versions, pixel layers: a member with 1.4.0-beta.4 or older who joins late, or comes back after a drop, may see a tile
+differently until somebody paints on it again; nobody is locked out, and what newer members paint reaches everybody.
+
 Mixed versions: members running a version before this one reject the `pixel` op kind and cannot open a live Document or
 Scene (they get it as a copy, with a notice); they still work with every other live document. Everybody in a room
 should use the same version.
@@ -496,7 +499,10 @@ error) cannot be edited together.
 128 × 128 tiles and changed tiles are sent as `pixel` ops `{o:"px", id, W, H, s, x, y, w, h, d, c}` (`d` = deflated
 RGBA, base64). Each tile is a last-writer-wins register (`c`); the layer size is a register of its own (`s`), so a resize
 or crop wins over strokes made concurrently on the old size on every replica. Received tiles are hashed as read back
-from the canvas, so they are never sent back. Tiles that arrive before their layer wait for it.
+from the canvas, so they are never sent back. Tiles that arrive before their layer wait for it. The snapshot carries the
+clocks of tiles and sizes that changed in the room (`px` in `collab-live.json`: `{l, sites, layers: [[id, W, H, clock, site,
+[tile, clock, site, …]]]}`, at most 262,144 tiles), so whoever joins or comes back paints on top of the others and not
+below them. Entries that do not fit the pictures are left out one by one, and clocks only rise.
 
 **Pacing.** Outgoing op messages leave in order through one queue per window, at most 40 messages and 1.5 MiB per
 second (burst 20): a filter on a large layer or a pasted picture used to burst past the receivers' rate limit
@@ -507,6 +513,12 @@ member flushes its pending ops and sends the `.ofini` snapshot as an encrypted f
 the requester, ignored by everyone else) with `collab-live.json` inside: the CRDT state with every clock. Ops that arrive
 meanwhile are buffered and applied afterwards (duplicates are harmless). *Resync* repeats this for an open document and
 also brings pixel bitmaps and image data.
+
+**Clocks (`collab/clock.js`).** The later write wins, so a counter that jumps would win for good. A message whose counters
+are more than 100,000 ahead of what a member knows is refused as a whole; honest members never jump, because every op moves
+their counter. Who joins, or was away, takes the counter over with the snapshot; for a member who was away it may be ahead
+by 1,000 more for every second. Not covered: the counter inside a text file, and somebody who joins through a member with a
+changed app trusts that member's state.
 
 **Limits.** 512 ops and 180 KiB per message (larger steps are split), field values ≤ 96 KiB, depth ≤ 32, no prototype
 keys, lamport ≤ 2^48, text inserts ≤ 64 Ki characters, live text files ≤ 2 Mi characters, 20 000 pending text ops. Field

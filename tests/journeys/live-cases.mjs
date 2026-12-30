@@ -228,6 +228,56 @@ export const CASES = {
     await w.b.do("add", "b14");
     return verify(w, { "Ada's work": has("a14"), "Ben's work": has("b14"), "Cleo's work": has("c1") }, [w.a, w.b, w.c]);
   },
+  "strokes on pixels, by who joins late and after the connection drops": async (w) => {
+    if (w.studio !== "pixel") return [];
+    const dot = (x, y, want) => async (j) => (await j.do("dot", "px1", x, y)) === want;
+    await w.a.do("picture", "px1");
+    await w.a.until(() => window.live.do("pixel", "hasPicture", "px1"), "the picture", 20000);
+    for (const c of ["#111111", "#222222", "#ff0000"]) {
+      await w.a.do("paint", "px1", 20, 20, c, 400, 300); // the last ones give it a new size, tiles are changed often
+      await sleep(200);
+    }
+    let out = await verify(w, { "Ada's strokes": dot(20, 20, "400 255,0,0") });
+    if (!w.c) {
+      w.c = await w.person("Cleo");
+      await w.room.join(w.c);
+    }
+    await w.room.open(w.c);
+    await w.c.do("paint", "px1", 20, 20, "#00ff00");
+    out.push(...(await verify(w, { "Cleo's stroke on Ada's": dot(20, 20, "400 0,255,0") }, [w.a, w.b, w.c])));
+    w.b.net.cut();
+    await sleep(300);
+    await w.b.do("paint", "px1", 300, 20, "#0000ff");
+    await w.a.do("paint", "px1", 20, 200, "#ff00ff");
+    await sleep(3000);
+    w.b.net.mend();
+    out.push(...(await verify(w, { "Ben's stroke without connection": dot(300, 20, "400 0,0,255"), "Ada's stroke meanwhile": dot(20, 200, "400 255,0,255") }, [w.a, w.b, w.c], 45000)));
+    await w.b.do("paint", "px1", 20, 200, "#00ffff");
+    out.push(...(await verify(w, { "Ben's next stroke": dot(20, 200, "400 0,255,255") }, [w.a, w.b, w.c])));
+    return out;
+  },
+  "a counter that jumps wins nothing": async (w) => {
+    const base = w.studio === "sheet" ? "office" : "tree";
+    await w.a.do("add", "a41");
+    await w.room.settle();
+    // Ben's app sends a change with a counter near the end of the numbers, past its own code
+    await w.b.eval(async (id, kind) => {
+      const { session } = window.openfini.collab;
+      const b = (await window.openfini.collab.live()).bindings.get(id);
+      if (kind === "tree") await session.op({ doc: id, kind, ops: [{ o: "set", id: [...b.crdt.entries.keys()].find((k) => b.crdt.entry(k).props.get("name")?.v === '"a41"'), f: "name", v: "taken", c: 2 ** 47 }] });
+      else {
+        const [k, e] = Object.entries(b.sync.crdt.toJSON().map).at(-1);
+        await session.op({ doc: id, kind, ops: [{ k, v: e.v, c: 2 ** 47, s: session.id }] });
+      }
+    }, w.room.doc, base);
+    await sleep(800);
+    const far = await w.a.eval(async (id, kind) => {
+      const b = (await window.openfini.collab.live()).bindings.get(id);
+      return (kind === "tree" ? b.crdt.lamport : b.sync.crdt.clock) > 1e6;
+    }, w.room.doc, base);
+    await w.a.do("change", "a41", "red");
+    return [...(far ? ["Ada's counter jumped"] : []), ...(await verify(w, { "Ada's next change": is("a41", "v", "red") }))];
+  },
   "the host leaves": async (w) => {
     await w.a.eval(() => window.openfini.collab.leave(true));
     await sleep(500);

@@ -6,6 +6,7 @@
 import { t } from "../../i18n/index.js";
 import { saveOfini } from "../../core/ofini.js";
 import { canDo, LIMITS } from "../../collab/protocol.js";
+import { stateInReach } from "../../collab/clock.js";
 
 const FLUSH_MS = 60; // local edits are batched for this long (≤ ~16 messages per second)
 const PAUSE_GRACE_MS = 3000;
@@ -79,6 +80,14 @@ export class BaseBinding {
   }
   sendAgain() {
     if (this.canEdit) for (const r of this.#runs()) this.#post(r.base, r.ops);
+  }
+  /** Is this state one that the room can have by now? Overridden: counters(state) → [[theirs, mine]]. */
+  follows(state) {
+    const ms = this.downAt ? Date.now() - this.downAt : 0;
+    return this.counters(state).every(([theirs, mine]) => stateInReach(theirs, mine, ms));
+  }
+  counters() {
+    return [];
   }
   /** What the document holds now: Map(place → Map(field → JSON)), see collab/reconnect.js. */
   places() {

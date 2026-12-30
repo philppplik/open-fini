@@ -616,6 +616,9 @@ export class TextBinding extends BaseBinding {
     return base.path ?? op.f ?? op.p;
   }
 
+  counters(state) {
+    return [[state?.tree?.c ?? 0, this.tree.clock]];
+  }
   stateJSON() {
     const files = {};
     for (const [ch, c] of this.files) files[ch] = c.toJSON();
