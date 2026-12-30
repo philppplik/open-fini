@@ -430,6 +430,7 @@
   "{n, plural, one {# word} other {# words}}": "{n, plural, one {# word} other {# words}}",
   "{n, plural, one {Fixing # problem} other {Fixing # problems}} (round {round} of {max})…": "{n, plural, one {Fixing # problem} other {Fixing # problems}} (round {round} of {max})…",
   "{n, plural, one {Imported # memory.} other {Imported # memories.}}": "{n, plural, one {Imported # memory.} other {Imported # memories.}}",
+  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {Open # sound file} other {Open # sound files}}",
   "{n, plural, one {OpenFini corrected a detail of this call} other {OpenFini corrected # details of this call}}": "{n, plural, one {OpenFini corrected a detail of this call} other {OpenFini corrected # details of this call}}",
   "{n, plural, one {Redid # change.} other {Redid # changes.}}": "{n, plural, one {Redid # change.} other {Redid # changes.}}",
   "{n, plural, one {Resolve # conflict…} other {Resolve # conflicts…}}": "{n, plural, one {Resolve # conflict…} other {Resolve # conflicts…}}",
