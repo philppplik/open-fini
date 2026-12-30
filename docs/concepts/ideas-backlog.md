@@ -76,3 +76,11 @@ approval, tax forms.
 * When work starts, the state changes to *being built* with the branch; when it is released, the row moves to the changelog.
 * Everything that is built follows the [definition of done](../../CONTRIBUTING.md#definition-of-done).
 * An idea that nobody picks for three releases is questioned.
+
+## Added on 2026-12-30: start, hands and voice
+
+| # | Idea | For whom | What it does | Studio | Builds on | Size | State |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O1 | Welcome window | Everybody | When nothing is open, one window with recent files, empty documents and all templates; it closes after the choice | All | Start page, start screens of the studios, *Show me* | L | Wish of the owner, plan with pictures: [welcome-window.md](welcome-window.md) |
+| O2 | Gestures | Laptops, tablets, pens | Pinch, pan, tap for undo and more, the same in every studio | All | Canvas views, World camera | M | Wish of the owner, plan: [gestures.md](gestures.md) |
+| O3 | Write for me | Teachers, meetings | The whiteboard listens and writes along, and understands "ah no" | Whiteboard | Explain, voice control, local models | L | Vision, first steps: [write-for-me.md](write-for-me.md) |
