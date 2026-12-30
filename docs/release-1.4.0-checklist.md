@@ -72,8 +72,10 @@ Repaired after beta.5, so they are in the next version.
 | Code `write_file` needs a window when it replaces a file of a template | repaired | #309, `fix/assistant-reliability` | replace such a file without a window |
 | A chat with pictures or files does not answer any more (#375, #376) | repaired | `fix/assistant-reliability` | `tests/vibe/attachments.test.js`: 13 kinds of files, 6 kinds of models, 12 kinds of trouble; in the installed app a photo with a free router model |
 | Runs stop after a fixed number of steps; the AI log says "development"; the same failing call dozens of times | repaired | `fix/assistant-reliability` | `tests/vibe/field-faults.test.js`; in the installed app: export the AI log and read `build` |
+| Undoing one step could remove a picture or text that a later layer still shows | repaired | the search ended at the first group without it | `tests/vibe/checkpoints.test.js` |
+| The assistant could submit a form of the preview to another place without asking | repaired | asks every time, a local form does not | `tests/vibe/preview-asks.test.js` |
 | Undo of single steps of the assistant is gone after a restart | open | | |
-| The tool search misses whole German sentences | open | | the list of questions in the tests of the tool search, in German |
+| The tool search misses whole German sentences | repaired | right tool in the first five: German 40 of 40, English 39 of 40; sentences kept apart from the tuning 19 and 21 of 24 | the list of questions in the tests of the tool search, in German |
 | The pointer of the assistant stands still while energy saving is on | by design | | say so in the settings |
 
 ## World, Scene, Proto, voice

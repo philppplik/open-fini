@@ -76,7 +76,10 @@ function mentions(v, id) {
 }
 function inUse(doc, id) {
   let used = false;
-  doc.walkAll((n) => (used ||= mentions(n, id)), { masters: true });
+  // braces: a callback that returns false keeps the walk out of the children (core/nodes.js)
+  doc.walkAll((n) => {
+    used ||= mentions(n, id);
+  }, { masters: true });
   return used;
 }
 

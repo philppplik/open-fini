@@ -148,7 +148,7 @@ export async function loadOfini(bytes, { session = false } = {}) {
       if (gradientExtras(n.fill) || gradientExtras(n.stroke?.fill)) extras = true;
       if (n.type === "adjust") effects = true;
       if (n.type === "pixel") jobs.push(loadPixels(doc, n, entries));
-      if (n.mask) walk(n.mask, (m) => m.type === "pixel" && jobs.push(loadPixels(doc, m, entries)));
+      if (n.mask) walk(n.mask, (m) => void (m.type === "pixel" && jobs.push(loadPixels(doc, m, entries))));
     },
     { masters: true },
   );

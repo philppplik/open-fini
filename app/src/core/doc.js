@@ -251,7 +251,7 @@ export class Doc extends Emitter {
     const prev = clone(this.styles);
     const next = clone(styles);
     const texts = [];
-    this.walkAll((n) => n.type === "text" && texts.push(n), { masters: true });
+    this.walkAll((n) => void (n.type === "text" && texts.push(n)), { masters: true });
     this.tx(label, () =>
       this._do(
         {

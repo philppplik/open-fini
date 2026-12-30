@@ -24,7 +24,7 @@ export function dataMergeDialog(app) {
 
   function collectStories() {
     const ids = new Set();
-    doc.walkAll((n) => n.type === "text" && n.storyId && ids.add(n.storyId), { masters: true });
+    doc.walkAll((n) => void (n.type === "text" && n.storyId && ids.add(n.storyId)), { masters: true });
     return ids;
   }
   function docFields() {

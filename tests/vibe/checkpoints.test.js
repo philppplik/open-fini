@@ -200,6 +200,26 @@ test("pages, text and pictures: inverses of the shared parts of a document", asy
   assert.ok((await steps.undo(page)).blockers.length, "a document keeps its last page");
 });
 
+test("a picture stays while any later layer shows it, also one inside a group behind others", async () => {
+  const { app, s, doc } = setup();
+  const steps = new Checkpoints(app, { stepDocs: () => [] });
+  const rec = steps.begin({ chat: s.id, run: "r", call: "1", name: "t" });
+  doc.history.tag = rec.tag;
+  const id = doc.addAsset({ kind: "image", src: "data:," });
+  doc.history.tag = null;
+  const step = rec.end();
+  doc.insert({ type: "rect", name: "First", x: 0, y: 0, w: 5, h: 5 }, doc.pages[0].root);
+  const group = doc.insert({ type: "group", name: "G", children: [] }, doc.pages[0].root);
+  doc.insert({ type: "image", name: "Photo", x: 0, y: 0, w: 5, h: 5, assetId: id }, group);
+  assert.equal((await steps.undo(step)).undone, 1);
+  assert.ok(doc.assets[id], "the picture is still shown");
+  // and it goes when nothing shows it
+  await steps.bringBack(step);
+  doc.remove(group);
+  await steps.undo(step);
+  assert.equal(doc.assets[id], undefined);
+});
+
 /** Steps on a model document without a session: change(fn) is one call of the assistant. */
 function model(kind, start) {
   const doc = new Doc({ name: "D" });
