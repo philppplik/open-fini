@@ -16,6 +16,7 @@ import { protoTools } from "../vibe/tools/proto.js";
 import { registry } from "../vibe/tools/capabilities.js";
 import { searchTools, tsSignature } from "../vibe/script-lib.js";
 import { byAgent } from "../core/history.js";
+import { takeOpenEdits } from "../core/open-edit.js";
 import { personDone } from "../core/person.js";
 import { markByAgent } from "../core/security.js";
 import { REAL_APP } from "../core/real-app.js";
@@ -289,6 +290,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
     if (!t) throw new Error(`${name} is not available here.`);
     const reads = catalog().get(name).cls === "read";
     const webs = reads ? [] : [doc, ...(CHANGES_OTHERS.has(name) ? visibleDocs(s, doc, name) : [])].map((d) => d?.web).filter(Boolean);
+    if (reads) takeOpenEdits(doc);
     const call = () => marking([...new Set(webs)], () => t.run(input, { id: `mcp${++seq}`, name }));
     const disk = await diskOf(doc);
     if (disk && reads) await disk.loadNamed(doc.web, input);
@@ -345,6 +347,7 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
       throw err;
     }
     await personDone(); // the click that allowed this call is over
+    takeOpenEdits(doc); // a step of the person, before the agent's
     const tag = { chat: chatOf(s), run: `mcp-run-${++seq}`, name: agentName(s) };
     const mark = historyMark(doc.history);
     doc.history.tag = tag;

@@ -24,6 +24,7 @@ import { isSmallJob, outgrown } from "./small-job.js";
 import { openNow, withOpen } from "./tools/open-now.js";
 import { customToolDefs } from "./custom-tools.js";
 import { log } from "../core/log.js";
+import { takeOpenEdits } from "../core/open-edit.js";
 import { undoRun, undoRunCheck, redoRunCheck, runSteps, undoTask, taskSteps } from "./run-undo.js";
 import { t } from "../i18n/index.js";
 import { AgentManager } from "./agents.js";
@@ -1008,6 +1009,7 @@ export class VibeSession extends Emitter {
     let turns = 0;
     /** One turn of the assistant over the transcript as it is now; its messages are added to the chat. */
     const turn = async () => {
+      const hooks = control.hooks();
       this.agentMgr = makeManager(tools, 0, this.agentMgr && turns ? this.agentMgr.budget : null, this.abortCtl.signal, turns++ ? `a${turns}.` : "a");
       const r = await run({
         provider,
@@ -1015,7 +1017,8 @@ export class VibeSession extends Emitter {
         system: () => (turns === 1 ? instructions : this.#systemPrompt(ai, s, mem.selected)), // later turns: the app is open now
         messages: withOpen(this.chat.messages, vibeStore.settings.sendOpen !== false),
         tools: ordered,
-        ...control.hooks(),
+        ...hooks,
+        beforeStep: (x) => (takeOpenEdits(this.app.doc), hooks.beforeStep(x)), // the model sees what is still being typed
         onFailure,
         onMessage: (m) => {
           this.progress.push(m);
