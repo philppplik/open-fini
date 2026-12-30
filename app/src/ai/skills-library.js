@@ -623,7 +623,9 @@ Goal: the person has a good-looking first version with their own words in it, in
 3. start_from with the id. For videos choose format: vertical for phones, square for feeds, 1080p for screens.
 4. Read what the template holds (office_read_document, slides_describe, sheet_describe, board_describe, list_files, scene_describe, proto_describe) before you change it.
 5. Replace every example text with the person's own: names, dates, prices, addresses. What you do not know stays visible as a clear placeholder in square brackets, and you name it at the end. Never invent an address, a price or a bank account.
-6. Take a screenshot and check that longer words still fit.
+
+## Verify
+Take a screenshot after the last change. Check that longer words still fit, that no example name, date or price of the template is left, and that dates and currency match the person's language. Read each line aloud once: a text that sounds like a form needs one more pass.
 
 ## When nothing fits
 Say so in one sentence, create an empty document of the right kind and build it. Do not force a template of another kind.
