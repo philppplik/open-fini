@@ -151,7 +151,7 @@ filters the window to that studio. **Closed without a choice** (`×`, `Esc`): th
 
 ### Small windows, keyboard, screen reader
 
-* Below 1100 px, or in a low window, the sidebar gets narrower, pictures fewer, and the lists of purposes and kinds become a menu above the content. Below 640 px the window fills the screen and the sidebar becomes five tabs at the bottom.
+* Below 1100 px, or in a low window, the sidebar gets narrower, pictures fewer, and the lists of purposes and kinds become a menu above the content. Below 640 px the window fills the screen and the sidebar becomes five tabs at the bottom; *Open file* is a button beside the `×`.
 * `role="dialog"` with a name, not blocking the menus. Focus starts in the search field. `Tab` goes field, sidebar, content; arrow keys move inside a list or grid; `Enter`
   opens; `Esc` clears the search first, then closes. Focus returns to the workspace.
 * Pictures are decoration; name, kind and studio are the text. The number of results is read out. Targets 32 px, 44 px on touch.
