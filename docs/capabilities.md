@@ -10,7 +10,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | --- | --: | --: | --: | --: | --: | --: | --: |
 | Vector | 15 | 4 | 0 | 38 | 6 | 4 | 0 |
 | Pixel | 45 | 19 | 3 | 53 | 3 | 17 | 0 |
-| Layout | 50 | 20 | 9 | 54 | 10 | 20 | 16 |
+| Layout | 52 | 20 | 9 | 54 | 10 | 20 | 16 |
 | Code | 133 | 60 | 25 | 60 | 13 | 53 | 0 |
 | Vibe | 13 | 39 | 24 | 39 | 2 | 5 | 0 |
 | Document | 108 | 28 | 6 | 37 | 8 | 28 | 0 |
@@ -24,7 +24,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 | Shared: Vector, Pixel, Layout | 70 | 34 | 14 | — | 0 | 33 | 0 |
 | Shared: Office apps | 0 | 9 | 4 | — | 0 | 9 | 0 |
 | Whole app | 82 | 69 | 44 | — | 18 | 34 | 29 |
-| **Total** | **1170** | **455** | **157** | — | **109** | **385** | **94** |
+| **Total** | **1172** | **455** | **157** | — | **109** | **385** | **94** |
 
 *Skills* include one studio guide per studio that has one. *CLI commands* of the whole app work on any `.ofini` file. *MCP tools* are what an external agent can run ([mcp-server.md](mcp-server.md)); what is kept back is listed per studio.
 
@@ -38,7 +38,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 * Assistant tools an external agent can call over MCP: 363 of 455.
 * Assistant tools no skill names: 123 of 455.
 * Size of all tool definitions together: about 106k tokens (4 characters per token, an estimate).
-* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1170. The others have no link to a tool yet.
+* Commands that come from the capability registry, and so have a tool and a CLI command: 13 of 1172. The others have no link to a tool yet.
 
 ## Items per studio
 
@@ -67,7 +67,7 @@ Every item is counted once, for its owner: a studio, or a shared row at the end 
 
 * Commands, chart (2): `chart.editData`, `chart.gallery`
 * Commands, doc (4): `doc.addMaster`, `doc.addPage`, `doc.deletePage`, `doc.duplicatePage`
-* Commands, layout (18): `layout.addFlowFrame`, `layout.applyMaster`, `layout.autoflow`, `layout.dataMerge`, `layout.deleteMaster`, `layout.detachMasterItems`, `layout.duplicateMaster`, `layout.facingPages`, `layout.hideMasterItems`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.masterOptions`, `layout.overrideMasterItems`, `layout.restoreMasterItems`, `layout.toc`, `layout.unlinkFrames`
+* Commands, layout (20): `layout.addFlowFrame`, `layout.applyMaster`, `layout.autoflow`, `layout.closeMaster`, `layout.dataMerge`, `layout.deleteMaster`, `layout.detachMasterItems`, `layout.duplicateMaster`, `layout.editMaster`, `layout.facingPages`, `layout.hideMasterItems`, `layout.importTable`, `layout.insertChart`, `layout.insertTable`, `layout.linkFrames`, `layout.masterOptions`, `layout.overrideMasterItems`, `layout.restoreMasterItems`, `layout.toc`, `layout.unlinkFrames`
 * Commands, table (22): `table.clear`, `table.colLeft`, `table.colRight`, `table.deleteCols`, `table.deleteRows`, `table.distributeCols`, `table.distributeRows`, `table.dupCol`, `table.dupRow`, `table.exportCSV`, `table.fit`, `table.flow`, `table.merge`, `table.moveColLeft`, `table.moveColRight`, `table.moveRowDown`, `table.moveRowUp`, `table.rowAbove`, `table.rowBelow`, `table.sortAsc`, `table.sortDesc`, `table.split`
 * Commands, text (4): `text.insertDate`, `text.insertPageCount`, `text.insertPageNumber`, `text.outlines`
 * Assistant tools (20): `add_table`, `edit_table`, `read_table`, `list_tables`, `import_csv_to_table`, `add_chart`, `edit_chart`, `read_chart`, `preflight_pdf`, `type_scale`, `column_grid`, `list_merge_fields`, `data_merge`, `layout_page_list`, `layout_page`, `layout_master_list`, `layout_master`, `layout_master_delete`, `add_page`, `reorder_pages`

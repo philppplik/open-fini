@@ -62,7 +62,7 @@ export const MENUS = [
   {
     label: "Document",
     studios: DESIGN,
-    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon"],
+    items: ["doc.crop", "doc.cropToSelection", "doc.cropToContent", "doc.trimTransparent", "doc.trimColor", "doc.revealAll", "-", "doc.resize", "doc.canvasSize", "-", "doc.addPage", "doc.deletePage", { label: "Master Pages", items: ["layout.editMaster", "layout.closeMaster", "-", "doc.addMaster", "layout.applyMaster", "layout.masterOptions", "layout.duplicateMaster", "layout.deleteMaster", "-", "layout.overrideMasterItems", "layout.hideMasterItems", "layout.restoreMasterItems", "layout.detachMasterItems", "-", "layout.facingPages"] }, "-", "doc.flipH", "doc.flipV", "doc.rotate90", "doc.rotate90ccw", "doc.rotate180", "doc.rotateArbitrary", "doc.straightenHorizon"],
   },
   {
     label: "View",

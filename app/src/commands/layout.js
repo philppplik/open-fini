@@ -23,6 +23,10 @@ export function registerLayoutCommands(app) {
 
   registerCapabilityCommands(app); // pages and master pages (capabilities/defs/layout)
 
+  const masters = () => import("../ui/master-canvas.js");
+  def("layout.editMaster", "Edit Master Page", async (a) => (await masters()).openMaster(a), { enabled: hasDoc });
+  def("layout.closeMaster", "Done Editing Master Page", async (a) => (await masters()).closeMaster(a), { enabled: (a) => !!a.doc?.masters?.includes(a.page) });
+
   // ---- linked frames
   def("layout.linkFrames", "Link Text Frames", (a) => {
     const frames = textFrames(a).filter((n) => n.w != null);

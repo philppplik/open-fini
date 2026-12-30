@@ -326,7 +326,7 @@ export class CanvasView {
       ctx.fillStyle = page.bg || "#ffffff";
       ctx.fillRect(px, py, pw, ph);
       ctx.restore();
-      if (!page.bg) this.#checker(ctx, px, py, pw, ph, dpr);
+      if (!page.bg && !doc.masters.includes(page)) this.#checker(ctx, px, py, pw, ph, dpr);
       // content
       const dl = buildPageDL(doc, page);
       const base = [z * dpr, 0, 0, z * dpr, px, py];

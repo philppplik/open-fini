@@ -5,7 +5,10 @@ The Layout studio is for brochures, books and print: pages with master pages, te
 ## Pages and masters
 
 - The **Pages panel** shows thumbnails (drag to reorder), add, duplicate and delete, **master pages** and *Facing pages*.
-- Click the pencil next to a master to edit it. Fields from the **Text** menu (page number, page count, date) are filled per page.
+- **Master pages** stand at the top of the panel. *New master page…* asks what is on it (header, footer, page number, the content of a page) and which pages get it; you can also drag a master onto a page.
+- Click a master to edit it. A bar above the page says that a master is open and on how many pages your changes appear; *Done editing master* or Escape leads back.
+- Double-click something that comes from a master to change or hide it on this page only, or to open the master. Ctrl+Shift+click makes it editable at once. What you changed on one page stays when the master changes.
+- Fields from the **Text** menu (page number, page count, date) are filled per page.
 - **Document Setup…** sets page size, margins, columns, gutter and bleed. Guides and a grid are available as in the other studios.
 
 ## Text
