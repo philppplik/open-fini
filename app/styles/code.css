@@ -292,6 +292,14 @@
 /* viewport bar */
 .of-vp { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; background: var(--of-bg-panel); border-bottom: 1px solid var(--of-border-soft); }
 .of-vp__row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+/* until the control is loaded its options would stand in the bar as text, hundreds of pixels high */
+.of-vp sl-select:not(:defined) { display: inline-block; height: 30px; overflow: hidden; }
+/* a low window or a phone: one row that scrolls sideways, the page needs the height */
+@media (max-height: 860px), (max-width: 640px) {
+  .of-vp { padding-block: 2px; }
+  .of-vp__row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .of-vp__row > * { flex-shrink: 0; }
+}
 .of-vp__preset { width: 172px; }
 .of-vp__zoom { width: 104px; }
 .of-vp__unit { width: 112px; }
