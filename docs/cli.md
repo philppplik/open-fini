@@ -59,7 +59,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini doctor [file...]` | Diagnoses files and repairs them with `--fix`; without files, checks the command line environment |
 | `ofini export <file...> --format <fmt>` | Exports a project (`--out`, `--pages`, `--no-background`) |
 | `ofini convert <in> <out>` | Opens `.ofini` or an Office file and writes the format of the output name |
-| `ofini formats [file]` | Lists export and import formats, or what one file can become |
+| `ofini formats [file]` | Lists export and import formats and the export goals of the app, or what one file can become |
 | `ofini extract <file> --assets\|--text\|--json` | Writes embedded pictures, pixel layers, media and website files to a folder; prints the text; prints `document.json` |
 | `ofini ls <file>` | Lists the parts inside a project file (size, CRC-32, what each part is) |
 | `ofini new <kind> <file>` | Creates an empty project from the app's templates (`--template`, `--size`, `--pages`, `--title`, `--list`) |

@@ -8,6 +8,27 @@ Press the **Export** button in the header or `Mod+Shift+E` (*File ▸ Export…*
 
 **Every export asks first, in every studio:** a window shows the format, the settings and the file name, and nothing is rendered or saved before you confirm. This also holds for World, code files and websites, tables, whiteboards, and code and variables from Proto. While it works you see the progress and can cancel.
 
+### Pixel: export for a goal
+
+Pixel has an Export window of its own. Open it, look at the preview, press **Export**. The goal you used last for this document is already chosen; for another one click it in the sidebar first.
+
+| Goal | What you get |
+| --- | --- |
+| For the web | WebP (or AVIF, JPEG), at most 1600 px wide, without metadata |
+| For Instagram | JPEG, at most 1080 px wide; a note when Instagram would cut off a part |
+| For print | TIFF (or PDF, JPEG) with every pixel, a print resolution of 300 ppi and the color profile |
+| App icon | One ICO file with seven sizes, or a PNG for each size up to 1024 px |
+| For email | JPEG of at most 1 MB |
+| Edit elsewhere | PSD for Photoshop, OpenRaster for Krita and GIMP, or TIFF |
+| Best quality | PNG or TIFF in full size, without loss |
+
+- **The preview is the file.** Drag the line to compare with the original. The size below is measured. For very large pictures (more than 40 megapixels) a smaller version comes first and the size says "about"; *Make the real file* makes the whole one.
+- **My presets:** set everything as you like it and press *Save as preset*. Presets can be renamed, shared as a file and imported.
+- **Settings:** every single option, on pages. A dot marks a page you changed, *Back to the goal* undoes it. *Find a setting* (`Mod+F`) also knows words such as "dpi" or "exif".
+- **Keyboard:** arrow keys move in the sidebar, `Mod+Enter` exports, `Esc` closes.
+
+### The other studios
+
 | Tab | What it does |
 | --- | --- |
 | Image and PDF | PNG, JPEG, WebP, SVG or PDF of the current page, all pages or the selection; scale, quality, transparency, bleed and crop marks |
