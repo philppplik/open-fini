@@ -16,6 +16,7 @@ const layout = () => {
   const main = w.querySelector(".of-wl__main");
   return {
     sideways: main.scrollWidth - main.clientWidth,
+    form: [...w.querySelectorAll(".of-wl__form, .of-wl__sizes")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
     outside: seen.filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 && !e.closest(".of-wl__chips"); }).length,
     nameless: seen.filter((e) => e.matches("button, input, select") && !(e.textContent.trim() || e.getAttribute("aria-label") || e.closest("label")?.textContent.trim())).map((e) => e.outerHTML.slice(0, 80)),
     cut: seen.filter((e) => e.matches(".of-wl__nav button, .of-wl__open button, h1, h2, h3, .of-wl__btn, .of-wl__cta, .of-wl__kind span, .of-wl__tabs button") && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)),
@@ -23,7 +24,7 @@ const layout = () => {
 };
 const fits = async (j, where) => {
   const r = await j.eval(layout);
-  j.equal([r.sideways > 1, r.outside, r.nameless, r.cut], [false, 0, [], []], where);
+  j.equal([r.sideways > 1, r.form, r.outside, r.nameless, r.cut], [false, [], 0, [], []], where);
 };
 
 export const journeys = [
@@ -194,6 +195,7 @@ export const journeys = [
       // saved: it is under Continue, with a picture that was made here, and gone with Clear recent
       await j.eval(async () => {
         const app = window.openfini;
+        app.doc.name = "Red square"; // as saving under a name does
         const { saveOfini } = await import("/src/core/ofini.js");
         const { noteRecent } = await import("/src/core/note-recent.js");
         await noteRecent(app, app.doc, { name: "Red square.ofini", bytes: await saveOfini(app.doc) });
@@ -252,7 +254,7 @@ export const journeys = [
         await fits(j, `${page} at ${width} px, ${lang}`);
         await j.shot(page);
       }
-      if (width === 1280) j.ok(await j.eval(() => { window.openfini.run("file.welcome", { page: "home" }); const m = document.querySelector(".of-wl__main"); return m.scrollHeight <= m.clientHeight + 1; }), "Home does not scroll at 1280 × 800");
+      if (width === 1280) j.ok(await j.eval(async () => { await window.openfini.run("file.welcome", { page: "home" }); await window.jt.frames(4); const m = document.querySelector(".of-wl__main"); return m.scrollHeight <= m.clientHeight + 1; }), "Home does not scroll at 1280 × 800");
     },
   })),
 ];

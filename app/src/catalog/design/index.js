@@ -14,12 +14,15 @@ export const DESIGN_TEMPLATES = Object.freeze([]);
 
 const MODULES = {};
 
-const mediaUrl = (name) => new URL(`../../../assets/templates/media/${name}`, import.meta.url);
+const FOLDER = "assets/templates/media/";
 /** Reads a picture that belongs to a template: from the app's own files, in Node from the disk. */
 export async function readMedia(name) {
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name)) throw new Error(`“${name}” is not a file of the templates.`);
-  const url = mediaUrl(name);
-  if (url.protocol === "file:" && globalThis.process?.versions?.node) return new Uint8Array(await (await import(/* @vite-ignore */ "node:fs/promises")).readFile(url));
+  if (!globalThis.document && globalThis.process?.versions?.node) {
+    const fs = await import(["node:fs", "promises"].join("/")); // put together here, so that the bundler of the app leaves it alone
+    return new Uint8Array(await fs.readFile(new URL(`../../../${FOLDER}${name}`, import.meta.url)));
+  }
+  const url = new URL(FOLDER + name, document.baseURI); // not import.meta.url: the built app puts this module into another folder
   const r = await fetch(url);
   if (!r.ok) throw new Error(`The picture “${name}” of this template could not be loaded.`);
   return new Uint8Array(await r.arrayBuffer());
