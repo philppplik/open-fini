@@ -388,7 +388,7 @@ over 4000 characters get no swatches); `lab()`, `lch()`, `oklch()` and `color()`
 
 In Split view choose the arrangement with the four buttons in the toolbar, *View ▸ Split Layout* or the commands
 `code.layout.codeLeft`, `codeRight`, `codeTop` and `codeBottom`: code left of the preview (default), code right, code above, or code
-below. *Automatic* keeps code on the left and stacks it above the preview when the workbench is narrower than 760 px; an explicit choice
+below. *Automatic* keeps code on the left and stacks it above the preview when the workbench is narrower than 760 px (600 px in a window lower than 780 px); an explicit choice
 is never overridden. Drag the splitter to resize (the ratio is remembered separately for side-by-side and stacked layouts,
 double-click resets to 50/50) or focus it and use the arrow keys (`Shift` for bigger steps; `Home` / `End` for the limits). Both panes
 keep at least 240 px. The layout is stored in the project and as the default for new projects. A detached preview in its own window is

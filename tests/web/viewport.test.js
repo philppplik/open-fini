@@ -98,6 +98,10 @@ test("layout resolution: explicit wins, auto stacks below 760 px", () => {
   assert.equal(resolveLayout(null, 759), "codeTop");
   assert.equal(resolveLayout(undefined, 760), "codeLeft");
   assert.equal(resolveLayout("bogus", 0), "codeLeft");
+  // a low window has no height for two panes on top of each other
+  assert.equal(resolveLayout("auto", 676, 720), "codeLeft");
+  assert.equal(resolveLayout("auto", 424, 720), "codeTop");
+  assert.equal(resolveLayout("codeTop", 676, 720), "codeTop");
   assert.ok(isStacked("codeTop") && isStacked("codeBottom") && !isStacked("codeLeft"));
   assert.ok(codeFirst("codeLeft") && codeFirst("codeTop") && !codeFirst("codeRight") && !codeFirst("codeBottom"));
 });

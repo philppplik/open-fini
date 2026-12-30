@@ -8,7 +8,7 @@
 //   breakpointMarkers(cssTexts[, configBreakpoints]) -> [{ px, kind, source, label }]
 //   snapWidth(w, markers, tolerance) -> { width, marker }
 //   rulerTicks(from, to, scale) -> { minor, major, ticks: [{ v, major, label }] }
-//   resolveLayout(choice, containerWidth) · isStacked(layout) · codeFirst(layout)
+//   resolveLayout(choice, containerWidth, windowHeight) · isStacked(layout) · codeFirst(layout)
 //   clampRatio(r, total, minPx) · ratioFromPointer(layout, pos, total) · stepRatio(r, key, layout, shift)
 // Invariants: sizes are integer CSS px; a split ratio is the share of the CODE pane (0..1), whatever the arrangement.
 import { BREAKPOINTS } from "./css-props.js";
@@ -127,11 +127,12 @@ export const codeFirst = (layout) => layout === "codeLeft" || layout === "codeTo
 
 /**
  * The arrangement to show: an explicit choice wins; "auto" (or nothing chosen) puts code left, and stacks it on top
- * when the workbench (the split area, not the window) is narrower than 760 px.
+ * when the workbench (the split area, not the window) is narrower than 760 px. In a low window two panes on top of each
+ * other have no height, so they stay side by side as long as both have a usable width.
  */
-export function resolveLayout(choice, containerWidth) {
+export function resolveLayout(choice, containerWidth, windowHeight = Infinity) {
   if (LAYOUTS.includes(choice)) return choice;
-  return containerWidth > 0 && containerWidth < 760 ? "codeTop" : "codeLeft";
+  return containerWidth > 0 && containerWidth < (windowHeight < 780 ? 600 : 760) ? "codeTop" : "codeLeft";
 }
 
 /** Clamps a code-pane ratio so that both panes keep at least `minPx` of `total`, and never leave 10..90 %. */

@@ -33,6 +33,8 @@ export function createDock(app) {
     hosts: [left, bottom],
     start,
     render: () => call("render"),
+    /** The main area needs another height than before: the bottom dock makes room or takes it back. */
+    fit: () => engine?.fit(),
     /** Brings a panel to the front, opening it when it is closed. */
     reveal: (id) => call("reveal", id),
     hidePanel: (id) => call("close", id),

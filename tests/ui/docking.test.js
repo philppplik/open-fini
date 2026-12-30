@@ -99,6 +99,11 @@ test("the bottom dock is tall enough to see: start height, groups side by side, 
   assert.equal(M.bottomHeight(L, 200), B.min);
   assert.equal(L.regions.bottom.size, 600);
   assert.equal(M.bottomHeight(L, 900, 5000), 600);
+  // a studio that needs more above the dock (Code Studio) says so; without room for the smallest height the dock folds
+  assert.equal(M.bottomHeight(L, 779, undefined, 620), 159);
+  assert.equal(M.bottomFolds(779, 779 - B.min), false);
+  assert.equal(M.bottomFolds(779, 780 - B.min), true);
+  assert.equal(M.bottomFolds(700), false);
 });
 
 test("floating, moving whole groups and raising", () => {
