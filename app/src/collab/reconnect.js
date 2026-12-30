@@ -8,6 +8,10 @@
 //       touched   places I wrote to shortly before the loss was noticed: they count as changed by me
 //       dropped   places where both changed the same thing and only one change is in `final`; `mine` lists those that miss
 //                 my change, `theirs` those that miss the change of the others
+//   sameLines(base, mine, theirs) → boolean    did both replace the same line of a text? Both texts are in the merged one
+//                                              then, side by side, and somebody has to look (Code studio)
+import { lineDiff } from "../engine/proto/regions.js";
+
 const NONE = new Map();
 const alive = (p) => !!p && p.get("#live") !== "0";
 const parse = (s) => {
@@ -58,4 +62,16 @@ export function compareBack({ base, mine, theirs, final, touched = new Set() }) 
 }
 function same(a, b, fields) {
   return alive(a) === alive(b) && [...fields].every((f) => (a || NONE).get(f) === (b || NONE).get(f));
+}
+
+export function sameLines(base, mine, theirs) {
+  const gone = (to) => {
+    const out = new Set();
+    let i = 0;
+    for (const { op } of lineDiff(base, to)) if (op !== "+") op === "-" && out.add(i), i++;
+    return out;
+  };
+  if (mine === theirs || mine === base || theirs === base) return false;
+  const a = gone(mine);
+  return [...gone(theirs)].some((i) => a.has(i));
 }

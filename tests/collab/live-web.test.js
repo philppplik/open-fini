@@ -5,7 +5,7 @@ import { Doc } from "../../app/src/core/doc.js";
 import { ensureWeb } from "../../app/src/core/web.js";
 import { internetBlocked } from "../../app/src/core/security.js";
 import { TextCRDT } from "../../app/src/collab/text-crdt.js";
-import { TextBinding } from "../../app/src/ui/collab/live.js";
+import { TextBinding } from "../../app/src/ui/collab/live-text.js";
 
 const FAR = "f".repeat(22);
 
@@ -13,7 +13,7 @@ test("the first change from the room takes the internet from the preview, before
   const doc = new Doc({ name: "Site" });
   ensureWeb(doc, { "index.html": "<p>hi</p>" });
   const { web } = doc;
-  const mgr = { app: { emit() {}, toast() {} }, session: null, changed() {}, enqueue() {} };
+  const mgr = { app: { emit() {}, toast() {} }, session: null, changed() {}, enqueue() {}, name: () => "Far", knowsFiles: () => false };
   const b = new TextBinding(mgr, doc, { owner: "a", site: "m".repeat(22) });
   let during = null;
   web.on("text", () => (during = internetBlocked(doc)));

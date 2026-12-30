@@ -27,6 +27,7 @@ import { addRecent, kvGetRaw, kvSetRaw, kvDelete } from "../../core/storage.js";
 import { platform } from "../../platform/index.js";
 import { handleDisk, allowed } from "../../platform/disk-handle.js";
 import { isTextPath } from "../../engine/web/index.js";
+import { beforeGuests, beforeFolder } from "./room-files.js";
 import { localSources, OPENABLE } from "../open-folder.js";
 import { confirmDialog, openDialog } from "../dialogs.js";
 
@@ -125,7 +126,7 @@ async function ready(app, doc) {
   await web.load([web.entry, s.page, s.activeFile, ...s.openFiles.slice(0, 20)].filter(Boolean));
 
   web.onState = () => {
-    const saved = !web.dirtySet.size && !web.conflicts.size;
+    const saved = web.clean;
     if (saved && doc.saved) return;
     doc.saved = saved;
     doc.modifiedAt = Date.now();
@@ -134,6 +135,7 @@ async function ready(app, doc) {
     else if (app.doc === doc) app.emit("docchange", {});
   };
   web.onState();
+  web.beforeGuests = beforeGuests(app, web);
   web.on("conflict", ({ path, kind }) => {
     if (app.doc === doc && app.studio === "code" && app.codeUI?.editors?.active === path) return; // the bar shows it
     app.toast(kind === "deleted" ? t("“{path}” was deleted on disk. Your unsaved edits are still here.", { path }) : t("“{path}” changed on disk. Your unsaved edits are still here.", { path }), "warning", 8000, { label: t("Show"), run: () => show(app, doc, path) });
@@ -144,7 +146,7 @@ async function ready(app, doc) {
       if (ok) web.remove(paths[0], { forever: true });
     } else app.toast(lost ? t("The folder “{name}” cannot be reached: {message} Unsaved edits are kept.", { name: disk.name, message }) : message, "danger", 7000);
   });
-  const auto = debounce(() => app.prefs.codeAutoSave && web.disk && web.save(web.dirtyPaths().filter((p) => !web.conflicts.has(p))), 1000);
+  const auto = debounce(() => app.prefs.codeAutoSave && web.disk && web.save(web.dirtyPaths().filter((p) => !web.conflicts.has(p) && !web.guests.has(p)), { own: true }), 1000);
   web.on("text", auto);
   if (web.dirtySet.size) auto();
 
@@ -184,10 +186,10 @@ export async function reconnect(app, doc, { ask = false } = {}) {
     if (!disk && ask) disk = await pickFolder();
     if (!disk) return false;
     disk.all = !!app.prefs.codeShowAllFiles;
-    const texts = Object.fromEntries([...old.files].map(([p, f]) => [p, f.text]).filter(([, x]) => x !== undefined));
+    const texts = Object.fromEntries([...old.files].map(([p, f]) => [p, f.text ?? f.bytes]).filter(([, x]) => x !== undefined));
     const { disk: _, ...settings } = old.settings;
     const web = await DiskProject.open(disk, { entry: link.entry, settings });
-    await web.restore(texts, link.versions || {});
+    await web.restore(texts, link.versions || {}, link.room);
     if (app.docs.includes(doc)) {
       // on screen already: a new tab takes its place, because every panel holds the old project
       const next = new Doc({ name: doc.name, width: 1280, height: 800, studio: "code" });
@@ -278,6 +280,7 @@ export async function saveToFolder(app, doc) {
       });
       if (!ok) return;
     }
+    await beforeFolder(app, doc, disk);
     app.status(t("Saving…"));
     for (const p of old.paths) {
       const known = there.get(p.toLowerCase());

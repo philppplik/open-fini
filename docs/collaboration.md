@@ -11,7 +11,7 @@ Decision record: [ADR 0010](adr/0010-collaboration-e2e-relay.md). Security summa
 | Live in a room | Not live (by design, in this release) |
 | --- | --- |
 | Chat: messages, @mentions with autocomplete and notification, replies, threads, reactions, edit/delete, typing indicator, links that jump to a layer, page or code line | — |
-| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects and one-file text documents (character-level merge in every text file), every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents, Proto designs (Labs) and Sound Studio songs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | In the Code studio only typing in existing text files is live: new, renamed and deleted files, folders and binary files are not. World scenes are not live; the room says so when one is open. Office kinds added by extensions without a collaboration adapter are shared as copies. |
+| **Edit together (beta)** for documents shared *live*: Vector, Layout and Pixel documents (properties, add, delete, move, reorder, pages, masters, text stories, swatches, styles, and the **bitmaps of pixel layers** in 128 px tiles), Code studio projects (all files and folders, character-level merge in every text file) and one-file text documents, every Office app (Document, Spreadsheet, Presentation, Whiteboard), Scene Studio documents, Proto designs (Labs) and Sound Studio songs (Labs). See [What can be shared live](#what-can-be-shared-live) and [Live editing](#live-editing-edit-together-beta). | World scenes are not live; the room says so when one is open. Office kinds added by extensions without a collaboration adapter are shared as copies. |
 | Files (encrypted, chunked, up to 25 MB, allow-listed types, never opened automatically) | Documents shared as a *copy* are snapshots: members choose *Open*, *Open as copy* or *Update my copy* (a version of the old copy is saved first). |
 | Activity feed: "Hana · Move · 3 layers on Page 2 · Jump · Show", generated from each member's own edits (can be turned off); it is the "who changed what" feed of live documents too | Undo across people: Undo only reverts your own steps. |
 | Comments on layers, pages, text and code lines: threads, replies, resolve/reopen, @mentions, synced between members who have the same document (same document id) open | Comments written before you joined are only in documents you share. |
@@ -335,7 +335,7 @@ remove members: start a new room. Same-device rooms share one profile (nickname)
 | --- | --- | --- | --- |
 | Vector, Layout | yes (tree) | field of a layer, page, story, swatch, style | image asset bytes (snapshot, *Resync*) |
 | Pixel | yes (tree + pixel tiles) | layer field; 128 × 128 px tile of a layer's bitmap | — (a resize or crop sends the whole layer) |
-| Code studio projects, one-file text documents | yes (text) | character | deleting and renaming files, binary files |
+| Code studio projects, one-file text documents | yes (text) | character; name, existence and content of a file | keys and passwords, `.git`, files over 25 MB: see [Files of a Code project](#files-of-a-code-project) |
 | Office ▸ Document (word processor) | yes (records) | paragraph / block | — (the same paragraph: later edit wins) |
 | Office ▸ Spreadsheet | yes (records) | cell; sheet settings | — (row/column inserts renumber cells) |
 | Office ▸ Presentation | yes (records) | slide settings, object | — |
@@ -378,6 +378,28 @@ should use the same version.
   people made after your step stay (the Sound Studio does the same); the Proto Studio replays the inverse of your operation on the current design
   (`proto/controller.js ▸ opStep`) (Undo used to restore the whole older document and send that to the room).
   Pixel: Undo restores the rectangle of your stroke, including what others painted inside it since.
+
+### Files of a Code project
+
+New, renamed, moved, deleted, replaced and binary files and empty folders reach everybody, at the same time as typing.
+
+* **Two at once.** Text in a file that somebody renames goes along with it. If one deletes a file and another changed it without
+  the first one knowing, the file stays and the one who deleted it is asked. A file added to a folder that somebody moves or
+  deletes at that moment stays. Two new files with one name both stay; one gets the name of its author added. Of two new
+  names or two new pictures for one file the later one wins.
+* **A project in a folder on disk.** What others change is in your project at once, but not in your folder. A line above the
+  file list names the people and the number of files, with *Save* and *Look at them*. Auto save leaves such files alone, and
+  closing asks. Deleted files go to the recycle bin when you save; where there is none, the file is kept and you are told.
+* **Programs.** When you save such a change to a file that decides what runs (`package.json`, build and task files, scripts, `.vscode` and
+  the like), programs of this folder and of folders around it end, and the next start names the people and files and asks. OpenFini goes by the names of files
+  and cannot judge ordinary code: look at it before you run it ([security](security.md#collaboration-rooms)).
+* **What stays on your computer** has a small mark with the reason: `.env` and other files that usually hold keys, names that do not
+  work on every system, files over 25 MB, very long text files, anything beyond 2,000 files or 200 MB. `.git` is never part of a project.
+* **Too much from one person** pauses their changes, with a message.
+
+Limits: a file that a website or app writes by itself (`setData`) is sent with the next change of a file. When you join, pictures beyond
+12 MB in all follow one by one. People with a version before this one get the text of the files, but no new names, new files or
+deletions; both sides are told. When a folder is deleted or renamed by others, the empty folder can stay on your disk.
 
 ### Without a connection
 
@@ -423,10 +445,18 @@ Undo of a local step is a normal local edit that is diffed and sent again.
 **Text (`text-crdt.js`).** A Replicated Growable Array: every character has an id `[lamport, site]` and is inserted after
 its origin character, skipping following characters with greater ids; deletes set a tombstone. Ops:
 `{o:"ins", a:[l,site]|null, l, t}` (a run of characters with consecutive ids) and `{o:"del", r:[[l,site,count]…]}`.
-Inserts whose origin has not arrived wait in a pending list; deletes of unknown ids are remembered. Binding
+Inserts whose origin has not arrived wait in a pending list; deletes of unknown ids are remembered. A character counter far
+ahead of the file is refused, so nobody can win for good. Binding
 (`TextBinding`): project text changes (`web` `text` events) are turned into one replace (`textDiff`) per file and batch;
 remote changes go to CodeMirror through `CodeEditors.applyRemote` with `addToHistory: false` (selections and cursors are
 mapped through the change) or straight into the project when the file is not open.
+
+**Files (`file-tree.js`, `shared-path.js`).** A file keeps one *channel*, the path it was made with; its name, existence and binary
+content are last-writer-wins registers, and text ops name the channel. The ops (`add`, `mv`, `bin`, `del`, `dir`; described in
+`file-tree.js`) travel in `op` messages of kind `text` without a `path`, which older versions accept and ignore. A deletion lists the
+edits it knew and holds only while there is no other. The bytes of a binary file come as a file transfer named by their
+SHA-256 and are used only when size and checksum fit. Every path is checked on arrival, a clock more than 100,000 ahead is
+refused, and `hello.app` (`<version>;files1`) says who understands these ops.
 
 **Office documents and scenes (`collab/office-sync.js`, `office-records.js`, `doc-records.js`, `scene/collab.js`).**
 The app's `collabAdapter` flattens the immutable model into keyed records (`cell:<sheet>!B3`, `obj:<slide>/<id>`,

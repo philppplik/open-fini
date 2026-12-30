@@ -292,13 +292,37 @@ pub fn workspace_untrust(
     window: WebviewWindow,
     state: State<'_, Workspaces>,
     id: String,
+    related: Option<bool>,
 ) -> Result<(), String> {
     proc_cmds::app_window(&window)?;
-    let w = state.set_trust(&app, &id, false)?;
-    app.state::<crate::proc::Host>()
-        .stop_where(|m| m.workspace.as_deref() == Some(&id));
-    proc_cmds::log(&app, "untrust", &display(&w.path), "");
+    let list = if related == Some(true) {
+        state.with(&app, |l| untrust_around(l, &id))?
+    } else {
+        vec![state.set_trust(&app, &id, false)?]
+    };
+    app.state::<crate::proc::Host>().stop_where(|m| {
+        list.iter()
+            .any(|w| m.workspace.as_deref() == Some(w.id.as_str()))
+    });
+    for w in &list {
+        proc_cmds::log(&app, "untrust", &display(&w.path), "");
+    }
     Ok(())
+}
+
+/// Takes the trust of a folder back and of every folder that contains it or lies in it: their programs read its files too.
+/// Returns all of them, because programs can also run without trust when the person switched the question off.
+fn untrust_around(l: &mut [Workspace], id: &str) -> Vec<Workspace> {
+    let Some(root) = l.iter().find(|w| w.id == id).map(|w| w.path.clone()) else {
+        return Vec::new();
+    };
+    l.iter_mut()
+        .filter(|w| w.path.starts_with(&root) || root.starts_with(&w.path))
+        .map(|w| {
+            w.trusted = false;
+            w.clone()
+        })
+        .collect()
 }
 
 /// Title, message, yes, no.
@@ -360,6 +384,29 @@ mod tests {
         register(&mut l, &d).unwrap();
         assert_eq!(l.len(), MAX_KNOWN + 1);
         assert!(l[0].trusted && l[1].id != "1");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn trust_goes_for_folders_above_and_below_too() {
+        let d = temp();
+        let mut l = Vec::new();
+        let top = register(&mut l, &d).unwrap();
+        let mid = register(&mut l, &d.join("project")).unwrap();
+        let sub = register(&mut l, &d.join("project/sub")).unwrap();
+        let other = register(&mut l, &d.join("project-2")).unwrap();
+        l.iter_mut().for_each(|w| w.trusted = true);
+        let mut ids: Vec<_> = untrust_around(&mut l, &mid.id)
+            .into_iter()
+            .map(|w| w.id)
+            .collect();
+        ids.sort();
+        let mut want = vec![top.id, mid.id, sub.id];
+        want.sort();
+        assert_eq!(ids, want);
+        let left: Vec<_> = l.iter().filter(|w| w.trusted).map(|w| &w.id).collect();
+        assert_eq!(left, [&other.id]);
+        assert!(untrust_around(&mut l, "nobody").is_empty());
         let _ = fs::remove_dir_all(d);
     }
 

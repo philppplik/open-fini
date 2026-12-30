@@ -36,6 +36,7 @@ import { previewPageFor } from "./page-routing.js";
 import { sourceRangeFor } from "../../engine/web/text-map.js";
 import { localSources } from "../open-folder.js";
 import { createProtoLink } from "./proto-link.js";
+import { mergeText } from "../../collab/merge3.js";
 
 const workspaces = new WeakMap();
 
@@ -60,16 +61,27 @@ const ALL_CODE_PANELS = [...Object.values(SIDE_PANELS), "code-problems", "code-c
 
 /** Undo of one changed file: puts `other` (null: no file) in its place and keeps what was there for the way back. */
 function swap(web, path, other) {
+  let mine = null; // the text the step left: what others wrote since (a live room) stays
   const turn = () => {
     const f = web.get(path);
     const now = f && { ...f };
+    const others = typeof mine === "string" && typeof f?.text === "string" && f.text !== mine;
+    if (!other && others) return; // somebody wrote in the file this step made
+    if (others && typeof other.text === "string") {
+      const back = { ...other };
+      web.setText(path, mergeText(mine, f.text, other.text, true), "api");
+      other = { ...now, text: mine };
+      mine = back.text;
+      return;
+    }
     if (!other) web.remove(path);
     else if (!now) web.create(path, other.eol === "crlf" ? other.text.replace(/\n/g, "\r\n") : (other.text ?? other.bytes), { mime: other.mime });
     else if (typeof other.text === "string") web.setText(path, other.text, "api");
     else web.put(path, other.bytes);
     other = now;
+    mine = web.text(path);
   };
-  return { undo: turn, redo: turn };
+  return { undo: turn, redo: turn, done: () => (mine = web.text(path)) };
 }
 
 export class CodeWorkspace extends Emitter {
@@ -660,12 +672,14 @@ export class CodeWorkspace extends Emitter {
       }
       else if (e.kind === "rename") op.push({ undo: () => web.rename(e.to, e.from), redo: () => web.rename(e.from, e.to) });
     });
-    const offText = web.on("text", (e) => e.origin === "api" && !this.#added.has(e.path) && op.push(swap(web, e.path, was.get(e.path))));
+    const texts = new Set();
+    const offText = web.on("text", (e) => e.origin === "api" && !this.#added.has(e.path) && !texts.has(e.path) && texts.add(e.path) && op.push(swap(web, e.path, was.get(e.path))));
     try {
       return fn();
     } finally {
       off();
       offText();
+      for (const o of op) o.done?.();
       this.#op = null;
       this.#added.clear();
       if (entry !== web.entry) op.unshift({ undo: () => web.setEntry(entry), redo() {} });

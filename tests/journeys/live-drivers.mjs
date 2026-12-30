@@ -63,6 +63,7 @@ export function installDrivers() {
 
   // ------------------------------------------------------------ Code
   const web = () => doc().web;
+  const step = (fn) => (app.codeUI?.doc === doc() ? app.codeUI.step(fn) : fn());
   const code = {
     async setup() {
       app.newDoc({ name: "Live" });
@@ -71,8 +72,8 @@ export function installDrivers() {
       workspaceFor(app, app.doc).createProject({ "index.html": "<h1>Hi</h1>\n", "zz.txt": "end\n" });
       await window.jt.frames(4);
     },
-    add: (label) => tool("write_file", { path: `${label}.txt`, content: `${label} gray\n` }),
-    change: (label, v) => tool("write_file", { path: `${label}.txt`, content: `${label} ${v}\n` }),
+    add: (label) => step(() => web().create(`${label}.txt`, `${label} gray\n`)),
+    change: (label, v) => step(() => web().setText(`${label}.txt`, `${label} ${v}\n`, "api")),
     move: (label, by) => web().rename(`${label}.txt`, `${label}-${by}.txt`),
     del: (label) => tool("delete_file", { path: web().paths.find((p) => p.startsWith(label)) }),
     look(label) {
