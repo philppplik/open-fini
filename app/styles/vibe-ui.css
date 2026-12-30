@@ -29,6 +29,28 @@ button.of-mchip:hover { border-color: var(--of-accent); }
 .of-mchips--sent .of-mchip { padding-right: 8px; background: color-mix(in srgb, var(--of-bg-raised) 70%, transparent); }
 .of-composer.drop { outline: 2px dashed var(--of-accent); outline-offset: 2px; }
 .of-composer__sep { width: 1px; height: 18px; background: var(--of-border-soft); margin: 0 3px; }
+/* one row (composer-bar.js): "short" uses the short words, "tight" only the icon of the approval button */
+.of-composer__bar > * { flex: none; }
+.of-composer__bar .of-composer__spacer { flex: 1 1 0; }
+.of-composer__bar .of-composer__model { flex: 0 1 auto; min-width: 116px; }
+.of-composer__bar .of-composer__mode { max-width: none; }
+.of-composer__bar .of-composer__mode[data-mode="auto"] { color: var(--of-text); background: color-mix(in srgb, var(--of-warn, #b45309) 18%, transparent); }
+.of-composer__bar .of-composer__mode[data-mode="auto"] sl-icon { color: var(--of-warn, #b45309); }
+.of-composer__bar .of-pill-btn sl-icon { flex: none; }
+.of-pill-btn__short, .of-composer__bar.short :is(.of-composer__model, .of-composer__mode) .of-pill-btn__text, .of-composer__bar.lamp .of-composer__think .of-pill-btn__text { display: none; }
+.of-composer__think.changed sl-icon { color: var(--of-accent); }
+.of-composer__bar.short .of-pill-btn__short { display: inline; }
+.of-composer__bar.tight .of-composer__mode .of-pill-btn__short, .of-composer__bar.tight .of-composer__sep { display: none; }
+.of-composer__bar.least .of-composer__model { min-width: 44px; }
+.of-composer__bar.tight { gap: 2px; }
+.of-composer__bar .of-fold { display: none !important; }
+.of-composer__tail { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.of-composer__bar.tight .of-pill-btn { padding-inline: 6px; gap: 4px; }
+.of-composer__later { display: inline-flex; align-items: center; gap: 6px; }
+.of-composer__later.icon span { display: none; }
+.of-composer__later.icon { padding-inline: 7px; }
+.of-composer__more { position: relative; }
+.of-composer__dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--of-accent); box-shadow: 0 0 0 2px var(--of-bg-raised); }
 
 /* ---- message toolbars (message-actions.js) */
 .of-vmsg__actions { flex-wrap: wrap; }
@@ -151,12 +173,7 @@ img.of-vcv__img:not([src]) { visibility: hidden; }
 .of-vset__body { min-height: 200px; }
 .of-set__aihost { width: 100%; }
 
-/* narrow chat column: secondary composer tools collapse to icons, pills shrink */
-@container (max-width: 520px) {
-  .of-composer__bar .of-pill-btn span { display: none; }
-}
 @media (max-width: 760px) {
-  .of-composer__bar .of-pill-btn span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .of-vsum { margin-left: 0; }
 }
 

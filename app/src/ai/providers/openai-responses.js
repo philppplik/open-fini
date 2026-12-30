@@ -87,7 +87,7 @@ export function createOpenAIResponsesProvider(opts) {
         if (tc === "none" || tc === "auto") body.tool_choice = tc;
         else if (tc && tc.name) body.tool_choice = { type: "function", name: tc.name };
       }
-      if (req.reasoning && req.reasoning.effort) body.reasoning = { effort: req.reasoning.effort };
+      if (req.reasoning && req.reasoning.effort) body.reasoning = { effort: req.reasoning.effort === "off" ? "none" : req.reasoning.effort };
       const res = await call("responses", { method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" }, body: JSON.stringify(body), signal }, false);
 
       let text = "";

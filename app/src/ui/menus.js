@@ -306,7 +306,7 @@ export function onScrolledAway(anchor, gone) {
 }
 
 let pressed = null; // what the person pressed last: a menu belongs to it
-document.addEventListener("pointerdown", (e) => (pressed = { on: e.composedPath()[0], at: performance.now() }), true);
+globalThis.document?.addEventListener?.("pointerdown", (e) => (pressed = { on: e.composedPath()[0], at: performance.now() }), true);
 
 /** Floating context menu at client coordinates. */
 let ctxHost = null;
@@ -390,13 +390,19 @@ export function showContextMenu(app, x, y, items, opts = {}) {
   ctxHost.style.top = `${Math.max(8, Math.min(y, innerHeight - 60))}px`;
   ctxHost.style.setProperty("--of-ctx-max", `${innerHeight - 16}px`);
   ctxHost.classList.add("open");
-  requestAnimationFrame(() => {
+  const place = () => {
     const r = ctxHost.getBoundingClientRect();
     let left = Math.max(8, Math.min(x, innerWidth - r.width - 8));
     let top = y;
     if (top + r.height > innerHeight - 8) top = y - r.height >= 8 && y > innerHeight / 2 ? y - r.height : innerHeight - r.height - 8;
     ctxHost.style.left = `${left}px`;
     ctxHost.style.top = `${Math.max(8, top)}px`;
+  };
+  requestAnimationFrame(() => {
+    place();
+    // the entries get their full width only when they have drawn themselves
+    const grown = new ResizeObserver(() => (menu.isConnected ? place() : grown.disconnect()));
+    grown.observe(menu);
     customElements.whenDefined("sl-menu-item").then(() => {
       const first = menu.querySelector("sl-menu-item:not([disabled])");
       if (first && ctxHost.classList.contains("open")) {

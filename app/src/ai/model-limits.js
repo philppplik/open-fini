@@ -8,6 +8,10 @@
 // The stream yields one more event, for the person: { type:"model_limit", what:"images"|"refused"|"tools", model, n }
 //   images   the model cannot see pictures: they were replaced by a text      refused   the service refused these pictures only
 //   tools    only the first n tools were listed; the list starts with the important ones (vibe/session.js)
+//   thinking the model did not take the thinking setting, so the request went without it
+//
+// `reasoning: { perModel: true }` in a request stands for what the person chose for the model that answers (vibe/thinking.js):
+// a fallback model gets its own setting, never that of another one.
 //
 // Invariants: only the REQUEST changes, the messages of the chat are never touched. A failed request is repeated once per
 // limit, and only when nothing of the answer was shown yet.
@@ -23,6 +27,7 @@ export class ModelLimits {
     this.onChange = onChange;
     this.learned = saved && typeof saved === "object" ? { ...saved } : {}; // key -> { blind?: time, tools?: [n, time] }
     this.listed = new Map(); // key -> vision, from a model list
+    this.refused = new Set(); // "key effort" that a service did not take, until the app is closed
   }
   #fresh = (at) => Number.isFinite(at) && this.now() - at < WEEK;
   sees(key) {
@@ -62,6 +67,9 @@ export function toolLimit(err) {
   const n = m ? Number(m[1]) : 0;
   return n >= 1 && n <= 2000 ? n : 0;
 }
+
+/** The service refused the thinking setting, not the request. */
+export const aboutThinking = (err) => [400, 422].includes(err?.status || 0) && /reasoning|thinking|\beffort\b/i.test(String(err?.message || "")) && !/signature|prefix|thinking block/i.test(String(err?.message || ""));
 
 // ------------------------------------------------------------------ pictures as text
 
@@ -120,7 +128,7 @@ export function recentImages(messages, keep = KEEP) {
 
 // ------------------------------------------------------------------ the provider
 
-export function withLimits(provider, limits, id) {
+export function withLimits(provider, limits, id, { effortFor = () => undefined, onList = () => {} } = {}) {
   const key = (model) => `${id}/${model}`;
   const stream = provider.stream.bind(provider);
   const list = provider.listModels?.bind(provider);
@@ -128,6 +136,7 @@ export function withLimits(provider, limits, id) {
     provider.listModels = async (o) => {
       const models = await list(o);
       for (const m of models || []) if (typeof m?.vision === "boolean") limits.listed.set(key(m.id), m.vision);
+      onList(models || []);
       return models;
     };
   }
@@ -137,8 +146,11 @@ export function withLimits(provider, limits, id) {
     const images = countImages(request.messages);
     let strip = images > 0 && limits.sees(k) === false ? "images" : "";
     let max = limits.maxTools(k);
+    let reasoning = request.reasoning?.perModel ? await effortFor(request.model) : request.reasoning;
+    const setting = `${k} ${reasoning?.effort}`;
+    if (limits.refused.has(setting)) reasoning = undefined;
     for (let tries = 0; ; tries++) {
-      const req = { ...request };
+      const req = { ...request, reasoning };
       if (images) req.messages = strip ? withoutImages(request.messages, request.tools) : recentImages(request.messages);
       if (request.tools?.length > max) req.tools = request.tools.slice(0, max);
       let shown = false;
@@ -156,6 +168,12 @@ export function withLimits(provider, limits, id) {
         if (n && n < (req.tools?.length || 0)) {
           limits.learn(k, { tools: n });
           max = n;
+          continue;
+        }
+        if (reasoning && aboutThinking(err)) {
+          reasoning = undefined;
+          limits.refused.add(setting);
+          yield { type: "model_limit", what: "thinking", model: request.model };
           continue;
         }
         const why = images && !strip ? aboutImages(err) : "";

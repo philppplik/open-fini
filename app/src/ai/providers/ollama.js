@@ -9,6 +9,7 @@
 
 import { ProviderError, abortError, doFetch, isAbortError, joinUrl, makeId, readTextChunks, textOf, toBlocks } from "../util.js";
 import { createOllamaFetch } from "../ollama-transport.js";
+import { ollamaThinking } from "../thinking.js";
 
 export { ProviderError };
 
@@ -48,7 +49,7 @@ export const MIN_VERSION = "0.3.0";
  * Reads /api/show into what Vibe needs. `capabilities` (Ollama 0.6.4+) is authoritative; older servers are guessed
  * from `model_info` and `details.families` (tools stay "unknown" = allowed there).
  */
-export function parseShow(json) {
+export function parseShow(json, model = "") {
   const j = json && typeof json === "object" ? json : {};
   const info = j.model_info || {};
   const d = j.details || {};
@@ -65,6 +66,7 @@ export function parseShow(json) {
     out.thinking = /\.Think|thinking|<think>/i.test(String(j.template || ""));
     out.embedding = /bert|embed/.test(families.join(" ")) && !/llama|qwen|gemma|mistral/.test(families.join(" "));
   }
+  if (out.thinking) out.think = ollamaThinking(j, model);
   const ctxKey = Object.keys(info).find((k) => /\.context_length$/.test(k));
   const ctx = ctxKey ? Number(info[ctxKey]) : NaN;
   if (Number.isFinite(ctx) && ctx > 0) out.contextWindow = ctx;
@@ -98,6 +100,7 @@ export function mergeModels(tags, ps, shows = {}, { allCloud = false } = {}) {
     if (s.tools !== undefined) e.tools = s.tools;
     if (s.vision !== undefined) e.vision = s.vision;
     if (s.thinking !== undefined) e.thinking = s.thinking;
+    if (s.think !== undefined) e.think = s.think;
     if (s.embedding) e.embedding = true;
     if (s.contextWindow) e.contextWindow = s.contextWindow;
     const lm = loaded.get(id);
@@ -339,7 +342,7 @@ export function createOllamaProvider(opts = {}) {
     if (showCache.has(model)) return showCache.get(model);
     const p = call("api/show", { model }, signal)
       .then((r) => r.json())
-      .then(parseShow)
+      .then((j) => parseShow(j, model))
       .catch((e) => {
         showCache.delete(model);
         if (isAbortError(e)) throw e;
@@ -399,7 +402,8 @@ export function createOllamaProvider(opts = {}) {
       if (request.maxTokens != null) body.options.num_predict = request.maxTokens;
       if (request.temperature != null) body.options.temperature = request.temperature;
       if (useTools) body.tools = toOllamaTools(request.tools);
-      if (caps.thinking && request.reasoning?.effort) body.think = /gpt-oss/i.test(request.model) ? request.reasoning.effort : true;
+      const effort = caps.thinking && request.reasoning?.effort;
+      if (effort) body.think = effort === "off" ? false : caps.think?.levels.includes(effort) && effort !== "on" ? effort : true;
       const res = await call("api/chat", body, signal, { model: request.model });
       let text = "";
       let thinking = "";

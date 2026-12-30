@@ -2,6 +2,7 @@
 // Works with OpenAI, OpenRouter, DeepSeek, xAI, Groq, Together, Mistral, Gemini (OpenAI compat),
 // Ollama, LM Studio, vLLM and any custom base URL. Pure: `fetch` is injected.
 
+import { reportedThinking } from "../thinking.js";
 import {
   ProviderError,
   abortError,
@@ -228,8 +229,9 @@ export function createOpenAIProvider(opts = {}) {
       else if (tc && tc.name) body.tool_choice = { type: "function", function: { name: tc.name } };
     }
     if (req.reasoning && req.reasoning.effort) {
-      if (isOpenRouter) body.reasoning = { effort: req.reasoning.effort };
-      else body.reasoning_effort = req.reasoning.effort;
+      const { effort } = req.reasoning; // a level, "on" or "off" (ai/thinking.js)
+      if (isOpenRouter) body.reasoning = effort === "on" ? { enabled: true } : { effort: effort === "off" ? "none" : effort };
+      else body.reasoning_effort = effort === "off" ? "none" : effort;
     }
     return Object.assign(body, opts.extraBody || {});
   }
@@ -269,6 +271,8 @@ export function createOpenAIProvider(opts = {}) {
           if (Array.isArray(outMods) && outMods.includes("image")) e.imageOutput = true;
           const sp = m.supported_parameters;
           if (Array.isArray(sp)) e.tools = sp.includes("tools");
+          const think = reportedThinking(m);
+          if (think !== undefined) e.think = think;
           const p = m.pricing;
           if (p && (p.prompt != null || p.completion != null)) {
             const a = Number(p.prompt);

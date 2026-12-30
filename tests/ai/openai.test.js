@@ -246,7 +246,7 @@ test("openai: listModels handles OpenRouter metadata and odd shapes", async () =
     }),
   );
   const m = await p.listModels();
-  assert.deepEqual(m[0], { id: "anthropic/claude-x", name: "Claude X", contextWindow: 200000, vision: true, tools: true, pricing: { promptPerM: 3, completionPerM: 15 } });
+  assert.deepEqual(m[0], { id: "anthropic/claude-x", name: "Claude X", contextWindow: 200000, vision: true, tools: true, think: null, pricing: { promptPerM: 3, completionPerM: 15 } });
   assert.equal(m[1].id, "gemini-2.5-pro");
   assert.equal(m[2].vision, false);
   assert.equal(m[2].tools, false);
