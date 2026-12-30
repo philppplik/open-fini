@@ -522,6 +522,7 @@ export function createView(host, o) {
           prepare(list[0], 0);
           await vp.frame(frameCamera(list[0], 0));
         }
+        if (!vp) return; // closed while the picture was drawn
         faults = 0;
         const left = vp.loading();
         pictures = left ? Math.max(pictures, left) : 0;

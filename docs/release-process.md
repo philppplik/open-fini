@@ -102,6 +102,9 @@ offer of a private AI (nothing is downloaded), `ofini` and `openfini` in a new t
   layout does not fail a step.
 - A step that fails runs once more. "Passed on the second try" is worth a look, "failed" fails the job.
 - The runners have no graphics chip, so World draws in software: its frame rate there says nothing about real computers.
+- World: read "pictures drawn per second". "Frames per second" counts the refreshes of the page, which go on while no
+  picture comes. Results without the first number are older and hold only the refreshes. The runners have no graphics
+  card, so neither number says anything about a real computer.
 - Never run `scripts/desktop-app-test.mjs` on your own computer. It installs and removes the app and changes PATH and file
   associations; it stops unless it runs in CI.
 
