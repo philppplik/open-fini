@@ -63,5 +63,13 @@ export function embedIccJpeg(jpg, icc) {
     const len = 2 + 12 + 2 + data.length;
     segs.push(new Uint8Array([0xff, 0xe2, len >> 8, len & 255, ...sig, 0, i + 1, count]), data);
   }
-  return concat([jpg.subarray(0, o), ...segs, jpg.subarray(o)]);
+  // Chromium's encoder writes a profile of its own: two in one file contradict each other
+  const rest = [];
+  let at = o;
+  while (at + 4 <= jpg.length && jpg[at] === 0xff && jpg[at + 1] !== 0xda) {
+    const end = at + 2 + ((jpg[at + 2] << 8) | jpg[at + 3]);
+    if (jpg[at + 1] !== 0xe2 || !sig.every((v, i) => jpg[at + 4 + i] === v)) rest.push(jpg.subarray(at, end));
+    at = end;
+  }
+  return concat([jpg.subarray(0, o), ...segs, ...rest, jpg.subarray(at)]);
 }

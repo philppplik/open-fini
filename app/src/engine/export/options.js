@@ -202,7 +202,7 @@ export const EXPORT_OPTIONS = [
     ],
   },
   { key: "imageQuality", type: "number", label: N_("Image quality"), unit: "%", min: 1, max: 100, precision: 0, group: "images", formats: ["pdf"], default: 80, advanced: true, when: (st) => st.imageCompression === "jpeg" },
-  { key: "embedFonts", type: "bool", label: N_("Embed fonts (subset)"), hint: N_("Off: text uses the standard PDF fonts (Helvetica, Times, Courier) and the file gets smaller, but looks different."), group: "text", formats: ["pdf"], default: true, advanced: true, when: (st, env) => st.standard === "none" && !!env.hasText },
+  { key: "embedFonts", type: "bool", label: N_("Embed fonts (subset)"), hint: N_("Off: text uses the standard PDF fonts (Helvetica, Times, Courier) and the file gets smaller, but looks different."), group: "text", formats: ["pdf"], default: true, advanced: true, when: (st, env) => st.standard === "none" && !!env.userFonts && !!env.hasText }, // only fonts the person added can be embedded
   { key: "compress", type: "bool", label: N_("Compress text and line art"), group: "compression", formats: ["pdf"], default: true, advanced: true },
   {
     key: "pageLayout", type: "enum", label: N_("Open in viewer as"), group: "viewer", formats: ["pdf"], default: "default", advanced: true,

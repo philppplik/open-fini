@@ -71,7 +71,7 @@ export async function openExportFrame(app, def, createSession, { format = null, 
   const search = h("input.of-set__search", { type: "search", placeholder: t("Find a setting"), "aria-label": t("Find a setting"), spellcheck: false });
   const tabs = h("div.of-set__tabs");
   const closeBtn = (cls) => h("button.of-ibtn.of-exp__close", { type: "button", class: cls, "aria-label": t("Close"), title: t("Close"), onclick: () => close() }, iconEl("x-lg"));
-  const nav = h("nav.of-set__nav", { "aria-label": t("Goals and settings") }, closeBtn("in-list"), h("div.of-exp__title", { "aria-hidden": "true" }, t("Export")), h("div.of-exp__file", { title: session.file }, session.file), search, tabs);
+  const nav = h("nav.of-set__nav", { "aria-label": t("Goals and settings") }, closeBtn("in-list"), h("div.of-exp__title", { "aria-hidden": "true" }, t("Export")), h("div.of-exp__file", { title: session.file }, session.file), h("div.of-exp__search", iconEl("search"), search), tabs);
   const options = h("div.of-exp__options", { role: "region", "aria-label": t("Settings") });
   const notes = h("div.of-exp__notes");
   const total = h("strong");

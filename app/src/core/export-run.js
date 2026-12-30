@@ -376,7 +376,7 @@ export async function renderJob(app, prep, job, { signal } = {}) {
     bytes = r.bytes;
     warnings.push(...r.warnings);
   } else if (f.kind === "ora") {
-    const r = await (await import("./import-raster.js")).exportOraFile(app, doc.pages[job.page]);
+    const r = await (await import("./import-raster.js")).exportOraFile(app, doc.pages[job.page], prep.date);
     bytes = r.bytes;
     if (r.skipped) warnings.push(t("{n, plural, one {# non-pixel or transformed layer is} other {# non-pixel or transformed layers are}} only in the merged image.", { n: r.skipped }));
   } else bytes = await rasterFile(app, prep, job, { signal, warnings });
