@@ -31,7 +31,14 @@ sl-dropdown[open] > .of-studio--more:not(.active) { color: var(--of-text); backg
   flex: none;
   align-self: stretch;
   margin-left: 6px;
+  /* at the edge from the first frame on: until ui/header-fit.js made room, a longer header pushed them out of the window,
+     and a click on the close button hit another one */
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--of-bg-bar);
 }
+:root[data-surface] .of-wc { background: transparent; }
 .of-wc__btn {
   display: grid;
   place-items: center;

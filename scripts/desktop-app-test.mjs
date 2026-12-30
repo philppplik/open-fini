@@ -216,7 +216,7 @@ async function closeSecond(w, target) {
     const at = performance.now();
     const note = (x) => log.push(`${Math.round(performance.now() - at)} ${x}`);
     const button = document.querySelector('[data-wc="close"]');
-    for (const e of ["pointerdown", "pointerup", "click"]) document.addEventListener(e, (ev) => note(`${e} ${ev.target === button || button.contains(ev.target) ? "on the button" : ev.target.className || ev.target.tagName}`), { capture: true });
+    for (const e of ["pointerdown", "pointerup", "click"]) document.addEventListener(e, (ev) => note(`${e} ${ev.target === button || button.contains(ev.target) ? "on the button" : `${ev.target.closest?.("[data-wc]")?.dataset.wc || ""} ${ev.target.className || ev.target.tagName}`}`), { capture: true });
     const ask = window.openfini.confirmQuit;
     window.openfini.confirmQuit = async () => (note("asked"), await ask().then((r) => (note(`answer ${r}`), r), (e) => { note(`failed ${e}`); throw e; }));
     const warn = console.warn;
