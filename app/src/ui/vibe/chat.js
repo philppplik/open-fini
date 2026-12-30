@@ -1130,5 +1130,6 @@ export function createChat(vs) {
   watchBubbleStyle(app, root); // chat bubble look from Settings (customize/bubbles.js)
   renderHistory();
   paintPills();
+  if (!session.running) runSummary(vs.hub.active?.runId), resume(); // the run ended before this view was there
   return { el: root, focus: () => input.focus({ preventScroll: true }), setInput: (t) => { input.value = t; autosize(); input.focus(); }, send: (t, f) => send(t), sendRaw: (t, f) => session.send(t, f), paintPills, note, addFiles, useSkill, addChip: (c) => mentions.add(c), addLayer: (n) => mentions.add(layerChip(n)) };
 }

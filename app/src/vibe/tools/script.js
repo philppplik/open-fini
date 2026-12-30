@@ -177,7 +177,7 @@ export function scriptTools(app, ctx) {
       return { ...also, count: hits.length, tools: hits.map((h) => `/* ${h.group}${h.tool.readOnly ? ", read-only" : ""} */ ${tsSignature(h.tool)}`).join("\n") };
     }, { readOnly: true }),
 
-    tool("call_tool", "Runs any OpenFini tool by name. Use it when the tool you need is not in your tool list (the compact tool list shows only the tools for what is open): find it with find_tools, then call it here with its arguments. In run_script and run_plan call the tool itself by its name; call_tool around a call works there too, and so does call_tool around itself: the innermost tool runs. The tool's own rules apply unchanged, including every approval.", {
+    tool("call_tool", "Runs any OpenFini tool by name. Use it when the tool you need is not in your tool list (the compact tool list shows only the tools for what is open): find it with find_tools, then call it here with its arguments. Around itself or inside run_script the innermost tool runs. The tool's own rules apply unchanged, including every approval.", {
       name: S.str("Tool name from find_tools"),
       args: { type: "object", description: "The tool's arguments, as its signature says" },
     }, ["name"], async (a, c) => {

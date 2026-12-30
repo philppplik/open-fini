@@ -155,7 +155,7 @@ export class VibeSession extends Emitter {
   /** A run that was cut off, or that paused before the chat was opened again. */
   get resumable() {
     const r = this.chat.run;
-    if (!r || this.running || this.starting || (r.state !== "running" && !(r.canContinue && this.status_.state === "idle"))) return null;
+    if (!r || this.running || this.starting || (r.state !== "running" && !r.canContinue)) return null;
     return { goal: String(this.chat.ledger?.goal || r.request || "").slice(0, 300), ...settled(this.chat.ledger), at: r.at, ...(r.ownLimit ? { ownLimit: r.ownLimit } : {}), reason: r.state === "running" ? "interrupted" : r.reason };
   }
 

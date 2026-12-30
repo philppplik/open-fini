@@ -65,6 +65,7 @@ test("a limit of the person stops, says whose it is, and one click goes on witho
   assert.equal(c.provider.requests.length, 10);
   assert.match(c.last().message, /your own limit for one run is reached \(10 steps\)\. Everything so far is kept/);
   assert.equal(c.session.chat.run.ownLimit, "runSteps");
+  assert.equal(c.session.resumable?.ownLimit, "runSteps", "a chat that is opened after the run paused offers to go on");
   await c.session.liftLimit();
   assert.equal(vibeStore.settings.runSteps, null);
   assert.equal(c.last().reason, "answered");
