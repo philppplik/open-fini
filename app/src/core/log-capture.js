@@ -128,14 +128,8 @@ function savedRetention() {
 export function getLogStore() {
   storeReady ||= (async () => {
     try {
-      const [{ createLogStore }, kv, { buildInfo }] = await Promise.all([import("./log-store.js"), import("./storage.js"), import("./env.js")]);
-      let build = "development";
-      try {
-        const info = await buildInfo();
-        if (info?.version) build = `${info.version}${info.commit ? "+" + String(info.commit).slice(0, 7) : ""}`;
-      } catch {
-        /* development build */
-      }
+      const [{ createLogStore }, kv, { buildLabel }] = await Promise.all([import("./log-store.js"), import("./storage.js"), import("./env.js")]);
+      const build = await buildLabel().catch(() => "development");
       store = createLogStore({ storage: { get: kv.kvGetRaw, set: kv.kvSetRaw, delete: kv.kvDelete }, session: SESSION, build, retentionDays: savedRetention() });
       return store;
     } catch {

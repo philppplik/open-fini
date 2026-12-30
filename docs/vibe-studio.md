@@ -251,7 +251,9 @@ Vibe works until the job is finished, not until a number of steps is used up. A 
 - **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
   on with, and shown at the end. Answer it later and Vibe adjusts. Without your answer Vibe never assumes a yes to sending, buying,
   publishing or accepting terms: it leaves that out, goes on with the rest and tells you. While it uses the computer, every question waits.
-- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
+- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits. The limits in the table
+  below stop only a run that got nothing done since the last time: one that makes progress gets the same amount again (tokens at most four
+  times, because they cost money). A limit you entered yourself always stops; *Continue without this limit* removes it and goes on.
 - **It goes in circles.** The same call failed or repeated again and again.
 - **You pressed Stop.** This works at once, also while Vibe waits for the network.
 

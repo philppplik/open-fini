@@ -23,6 +23,11 @@ export function limitsOf(s) {
   return { steps: pick(s.runSteps, d.steps), minutes: pick(s.runMinutes, d.minutes), tokens: pick(s.runTokens, d.tokens), cost: pick(s.runCost, 0) };
 }
 
+const KEYS = { steps: "runSteps", minutes: "runMinutes", tokens: "runTokens", cost: "runCost" };
+/** Setting behind a limit the person entered, "" for one of the level. */
+export const ownLimit = (s, k) => (typeof s[KEYS[k]] === "number" && s[KEYS[k]] > 0 ? KEYS[k] : "");
+const MORE_TOKENS = 4; // how often the token limit of the level may grow by itself: tokens cost money
+
 const MIN = 60_000;
 const OUTAGE = { rate_limit: 6 * 60 * MIN, overloaded: 3 * 60 * MIN, timeout: 60 * MIN, network: 6 * 60 * MIN };
 const BILLING = /quota|billing|credit|payment|usage limit/i;
@@ -82,6 +87,8 @@ export class RunControl {
     this.steps = 0;
     this.waited = 0;
     this.reason = null;
+    this.grown = {}; // limit -> how often it was extended
+    this.mark = 0; // what was done when a limit was extended last
     this.warned = false;
     this.wakes = new Set();
     this.kinds = new Map(); // open calls: id -> kind
@@ -132,6 +139,21 @@ export class RunControl {
     return parts.sort((a, b) => b.share - a.share)[0] || { k: "", share: 0 };
   }
 
+  /** What this run has got done so far: calls that left something behind, and finished points. */
+  #done() {
+    return this.stats.effects + (this.o.ledger()?.points || []).filter((p) => p.status === "done").length;
+  }
+  /** The limits of a level are there for runs that lead nowhere: one that got something done since the last time goes on. */
+  #canGrow(k) {
+    return !ownLimit(this.o.settings, k) && this.#done() > this.mark && !(k === "tokens" && this.grown.tokens >= MORE_TOKENS);
+  }
+  #grow(k) {
+    this.grown[k] = (this.grown[k] || 0) + 1;
+    this.mark = this.#done();
+    this.limits = { ...this.limits, [k]: this.limits[k] + limitsOf(this.o.settings)[k] };
+    this.o.status.progress({ limits: this.limits });
+  }
+
   // ------------------------------------------------------------ hooks of the loop
   hooks() {
     return { maxSteps: Infinity, beforeStep: () => this.#beforeStep(), onAnswer: (a) => this.#onAnswer(a), onOutage: (e) => this.#outage(e, this.o.signal), onCompact: () => this.#keep() };
@@ -156,7 +178,11 @@ export class RunControl {
   }
 
   async #beforeStep() {
-    const used = this.#used();
+    let used = this.#used();
+    while (used.share >= 1 && this.#canGrow(used.k)) {
+      this.#grow(used.k);
+      used = this.#used();
+    }
     if (used.share >= 1) {
       this.reason = "budget";
       this.limit = used.k;
@@ -165,7 +191,7 @@ export class RunControl {
     this.steps++;
     this.waited = 0;
     const say = await this.#news();
-    if (used.share > 0.9 && !this.warned) {
+    if (used.share > 0.9 && !this.warned && !this.#canGrow(used.k)) {
       this.warned = true;
       say.push("[Vibe check] The limit of this run is nearly used up. Bring what you are working on into a good state, and record in task_ledger what is done and what is open.");
     }
@@ -230,6 +256,7 @@ export class RunControl {
     const l = this.limits;
     if (reason === "budget") {
       const what = { steps: t("{n} steps", { n: l.steps }), minutes: t("{n} minutes of work", { n: l.minutes }), tokens: t("{n} million tokens", { n: (l.tokens / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }) }), cost: t("{n} US dollars", { n: l.cost }) }[this.limit];
+      if (ownLimit(this.o.settings, this.limit)) return t("Paused: your own limit for one run is reached ({limit}). Everything so far is kept.", { limit: what || "" });
       return t("Paused: the limit of this run is used up ({limit}). Everything so far is kept.", { limit: what || "" });
     }
     return {

@@ -81,7 +81,7 @@ test("the limit pauses the run with a message, and Continue goes on with the sam
   c.session.setOverrides({ runSteps: 5 });
   await c.session.send("Eight boxes");
   assert.equal(c.last().reason, "budget");
-  assert.match(c.last().message, /limit of this run is used up \(5 steps\)/);
+  assert.match(c.last().message, /your own limit for one run is reached \(5 steps\)/);
   assert.equal(c.session.chat.run.canContinue, true);
   c.session.setOverrides({ runSteps: 50 });
   await c.session.continueRun();

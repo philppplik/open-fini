@@ -70,6 +70,7 @@ Repaired after beta.5, so they are in the next version.
 | MCP `list_export_options` loses the open file | open | issue #307 | call it without `document` |
 | Code `write_file` needs a window when it replaces a file of a template | open | issue #309 | replace such a file without a window |
 | A chat with pictures or files does not answer any more (#375, #376) | repaired | `fix/assistant-reliability` | `tests/vibe/attachments.test.js`: 13 kinds of files, 6 kinds of models, 12 kinds of trouble; in the installed app a photo with a free router model |
+| Runs stop after a fixed number of steps; the AI log says "development"; the same failing call dozens of times | repaired | `fix/assistant-reliability` | `tests/vibe/field-faults.test.js`; in the installed app: export the AI log and read `build` |
 | Undo of single steps of the assistant is gone after a restart | open | | |
 | The tool search misses whole German sentences | open | | the list of questions in the tests of the tool search, in German |
 | The pointer of the assistant stands still while energy saving is on | by design | | say so in the settings |

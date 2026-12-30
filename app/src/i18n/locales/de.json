@@ -8044,6 +8044,8 @@
   "Needs a Notion account.": "Braucht ein Notion-Konto.",
   "Needs an account; each video or picture uses credits you pay for.": "Braucht ein Konto; jedes Video oder Bild verbraucht Guthaben, das du bezahlst.",
   "Open knowledge (no key: Wikipedia, Stack Overflow, papers)": "Offenes Wissen (ohne Schlüssel: Wikipedia, Stack Overflow, Fachartikel)",
+  "Paused: your own limit for one run is reached ({limit}). Everything so far is kept.": "Pause: Deine eigene Grenze für einen Durchlauf ist erreicht ({limit}). Alles bisher bleibt erhalten.",
+  "Continue without this limit": "Ohne diese Grenze weitermachen",
   "Paused: the limit of this run is used up ({limit}). Everything so far is kept.": "Pause: Die Grenze dieses Durchlaufs ist erreicht ({limit}). Alles bisher bleibt erhalten.",
   "Paused: the same step failed or repeated again and again.": "Pause: Derselbe Schritt ist immer wieder gescheitert oder hat sich wiederholt.",
   "Reads designs from your Figma files.": "Liest Designs aus deinen Figma-Dateien.",

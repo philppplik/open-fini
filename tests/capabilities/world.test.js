@@ -302,3 +302,26 @@ test("MCP: the same tools, pictures as images, writes only with a grant", async 
   const shot = await callMcpTool(registry, { doc }, "world_screenshot", { width: 256 });
   assert.equal(shot.content[1]?.type, "image");
 });
+
+test("what is clear in meaning is accepted: sizes as objects or text, a missing type, intensity", async () => {
+  const s = await scene();
+  await s.call("world_create", { objects: [
+    { name: "Floor", type: "plane", size: { width: 8, depth: 6 } },
+    { name: "Mat", type: "plane", size: ["2", "3"] },
+    { name: "Slab", type: "plane", size: [4, 0.1, 3] },
+    { name: "Block", size: { x: 1, y: 2, z: 3 }, position: { x: 0, y: 1, z: 0 } },
+    { name: "Marble", radius: 0.3 },
+    { name: "Glow", color: "#ffeecc", intensity: 2 },
+    { name: "Beam", type: "spot", intensity: "1.5" },
+    { name: "Day", type: "sun", intensity: 4 },
+    { name: "Bulb", type: "light", brightness: 1200 },
+    { name: "Eye", fov: 40 },
+  ] });
+  assert.deepEqual([s.node("Floor").prim.size, s.node("Mat").prim.size, s.node("Slab").prim.size], [[8, 6], [2, 3], [4, 3]]);
+  assert.equal(s.node("Block").prim.kind, "box");
+  assert.deepEqual([s.node("Block").prim.size, s.node("Block").xf.p], [[1, 2, 3], [0, 1, 0]]);
+  assert.equal(s.node("Marble").prim.kind, "sphere");
+  assert.deepEqual(["Glow", "Beam", "Day", "Bulb"].map((n) => s.node(n).light.power), [1600, 1200, 4, 1200]);
+  assert.equal(s.node("Eye").type, "camera");
+  await fails(s.call("world_create", { objects: [{ type: "plane", size: "large" }] }), "invalid_input", /size/);
+});

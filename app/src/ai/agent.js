@@ -544,7 +544,9 @@ export async function runAgent(o) {
     let content;
     let isError = false;
     let declined = false;
-    const fail = (msg) => {
+    let kind = ""; // the mistake without its details (progress-guard.js)
+    const fail = (msg, what = String(msg).replace(/[“"'`][^”"'`]*[”"'`]/g, "…").replace(/\d+/g, "#").slice(0, 120)) => {
+      kind = what;
       content = msg;
       isError = true;
     };
@@ -563,7 +565,7 @@ export async function runAgent(o) {
     } else {
       const problems = validateSchema(input, tool.inputSchema, "input");
       if (problems.length) {
-        fail(wrongCalls.text(name, input, tool.inputSchema, { problems }));
+        fail(wrongCalls.text(name, input, tool.inputSchema, { problems }), `input ${problems.map((p) => p.split(/[\s:]/)[0]).sort().join()}`);
       } else {
         wrongCalls.ok(name);
         try {
@@ -596,7 +598,7 @@ export async function runAgent(o) {
     // loop guard
     callCount++;
     if (!aborted()) {
-      const g = guard.record({ name, input, isError, result: content });
+      const g = guard.record({ name, input, isError, result: content, kind: declined ? "" : kind, readOnly: !!tool?.readOnly });
       stuck ||= g.stuck;
       if (g.hint) content = typeof content === "string" && isError ? `${content}\n\n${g.hint}` : [...toBlocks(content), { type: "text", text: g.hint }];
     }

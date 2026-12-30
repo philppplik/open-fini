@@ -477,6 +477,17 @@ function tidy(plan, spec, path) {
   const s = { ...spec };
   const say = (text) => plan.note(`${path}: ${text}`);
   let type = typeWord(s.type);
+  // {"x":1,"y":2,"z":3} and {"width":1,"height":2,"depth":3} for lists, "2" for 2
+  for (const k of ["position", "rotation", "scale", "size", "target"]) {
+    const v = s[k];
+    const list = isObj(v) ? [["x", "y", "z"], ["width", "height", "depth"], ["w", "h", "d"], ["width", "depth"], ["width", "height"], ["x", "z"], ["w", "d"]].find((ks) => Object.keys(v).length === ks.length && ks.every((x) => x in v))?.map((x) => v[x]) : typeof v === "string" && /^[\s[(]*[-\d.][-\d.\s,e]*[\s\])]*$/i.test(v) ? v.match(/-?[\d.]+(e-?\d+)?/gi) : v;
+    if (!Array.isArray(list)) continue;
+    const nums = list.map((x) => (typeof x === "string" && x.trim() ? Number(x) : x));
+    if (list === v ? nums.every((x, i) => x === v[i]) : !nums.every(num)) continue;
+    if (!nums.every(num)) continue;
+    s[k] = nums.length === 1 ? nums[0] : nums;
+    say(`${k} is a list of numbers; used ${JSON.stringify(s[k])}`);
+  }
   if (s.type === undefined && !s.children) {
     for (const k of ["kind", "shape", "primitive", "geometry", "object"]) {
       if (typeof s[k] === "string" && (type = typeWord(s[k]))) {
@@ -486,6 +497,15 @@ function tidy(plan, spec, path) {
     }
     // "Tree 3", "pine tree": the last word of the name is a type
     type ||= typeWord(String(s.name || "").replace(/[\s_-]*\d+$/, "").split(/[\s_-]+/).pop());
+    // fields that only one kind of object has
+    if (!type) {
+      if (["intensity", "power", "penumbra", "cone"].some((k) => k in s)) type = "cone" in s || "penumbra" in s ? "spot" : "light";
+      else if ("fov" in s || "fstop" in s) type = "camera";
+      else if (s.of !== undefined) type = "copy";
+      else if (Array.isArray(s.size) && s.size.every(num) && s.size.length === 3) type = "box";
+      else if (Array.isArray(s.size) && s.size.every(num) && s.size.length === 2) type = "plane";
+      else if (num(s.radius)) type = num(s.height) || num(s.depth) ? "cylinder" : "sphere";
+    }
     if (type) say(`has no type; made a ${type}`);
   }
   if (type) s.type = type;
@@ -500,7 +520,19 @@ function tidy(plan, spec, path) {
     s.size = y <= Math.min(x, z) ? [x, z] : [x, y];
     say(`the size of a ${type} is [width, depth]; used ${JSON.stringify(s.size)}`);
   }
+  if (Array.isArray(s.size) && s.size.length === 1 && num(s.size[0])) s.size = s.size[0];
   const extra = type === "camera" ? CAMERA : ["light", "sun", "spot"].includes(type) ? LIGHT : [];
+  if (extra === LIGHT) {
+    const w = ["intensity", "brightness", "strength", "energy"].find((k) => s[k] !== undefined);
+    if (w && s.power === undefined && num(Number(s[w])) && Number(s[w]) >= 0) {
+      // elsewhere 1 is an ordinary lamp; here a lamp has 800 lumens and the sun 3 lux
+      const usual = lamp(type === "sun" ? "dir" : type === "spot" ? "spot" : LIGHT_KINDS.includes(s.kind) ? s.kind : "point").power;
+      const n = Number(s[w]);
+      s.power = usual > 20 && n <= 20 ? round(n * usual) : n;
+      delete s[w];
+      say(`a light has no ${w}. Brightness is power, an ordinary one has ${usual}: used power ${s.power} for ${w} ${n}`);
+    }
+  }
   const known = (k) => k === "type" || k === "target" || COMMON.includes(k) || extra.includes(k) || k === "of" || k in (PRIM_PARAMS[type] || GENERATORS[type]?.params || DRAWN[type]?.params || {}) || (PRIM_PARAMS[type] && k in SAME);
   const odd = Object.keys(s).filter((k) => !known(k));
   if (odd.length) {

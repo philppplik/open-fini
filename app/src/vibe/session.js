@@ -37,7 +37,7 @@ import { wantsPlan, mayRunBeforePlan, GATE_ERROR, PLAN_PROMPT, PLAN_AGAIN, APP_P
 import { appMeta } from "../appdata/module.js";
 import { agentTurn } from "./agent-driver.js";
 import { RunStatus } from "./run-status.js";
-import { RunControl, levelOf } from "./run-control.js";
+import { RunControl, levelOf, ownLimit } from "./run-control.js";
 import { effectOf } from "./claims.js";
 import { isFree, noteSpeed } from "./service-limits.js";
 import { sleep } from "../ai/util.js";
@@ -156,7 +156,7 @@ export class VibeSession extends Emitter {
   get resumable() {
     const r = this.chat.run;
     if (!r || this.running || this.starting || (r.state !== "running" && !(r.canContinue && this.status_.state === "idle"))) return null;
-    return { goal: String(this.chat.ledger?.goal || r.request || "").slice(0, 300), ...settled(this.chat.ledger), at: r.at, reason: r.state === "running" ? "interrupted" : r.reason };
+    return { goal: String(this.chat.ledger?.goal || r.request || "").slice(0, 300), ...settled(this.chat.ledger), at: r.at, ...(r.ownLimit ? { ownLimit: r.ownLimit } : {}), reason: r.state === "running" ? "interrupted" : r.reason };
   }
 
   /** Goes on with the job where it stopped, with fresh limits. */
@@ -165,6 +165,14 @@ export class VibeSession extends Emitter {
     const held = await globalThis.navigator?.locks?.query?.().catch(() => null);
     if (held?.held?.some((l) => l.name === this.#lockName())) throw new Error(t("This chat is working in another window."));
     return this.send("[Vibe continue] Go on with the job where it stopped. Look at the current state first, then take the next open point. Do not repeat what is done.", [], null, { auto: "continue" });
+  }
+  /** Goes on after a limit the person had entered, without it: the limits of the level apply again. */
+  async liftLimit() {
+    const key = this.chat.run?.ownLimit;
+    if (!key || this.running || this.starting) return;
+    if (this.overrides?.[key] != null) this.setOverrides({ [key]: null });
+    if (vibeStore.settings[key] != null) await vibeStore.saveSettings({ [key]: null });
+    return this.continueRun();
   }
   #lockName() {
     return `openfini-vibe-run-${this.chat.id}`;
@@ -1118,7 +1126,7 @@ export class VibeSession extends Emitter {
     const nothing = !!this.control?.nothing && ["answered", "incomplete"].includes(reason);
     this.status_.finish(reason, { message, nothing });
     const { canContinue } = this.status_.snapshot();
-    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, ...(canContinue ? {} : { request: undefined }) };
+    this.chat.run = { ...this.chat.run, state: "ended", at: Date.now(), reason, canContinue, nothing: nothing || undefined, ownLimit: (reason === "budget" && this.control && ownLimit(this.control.o.settings, this.control.limit)) || undefined, ...(canContinue ? {} : { request: undefined }) };
     this.emit("ledger", this.ledger);
   }
 

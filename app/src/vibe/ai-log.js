@@ -97,8 +97,9 @@ export function createRunLog({ verbose = false, now = () => Date.now() } = {}) {
 let store = null;
 function getStore() {
   store ||= (async () => {
-    const [{ createLogStore, newSessionId }, kv] = await Promise.all([import("../core/log-store.js"), import("../core/storage.js")]);
-    return createLogStore({ storage: { get: kv.kvGetRaw, set: kv.kvSetRaw, delete: kv.kvDelete }, session: newSessionId(), indexKey: AI_INDEX_KEY, segPrefix: AI_SEG_PREFIX, segmentSize: 100 });
+    const [{ createLogStore, newSessionId }, kv, { buildLabel }] = await Promise.all([import("../core/log-store.js"), import("../core/storage.js"), import("../core/env.js")]);
+    const build = await buildLabel().catch(() => "development");
+    return createLogStore({ storage: { get: kv.kvGetRaw, set: kv.kvSetRaw, delete: kv.kvDelete }, session: newSessionId(), build, indexKey: AI_INDEX_KEY, segPrefix: AI_SEG_PREFIX, segmentSize: 100 });
   })().catch(() => null);
   return store;
 }
@@ -155,7 +156,7 @@ export function aiLogMarkdown(exp) {
   for (const r of exp.runs) {
     const tools = Array.isArray(r.tools) ? r.tools : [];
     lines.push(`## ${new Date(r.t).toISOString()} · ${r.model || "?"} · ${r.stopReason || ""}`, "");
-    lines.push(`- provider: ${r.provider || "?"}${r.route ? ` · route ${r.route}` : ""} · source ${r.source || "chat"} · ${r.ms ?? "?"} ms · steps ${r.steps ?? 0}`);
+    lines.push(`- provider: ${r.provider || "?"}${r.route ? ` · route ${r.route}` : ""} · source ${r.source || "chat"} · ${r.ms ?? "?"} ms · steps ${r.steps ?? 0}${r.build ? ` · build ${r.build}` : ""}`);
     lines.push(`- system prompt hash ${r.systemHash || "-"} (${r.systemChars ?? 0} chars) · ${(r.skills || []).length} skills available · loaded: ${(r.skillsLoaded || []).join(", ") || "none"} · tools available ${r.toolsAvailable ?? 0}`);
     lines.push(`- tokens in ${r.usage?.input ?? 0} / out ${r.usage?.output ?? 0}`);
     if (r.fallbacks?.length) lines.push(`- fallbacks: ${r.fallbacks.map((f) => `${f.from} → ${f.to} (${f.category})`).join("; ")}`);
