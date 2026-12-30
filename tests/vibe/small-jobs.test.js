@@ -6,7 +6,7 @@ import { ESSENTIAL_STUDIO, ESSENTIAL_TOOLS } from "../../app/src/vibe/tool-sets.
 import { essentialTools } from "../../app/src/vibe/script-lib.js";
 import { TOOL_GROUPS, createOpenFiniTools } from "../../app/src/vibe/tools/index.js";
 import { withOpen } from "../../app/src/vibe/tools/open-now.js";
-import { isSmallJob } from "../../app/src/vibe/small-job.js";
+import { aboutDocument, isSmallJob } from "../../app/src/vibe/small-job.js";
 import { rect, scriptedChat } from "./scripted.js";
 import { fakeApp } from "./helpers.js";
 import { vibeStore } from "../../app/src/vibe/store.js";
@@ -138,4 +138,16 @@ test("a comment is settled only when the edit really happened", async () => {
 test("the commas German asks for do not make a job large; a list of jobs still does", () => {
   for (const s of ["Ändere die Überschrift so, wie es der Kommentar verlangt, und erledige den Kommentar.", "Trage in B6 eine Formel ein, die B2 bis B5 zusammenzählt.", "Please change the title, as the comment asks, and resolve the comment."]) assert.equal(isSmallJob(s), true, s);
   for (const s of ["Ändere den Titel, die Farbe, das Logo und den Fuß.", "Change the title, the color, the logo and the footer.", "Trage alle Umsätze ein, und gestalte die Seite neu."]) assert.equal(isSmallJob(s), false, s);
+});
+
+test("a long line is read at once, and “make this blue” is still about the document", () => {
+  const long = [`${"make it that ".repeat(8000)}`, `${"mach das ".repeat(8000)}`, "“".repeat(100000), "„".repeat(100000), "«".repeat(100000)];
+  for (const s of long) {
+    const t0 = performance.now();
+    assert.equal(aboutDocument(s), false);
+    isSmallJob(s);
+    assert.ok(performance.now() - t0 < 500, `${s.slice(0, 12)}: ${Math.round(performance.now() - t0)} ms`);
+  }
+  for (const s of ["make this one blue", "please make it a bit bigger", "Mach es größer", "färbe sie rot"]) assert.equal(aboutDocument(s), true, s);
+  for (const s of ["make tea", "blue, make it", "make it\nblue", "Mach das Radio an"]) assert.equal(aboutDocument(s), false, s);
 });

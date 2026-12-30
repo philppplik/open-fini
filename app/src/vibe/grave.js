@@ -19,8 +19,12 @@ export function isYes(text) {
   return strictYes(text) || (words.some((w) => AGREE.has(w)) && words.every((w) => AGREE.has(w) || FILL.has(w))) || /^(?:of course|in ordnung)$/.test(words.join(" "));
 }
 
-/** What leaves the document and cannot be taken back: also the model's own assumption is no permission for it. */
-const OUT = [/\bsen[dt]\b|\bsending|send[eu]|schick|submit|\bmail/, /publish|veroeffentlich|\bupload|hochlad/, /\bshar(?:e|ing)|\bteil(?:e|en)\b|freigeb/, /\bbuy|purchas|(?<!\b(?:which|what|in|page|reading) )\border\b(?! by\b)|\bpay|checkout|kauf|bestell|\b(?:be)?zahl(?:e|en|t)?\b|ueberweis/, /\baccept|\bagree|akzeptier|zustimm/];
+/**
+ * What leaves the document and cannot be taken back: also the model's own assumption is no permission for it. The words only
+ * keep the run from going on as if somebody had agreed; what protects the person is the permission of each tool, which asks
+ * again whatever was said here (session.js ▸ #policy).
+ */
+const OUT = [/\bsen[dt]\b|\bsending|send[eu]|schick|submit|\bmail/, /publish|veroeffentlich|\bupload|hochlad|\bdeploy|\breleas|\bgo(?:ing|es)? live\b|\blive (?:schalt|stell|geh)|\bonline (?:stell|schalt)|\bpush|\bpost(?:s|e|en|ed|ing)?\b/, /\binstall/, /\bshar(?:e|ing)|\bteil(?:e|en)\b|freigeb/, /\bbuy|purchas|(?<!\b(?:which|what|in|page|reading) )\border\b(?! by\b)|\bpay|checkout|kauf|bestell|\b(?:be)?zahl(?:e|en|t)?\b|ueberweis|\btransfer|\bdonat|\bspend(?:e|en|est)\b/, /\baccept|\bagree|akzeptier|zustimm/];
 /** Questions about something that cannot be taken back, in the words a person or the assistant uses for it. */
 const GRAVE = [...OUT, /delet|\bremov|\beras|loesch|entfern/, /overwrit|\breplac|ueberschreib|ersetz/];
 export const graveAbout = (question) => GRAVE.filter((re) => re.test(normalize(question)));

@@ -327,6 +327,10 @@ settings as typed ones. Voice only adds questions. Threats: other people in the 
   question is about sending, buying, deleting, publishing, sharing, overwriting or accepting, the answer has to say so ("yes, send it") or
   be a no; everything else needs a click. This also holds for computer use and with *Auto-apply*. The voice chat in the composer does not
   send a bare "Yes" by itself.
+- **A question nobody answers** (level *Work through*) is noted, and the run goes on with an assumption. That assumption is never a
+  permission: each tool asks again by its own rule (`vibe/session.js` ▸ `#policy`), and the run waits for the click. What publishes,
+  pushes, writes to other people, runs a command or touches files asks on every call, in every mode, also inside `run_plan` and custom
+  tools; scripts cannot call such tools at all. The word list in `vibe/grave.js` only words the note.
 - **Buttons of dialogs** follow the same rule, except those that only close, go back or go on.
 - **Sound that does not count.** No confirmation is taken while a video, sound or the timeline plays in the app, or when the sentence
   began while the app was speaking. The app drops sentences that repeat its own words, and never speaks the sentence that confirms.
