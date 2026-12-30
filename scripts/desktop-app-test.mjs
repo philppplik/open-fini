@@ -777,6 +777,8 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     } finally {
       await guest?.leave().catch(() => {});
       await j.eval(() => window.openfini.collab?.leave()).catch(() => {});
+      // as above: the notice would cover the options of the panel below it
+      await j.eval(() => document.querySelectorAll("sl-alert").forEach((a) => a.hide())).catch(() => {});
       await relay.close();
     }
   }, { limit: 150000 });
