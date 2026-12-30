@@ -983,6 +983,11 @@ Section Install
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "DesktopShortcut" "$DesktopChoice"
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "StartMenu" "$StartMenuChoice"
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "Cli" "$CliChoice"
+  ; and the language: only the pages save it, so after a silent installation the uninstaller would ask for it
+  ReadRegStr $0 "${MUI_LANGDLL_REGISTRY_ROOT}" "${MUI_LANGDLL_REGISTRY_KEY}" "${MUI_LANGDLL_REGISTRY_VALUENAME}"
+  ${If} $0 == ""
+    WriteRegStr "${MUI_LANGDLL_REGISTRY_ROOT}" "${MUI_LANGDLL_REGISTRY_KEY}" "${MUI_LANGDLL_REGISTRY_VALUENAME}" $LANGUAGE
+  ${EndIf}
 
   !if "${INSTALLMODE}" == "both"
     ; Save install mode to be selected by default for the next installation such as updating

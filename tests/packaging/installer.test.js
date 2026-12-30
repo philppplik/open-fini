@@ -129,6 +129,11 @@ describe("custom NSIS template", () => {
     for (const n of en) assert.ok(tpl.includes(`$(${n})`) || hook.includes(`$(${n})`), `$(${n}) is used`);
   });
 
+  it("remembers the language in a silent installation too, or the uninstaller asks for it", () => {
+    const section = tpl.slice(tpl.indexOf("\nSection Install"), tpl.indexOf("\nFunction un.onInit"));
+    assert.match(section, /WriteRegStr "\$\{MUI_LANGDLL_REGISTRY_ROOT\}" "\$\{MUI_LANGDLL_REGISTRY_KEY\}" "\$\{MUI_LANGDLL_REGISTRY_VALUENAME\}" \$LANGUAGE/);
+  });
+
   it("the app icon is the light tile with a dark mark everywhere", () => {
     for (const f of ["icon.svg", "icon-macos.svg", "icon-maskable.svg", "doc-icon.svg"]) {
       const svg = read(`app/icons/${f}`);

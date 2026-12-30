@@ -479,12 +479,27 @@ fn undo(folder: &Path) -> bool {
         let line = format!("/S _?={}", folder.display());
         let _ = Command::new(folder.join(REMOVER)).raw_arg(line).current_dir(std::env::temp_dir()).status();
     }
-    let all = OURS.map(|n| folder.join(n));
-    for f in &all {
-        let _ = fs::remove_file(f);
+    delete(folder, &OURS)
+}
+
+/// Deletes files and then the folder if it is empty. A program that has just ended can stay locked for a moment, by
+/// Windows or a virus scanner, so this tries for up to five seconds. True when the files are gone.
+fn delete(folder: &Path, names: &[&str]) -> bool {
+    let mut left: Vec<PathBuf> = names.iter().map(|n| folder.join(n)).collect();
+    for i in 0..50 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        left.retain(|f| fs::remove_file(f).is_err() && f.exists());
+        if left.is_empty() {
+            break;
+        }
+    }
+    for f in &left {
+        log(&format!("still there: {}", f.display()));
     }
     let _ = fs::remove_dir(folder);
-    all.iter().all(|f| !f.exists())
+    left.is_empty()
 }
 
 fn finish(window: isize, r: Result<(), (Problem, String)>) {
@@ -533,10 +548,7 @@ pub fn remove(folder: PathBuf, delete_data: bool, window: isize) {
         let ok = status.as_ref().is_ok_and(|s| s.success()) && !folder.join(APP).exists();
         if ok {
             // with _?= the uninstaller waits for its end, and cannot delete itself
-            for name in [REMOVER, OWN] {
-                let _ = fs::remove_file(folder.join(name));
-            }
-            let _ = fs::remove_dir(&folder);
+            delete(&folder, &[REMOVER, OWN]);
         }
         let step = LAST_STEP.load(Ordering::SeqCst);
         let details = format!("uninstaller {line}\r\nended with {status:?}\r\nlast step {step}");
@@ -696,6 +708,21 @@ mod tests {
         let path = a.0.clone();
         drop(a);
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn deletes_a_file_that_is_locked_for_a_moment() {
+        let dir = std::env::temp_dir().join(format!("openfini-delete-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("a.exe"), "x").unwrap();
+        let hold = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(dir.join("a.exe")).unwrap();
+        let later = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            drop(hold);
+        });
+        assert!(delete(&dir, &["a.exe", "never-there.exe"]));
+        assert!(!dir.exists());
+        later.join().unwrap();
     }
 
     #[test]

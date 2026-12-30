@@ -3,9 +3,10 @@ name: Setup window
 # Builds the window of the Windows setup (setup/) and uses it on throwaway runners. It installs nothing.
 
 on:
-  push:
-    branches: [feat/own-installer]
-    paths: [setup/**, .github/workflows/setup-window.yml]
+  pull_request:
+    paths:
+      - "setup/**"
+      - ".github/workflows/setup-window.yml"
   workflow_dispatch:
 
 permissions:

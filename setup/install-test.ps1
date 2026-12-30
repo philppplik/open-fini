@@ -32,6 +32,8 @@ function Test-Clean([string]$Folder = $root) {
   $left -join ', '
 }
 function Remove-All {
+  # a setup whose window has just closed still tidies up: killing it then would leave its folder
+  $null = Wait-Until { -not (Get-Process 'openfini-setup*', 'OpenFini_*' -ErrorAction SilentlyContinue) } 5
   Get-Process openfini, 'openfini-setup*', 'OpenFini_*' -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 500
   $e = Get-Entry
@@ -111,7 +113,9 @@ Part 'Everything switched off, folder with a space and an umlaut' {
   $on = @()
   if (Test-Path $menu) { $on += 'start menu' }; if (Test-Path $desktop) { $on += 'desktop' }
   if (Test-Path 'HKCU:\Software\Classes\OpenFini.File') { $on += 'open with' }; if (Test-Path 'HKCU:\Software\Classes\Directory\shell\OpenFini') { $on += 'folder menu' }
-  if ((Get-Item 'HKCU:\Software\Classes\.ofini' -ErrorAction SilentlyContinue).Property) { $on += '.ofini' }
+  # the type opens with nothing when its default value is empty; removing an earlier installation leaves the empty value
+  $type = Get-Item 'HKCU:\Software\Classes\.ofini' -ErrorAction SilentlyContinue
+  if (($type -and $type.GetValue('')) -or (Test-Path 'HKCU:\Software\Classes\OpenFini.Document\shell')) { $on += ".ofini ($(if ($type) { $type.GetValue('') }))" }
   if ((Get-UserPath) -match 'OpenFini') { $on += 'PATH' }
   Test-That 'Nothing that was switched off is there' ($done -and (Test-Path "$dir\openfini.exe") -and -not $on.Count) "$dir; on: $($on -join ', ')"
   $null = Close-Window $p
@@ -351,8 +355,8 @@ Part 'No animations in Windows' {
 }
 
 Remove-All
-$folders = @(Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*').Count
-Test-That 'No temporary folder is left' ($folders -eq 0) "$folders"
+$folders = @(Get-ChildItem $env:TEMP -Directory -Filter 'openfini-setup-*')
+Test-That 'No temporary folder is left' ($folders.Count -eq 0) (($folders | ForEach-Object { "$($_.CreationTime.ToString('HH:mm:ss')): $((Get-ChildItem $_.FullName -Name) -join ' ')" }) -join '; ')
 Test-That 'The runner is clean for the next test' (-not (Test-Clean)) (Test-Clean)
 $table = @("### Setup ${Version}: $(if ($script:failed) { "$script:failed failed" } else { 'passed' })", '', '| Check | Result | Details |', '| --- | --- | --- |') + $script:rows
 $table -join "`n" | Out-File (Join-Path $Out 'setup.md') -Encoding utf8
