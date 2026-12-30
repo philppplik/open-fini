@@ -17,9 +17,17 @@ on:
         description: "Tag for the draft release, e.g. v0.2.0. Empty = v<version in package.json>."
         required: false
         type: string
+      plain_windows_setup:
+        description: "Emergency exit: the Windows setup with the ordinary NSIS pages instead of its own window."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+env:
+  # for a release by tag: the repository variable PLAIN_WINDOWS_SETUP = true (docs/release-process.md)
+  OPENFINI_PLAIN_SETUP: ${{ inputs.plain_windows_setup || vars.PLAIN_WINDOWS_SETUP == 'true' }}
 
 concurrency:
   group: release-${{ github.ref }}

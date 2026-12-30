@@ -1,12 +1,14 @@
 // Installer artwork and configuration: the generated images have the exact format NSIS / the DMG need,
 // tauri.conf.json only references files that exist, and the custom NSIS template stays wired up.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ASSETS, decodePng, encodeBmp, encodePng } from "../../scripts/installer-assets.mjs";
+import { MARK, wrap } from "../../scripts/setup-wrap.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
@@ -127,6 +129,11 @@ describe("custom NSIS template", () => {
     for (const n of en) assert.ok(tpl.includes(`$(${n})`) || hook.includes(`$(${n})`), `$(${n}) is used`);
   });
 
+  it("remembers the language in a silent installation too, or the uninstaller asks for it", () => {
+    const section = tpl.slice(tpl.indexOf("\nSection Install"), tpl.indexOf("\nFunction un.onInit"));
+    assert.match(section, /WriteRegStr "\$\{MUI_LANGDLL_REGISTRY_ROOT\}" "\$\{MUI_LANGDLL_REGISTRY_KEY\}" "\$\{MUI_LANGDLL_REGISTRY_VALUENAME\}" \$LANGUAGE/);
+  });
+
   it("the app icon is the light tile with a dark mark everywhere", () => {
     for (const f of ["icon.svg", "icon-macos.svg", "icon-maskable.svg", "doc-icon.svg"]) {
       const svg = read(`app/icons/${f}`);
@@ -156,5 +163,68 @@ describe("custom NSIS template", () => {
     // the page, the default (on), the remembered choice and the strings
     for (const s of ["Var FolderChoice", "StrCpy $FolderChoice 1", '"FolderMenu"', "$(optFolder)", "LangString folderVerb ${LANG_GERMAN}"]) assert.ok(tpl.includes(s), s);
     assert.ok(hook.includes("$(folderVerb)"), "the verb label is a translated string");
+  });
+});
+
+describe("the window of our own setup (setup/, docs/installer.md)", () => {
+  const tpl = read("src-tauri/windows/installer.nsi");
+  const rust = (name) => read(`setup/src/${name}.rs`);
+  const program = () => {
+    const b = Buffer.alloc(1000);
+    b.write("MZ");
+    b.write(MARK, 700, "latin1");
+    return b;
+  };
+
+  it("carries the installer unchanged, with its place, length, checksum, size and version", () => {
+    const installer = Buffer.from("MZ the installer");
+    const all = wrap(program(), installer, "1.4.0-beta.5", 23456);
+    const start = Number(all.readBigUInt64LE(716));
+    assert.equal(start, 1024);
+    assert.equal(Number(all.readBigUInt64LE(724)), installer.length);
+    assert.deepEqual(all.subarray(start), installer);
+    assert.deepEqual(all.subarray(732, 764), createHash("sha256").update(installer).digest());
+    assert.equal(Number(all.readBigUInt64LE(764)), 23456);
+    assert.equal(all.toString("utf8", 772, 784), "1.4.0-beta.5");
+    assert.ok(rust("payload").includes(`b"${MARK}"`), "the program looks for the same mark");
+  });
+
+  it("refuses what would give a broken setup", () => {
+    const installer = Buffer.from("MZ the installer");
+    assert.throws(() => wrap(Buffer.alloc(1000), installer, "1.0.0", 1), /not a Windows program/);
+    assert.throws(() => wrap(Buffer.from("MZ no place"), installer, "1.0.0", 1), /exactly one place/);
+    const once = wrap(program(), installer, "1.0.0", 1);
+    assert.throws(() => wrap(once.subarray(0, 1000), installer, "1.0.0", 1), /inside already/);
+    assert.throws(() => wrap(program(), installer, "1.0.0", Number.NaN), /strange size/);
+  });
+
+  it("is put around the installer before it is signed, and a build in CI stops without it", () => {
+    assert.match(tpl, /!finalize 'node "\$\{OPENFINI_ROOT\}\\scripts\\setup-wrap\.mjs" "\$\{OPENFINI_SETUP\}" "%1" "\$\{VERSION\}" "\$\{ESTIMATEDSIZE\}"' = 0/);
+    assert.match(tpl, /!if "\$%OPENFINI_PLAIN_SETUP%" == "true"\s+!warning .+\s+!else if "\$%CI%" == "true"\s+!error/);
+    assert.match(read(".github/workflows/release.yml"), /OPENFINI_PLAIN_SETUP: \$\{\{ inputs\.plain_windows_setup \|\| vars\.PLAIN_WINDOWS_SETUP == 'true' \}\}/);
+    assert.match(read("scripts/ofini-bin.mjs"), /openfini-setup-\$\{target\.startsWith\("aarch64"\) \? "arm64" : "x64"\}\.exe/);
+    for (const w of ["release", "desktop-app", "installed-cli"]) assert.ok(read(`.github/workflows/${w}.yml`).includes("scripts/ofini-bin.mjs"), w);
+  });
+
+  it("knows every step the installer reports", () => {
+    const known = [...rust("install").matchAll(/^ {12}(\d) => \w+,/gm)].map((m) => Number(m[1]));
+    const sent = [...tpl.matchAll(/!insertmacro OPENFINI_STEP(?:_OR_CANCEL)? (\d+)/g)].map((m) => Number(m[1]));
+    assert.deepEqual([...new Set(sent.filter((n) => n < 100))].sort(), known);
+    for (const n of sent.filter((x) => x > 100)) assert.match(rust("install"), new RegExp(`^ {8}${n} => Problem::`, "m"));
+    assert.ok(tpl.includes(`0x${(0x8000 + 2).toString(16)} \${CODE}`) && rust("install").includes("WM_STEP: u32 = WM_APP + 2"));
+  });
+
+  it("asks for the same choices, and the installer remembers every one of them", () => {
+    const list = (name) => [...new RegExp(`const ${name}: [^=]+= \\[(.+)\\];`).exec(rust("install"))[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    for (const option of list("NAMES")) assert.ok(tpl.includes(`OPENFINI_CHOICE "${option}"`), option);
+    for (const value of list("VALUES")) assert.ok(tpl.includes(`WriteRegStr SHCTX "\${MANUPRODUCTKEY}" "${value}"`) && tpl.includes(`ReadRegStr $0 SHCTX "\${MANUPRODUCTKEY}" "${value}"`), value);
+    // GetOptions finds /P in /PATH=…: no option of ours may begin like one of the bundler's
+    for (const option of [...list("NAMES"), "OFWINDOW", "DELETEAPPDATA"]) assert.doesNotMatch(option, /^(P|R|NS|S|UPDATE|ARGS)$|^(P|R|NS|UPDATE|ARGS)/);
+  });
+
+  it("takes away exactly what the installer brings", () => {
+    const ours = [...rust("install").matchAll(/const OURS: [^=]+= \[(.+)\];/g)][0][1];
+    for (const name of Object.values(JSON.parse(read("src-tauri/tauri.windows.conf.json")).bundle.resources)) assert.ok(ours.includes(`"${name}"`), name);
+    for (const bin of JSON.parse(read("src-tauri/tauri.cli.conf.json")).bundle.externalBin) assert.ok(ours.includes(`"${bin.split("/").pop()}.exe"`), bin);
   });
 });
