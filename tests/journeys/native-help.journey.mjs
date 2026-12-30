@@ -21,7 +21,46 @@ const page = async (j, tab) => {
 };
 const STATUS = { supported: true, platform: "windows", screenPermission: true, accessibilityPermission: true, grant: null, stopShortcut: "Ctrl+Alt+Shift+Esc", defaultDeny: [] };
 
+/** Before the page starts: a desktop window whose calls are kept, and where its close button stands in every frame. */
+const desktopWindow = `(() => {
+  const nothing = async () => () => {};
+  const win = new Proxy({ label: "popout-1" }, { get: (o, k) => k in o ? o[k] : k === "then" ? undefined : ["close", "minimize", "maximize", "unmaximize"].includes(k) ? async () => void calls.push(k) : /^(on|listen|once)/.test(String(k)) ? nothing : async () => false });
+  const calls = (window.calls = []);
+  window.__TAURI_INTERNALS__ = {};
+  window.__TAURI__ = { core: { invoke: async () => null, Channel: class {} }, event: { listen: nothing, emit: nothing }, window: { getCurrentWindow: () => win, availableMonitors: async () => [] }, webviewWindow: { getAllWebviewWindows: async () => [win] } };
+  const wrong = (window.wrong = []);
+  let frames = 0;
+  const look = () => {
+    const c = document.querySelector('[data-wc="close"]');
+    if (c) {
+      const hit = document.elementFromPoint(innerWidth - 23, 12);
+      const kind = hit?.closest("[data-wc]")?.dataset.wc || hit?.className;
+      if (kind !== "close") wrong.push(kind + " after " + frames + " frames");
+      if (!frames++) c.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+    window.looked = frames;
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+})()`;
+
 export const journeys = [
+  {
+    name: "window-buttons-stand-still",
+    options: { studio: "vector" },
+    async run(j) {
+      await j.s("Page.addScriptToEvaluateOnNewDocument", { source: desktopWindow });
+      await j.s("Emulation.setDeviceMetricsOverride", { width: 1028, height: 779, deviceScaleFactor: 1, mobile: false });
+      for (const query of ["studio=vector&notour", "popout=vector&pid=abc123&notour"]) {
+        j.query = query;
+        await j.load();
+        await j.until(() => window.looked > 100, "a hundred frames");
+        const { wrong, calls } = await j.eval(() => ({ wrong: window.wrong, calls: window.calls }));
+        j.ok(!wrong.length, `another element stands where the close button belongs (${query}): ${wrong.slice(0, 3)} (${wrong.length} frames)`);
+        j.ok(calls.join() === "close", `a click in the first frame closes: ${calls}`);
+      }
+    },
+  },
   {
     name: "native-refusal-says-what-helps",
     options: { studio: "vector", lang: "de" },
