@@ -130,6 +130,8 @@ export const journeys = [
         window.addEventListener("error", (e) => /ResizeObserver/.test(e.message) && seen.loops++);
       });
       const term = () => ({ text: window.testTerm.buffer.active.getLine(59)?.translateToString(true), at: window.testTerm.buffer.active.viewportY, shown: document.querySelector(".of-dockhost--bottom .xterm-rows")?.textContent.includes("line 21"), focus: !!document.activeElement?.closest(".of-dockhost--bottom .xterm") });
+      // xterm draws in the next frame, not when it scrolls
+      await j.until(() => document.querySelector(".of-dockhost--bottom .xterm-rows")?.textContent.includes("line 21"), "the terminal is drawn");
       const before = await j.eval(term);
       j.equal([before.text, before.shown, before.focus], ["line 59", true, true], "the terminal at the start");
       const heights = Array.from({ length: 29 }, (_, i) => 900 - i * 12);
