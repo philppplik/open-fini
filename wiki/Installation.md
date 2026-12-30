@@ -56,7 +56,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 | Where | How updates work |
 | --- | --- |
-| Desktop | Install the new version over the old one. There is no auto-update. *Settings ▸ About ▸ Check for updates* compares your version with the latest GitHub release and links the installer; an optional daily check is off by default and honors offline mode. |
+| Desktop | *Help ▸ Check for Updates* compares your version with the latest stable release. Since 1.4.0-beta.3 it can also download and install it (Windows setup, macOS app, Linux AppImage); otherwise install the new version over the old one. An optional daily check is off by default and honors offline mode. |
 | PWA | The service worker downloads a new version in the background and applies it when you choose. |
 
 ## Uninstall

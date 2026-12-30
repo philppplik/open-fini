@@ -6,6 +6,8 @@
 //   node scripts/readme-media.mjs --only curves --stills out/   also saves some frames as PNG, to look at them
 //
 // Output: docs/media/<part>.webp, 1200 pixels wide. An animation holds only the part of the window that changes.
+// Record a part again when its studio looks different, and look at the frames before you commit. chrome-headless-shell
+// (CHROME_PATH) works well; the World Studio wants a graphics card (OFINI_GPU_ARGS, see site-stories.mjs).
 // Three things are added for the recording: a mouse pointer (a headless browser has none), a clock that runs slowly
 // while pictures are taken, so that movements stay smooth, and a script in place of an AI model (assistant).
 import { mkdir, readFile, writeFile } from "node:fs/promises";
