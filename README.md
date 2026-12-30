@@ -34,7 +34,7 @@ Windows and macOS warn about an unknown publisher at the first start. [What to c
 
 **Stable, beta, Labs.** Stable is for work. A [beta](https://github.com/philppplik/open-fini/releases) shows the next version early:
 keep copies of your files. *Labs* studios are previews you turn on in *Settings ▸ Labs*. The pictures on this page show the
-development version of 1.4.
+1.4 beta.
 
 ## What it looks like
 
@@ -50,9 +50,9 @@ model.* AI is off until you turn it on. Then you choose: a provider with your ow
 
 ### Curves in Pixel
 
-<img src="docs/media/pixel-curves.webp" width="850" alt="In Pixel Studio a photo of a harbor gets more contrast while two points of a curve are dragged over the histogram." />
+<img src="docs/media/pixel-curves.webp" width="850" alt="In Pixel Studio a picture of a harbor gets more contrast while two points of a curve are dragged over the histogram." />
 
-Adjustments are layers, so the photo itself never changes. *This panel comes with the next beta.*
+Adjustments are layers, so the picture itself never changes. *This panel: 1.4 beta.*
 [More about adjustments](docs/pixel-histogram.md)
 
 ### Show me
@@ -60,7 +60,7 @@ Adjustments are layers, so the photo itself never changes. *This panel comes wit
 <img src="docs/media/show-me.webp" width="850" alt="A guide asks to click a rectangle, then points at the field Corner radius. A number is typed and the corners become round." />
 
 Ask how something is done, and a pointer leads you through the real interface. You do the clicks. It works without AI.
-*Comes with the next beta.* [More about Show me](docs/show-me.md)
+*1.4 beta.* [More about Show me](docs/show-me.md)
 
 ### Animated templates in Scene
 
@@ -85,7 +85,7 @@ A 3D scene that comes with the app, from wireframe to light. You can take it apa
 
 <img src="docs/media/sound-steps.webp" width="850" alt="A drum pattern plays in Sound Studio: the playhead runs over the step grid beside sixteen pads." />
 
-Pads, a step grid and ready-made patterns. *Labs, 1.4 beta.*
+Pads, a step grid, ready-made patterns, and a timeline for whole songs. *Labs, 1.4 beta.* [More about Sound](docs/sound-studio.md)
 
 ## The studios
 
@@ -100,7 +100,7 @@ Pads, a step grid and ready-made patterns. *Labs, 1.4 beta.*
 | **[Scene](docs/scene-studio.md)** | Cutting video, animation | Stable |
 | **[Proto](docs/proto-studio.md)** | App screens and clickable prototypes | Labs |
 | **[World](docs/world-studio.md)** | 3D scenes | Labs, 1.4 beta |
-| **Sound** | Beats and songs | Labs, 1.4 beta |
+| **[Sound](docs/sound-studio.md)** | Beats and songs | Labs, 1.4 beta |
 
 The [studios guide](docs/studios.md) lists the tools. OpenFini also opens [files of other programs](docs/file-compat.md), lets people
 [edit together](docs/collaboration.md) in encrypted rooms without an OpenFini server, and can be [extended](docs/bundled-extensions.md).
