@@ -138,6 +138,7 @@ export class TextTool extends Tool {
   }
 
   refresh() {
+    if (this.s && !this.doc?.stories[this.s.node.storyId]) return this.end(true); // the last document was closed
     if (this.s) {
       const len = this.#len();
       this.s.caret = Math.min(this.s.caret, len);

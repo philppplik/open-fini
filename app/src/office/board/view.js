@@ -14,6 +14,7 @@ import { mergeText } from "../../collab/merge3.js";
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
+import { registerEditor } from "../../core/open-edit.js";
 import { ribbon, button, colorPicker, zoomControl, officeContextMenu, promptDialog } from "../toolkit/ui.js";
 import { drawDisplayList, CanvasPool } from "../../engine/backends/canvas.js";
 import { elementItems, inkOutline, rotationStemStart, wrapText, fitTextSize, stickyBox } from "./render.js";
@@ -1120,7 +1121,7 @@ export function mountBoard(host, doc, app) {
     setSelection([id], { announce: false });
     const frame = el.type === "frame";
     const value = frame ? el.name || "" : el.text || "";
-    const ta = h("textarea.of-board__editor", { "aria-label": frame ? t("Frame name") : t("Text"), spellcheck: "true", value });
+    const ta = h("textarea.of-board__editor", { "data-open-edit": "", "aria-label": frame ? t("Frame name") : t("Text"), spellcheck: "true", value });
     ta.value = value;
     const place = () => {
       const cur = model().elements[id] || el;
@@ -1169,6 +1170,31 @@ export function mountBoard(host, doc, app) {
     });
   }
 
+  const offEdit = registerEditor(doc, () => {
+    const ed = editing;
+    const el = ed && (draft || prj.model).elements[ed.id];
+    if (!el) return;
+    const text = ed.ta.value.replace(/\s+$/, "");
+    if (el.type === "text" && !text.trim()) return ed.created ? undefined : finishEditing(); // nothing typed yet, or emptied: the text goes
+    const base = draft || prj.model;
+    const next = withText(base, el, ed, text);
+    ed.was = text;
+    if (!next) return;
+    commit(ed.created ? "Add Text" : "Edit Text", next);
+    ed.created = false;
+  });
+
+  /** The model `base` with the text typed in `ed`, or null when that changes nothing. */
+  function withText(base, el, ed, text) {
+    const now = (el.type === "frame" ? el.name : el.text) || "";
+    if (now !== ed.was) text = mergeText(ed.was, text, now); // somebody else wrote in it meanwhile: both changes stay
+    const patch = el.type === "frame" ? { name: text || t("Frame") } : { text };
+    if (el.type === "text") Object.assign(patch, M.textBox(text, el.fontSize, (s, sz) => measureText(s, sz, el.font)));
+    if (now === text && !ed.created) return null;
+    const next = M.updateElements(base, { [el.id]: patch });
+    return ed.created ? M.assignFrames(next, [el.id]) : next;
+  }
+
   function finishEditing() {
     const ed = editing;
     if (!ed) return;
@@ -1178,19 +1204,15 @@ export function mountBoard(host, doc, app) {
     const el = base.elements[ed.id];
     draft = null;
     if (!el) return invalidate(true);
-    let text = ed.ta.value.replace(/\s+$/, "");
-    const now = (el.type === "frame" ? el.name : el.text) || "";
-    if (now !== ed.was) text = mergeText(ed.was, text, now); // somebody else wrote in it meanwhile: both changes stay
-    if (el.type === "text" && !text.trim()) {
+    const text = ed.ta.value.replace(/\s+$/, "");
+    const next = withText(base, el, ed, text);
+    if (el.type === "text" && !(next ? next.elements[el.id].text : text).trim()) {
       commit("Delete Text", ed.created ? null : M.removeElements(prj.model, [el.id]));
       setSelection([]);
       return;
     }
-    const patch = el.type === "frame" ? { name: text || t("Frame") } : { text };
-    if (el.type === "text") Object.assign(patch, M.textBox(text, el.fontSize, (s, sz) => measureText(s, sz, el.font)));
-    if ((el.type === "frame" ? el.name : el.text) === text && !ed.created) return invalidate(true);
-    const next = M.updateElements(base, { [el.id]: patch });
-    commit(ed.created ? "Add Text" : "Edit Text", ed.created ? M.assignFrames(next, [el.id]) : next);
+    if (!next) return doc.unmarkTyped(), invalidate(true); // nothing changed
+    commit(ed.created ? "Add Text" : "Edit Text", next);
   }
 
   // ------------------------------------------------------------------------------------------- keyboard
@@ -1949,6 +1971,7 @@ export function mountBoard(host, doc, app) {
     destroy() {
       destroyed = true;
       offChange?.();
+      offEdit();
       offPrefs?.();
       player?.close();
       ro.disconnect();

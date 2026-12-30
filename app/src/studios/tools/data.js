@@ -2,6 +2,7 @@
 // borders, copy / paste cells) and the Chart tool (draw a chart from a gallery preset).
 import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
+import { registerEditor } from "../../core/open-edit.js";
 import { h } from "../../core/util.js";
 import { worldMatrix } from "../../core/nodes.js";
 import { apply, rectFromPoints } from "../../core/math.js";
@@ -384,9 +385,10 @@ export class TableTool extends Tool {
     if (!info || info.node.locked) return;
     const { node, r, c } = info;
     const app = this.app;
-    const ta = h("textarea.of-celledit", { spellcheck: false, rows: 1, autocapitalize: "off", "aria-label": t("Cell {name}", { name: `${String.fromCharCode(65 + (c % 26))}${r + 1}` }), tabIndex: -1 });
+    const ta = h("textarea.of-celledit", { "data-open-edit": "", spellcheck: false, rows: 1, autocapitalize: "off", "aria-label": t("Cell {name}", { name: `${String.fromCharCode(65 + (c % 26))}${r + 1}` }), tabIndex: -1 });
     app.cv.stage.append(ta);
     this.edit = { node, r, c, ta, before: app.doc.snapshot(node, ["cells"]) };
+    this.edit.off = registerEditor(app.doc, () => this.#take());
     ta.value = text ?? node.cells[r][c].v;
     ta.addEventListener("input", () => {
       node.cells[r][c].v = ta.value;
@@ -460,14 +462,23 @@ export class TableTool extends Tool {
     });
   }
 
+  /** Records what is typed so far as a step; the editor stays open. */
+  #take() {
+    const e = this.edit;
+    const doc = this.app.doc;
+    if (e && doc?.find(e.node.id) === e.node && doc.recordSet(e.node, e.before, "Edit Cell")) e.before = doc.snapshot(e.node, ["cells"]);
+  }
+
   #commit() {
     const e = this.edit;
     if (!e) return;
     this.edit = null;
+    e.off();
     e.ta.remove();
     const doc = this.app.doc;
     if (doc && doc.find(e.node.id) === e.node) {
       doc.recordSet(e.node, e.before, "Edit Cell");
+      doc.unmarkTyped(); // nothing changed
       this.app.emit("tablesel");
     }
     this.app.requestRender();
@@ -478,9 +489,11 @@ export class TableTool extends Tool {
     if (!e) return;
     if (commit) return this.#commit();
     this.edit = null;
+    e.off();
     e.ta.remove();
     for (const k of Object.keys(e.before)) e.node[k] = JSON.parse(JSON.stringify(e.before[k]));
     this.app.doc?.touch(e.node);
+    this.app.doc?.unmarkTyped();
     this.app.requestRender();
     this.app.requestOverlay();
   }

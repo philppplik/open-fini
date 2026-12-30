@@ -21,6 +21,7 @@ import { CHANNEL, buildPopoutUrl, createPopoutRegistry, handoffKey, isMessage, m
 import { WINDOW_LABEL, WINDOW_SIZE, WINDOW_STATE_KEY, placeWindow, windowFeatures } from "../collab/remote-ui.js";
 import { kvDelete, kvGet, kvKeys, kvSet } from "../core/storage.js";
 import { saveOfini, loadOfini } from "../core/ofini.js";
+import { openEditsTaken } from "../core/open-edit.js";
 import { hasStudio } from "../studios/registry.js";
 import { confirmDialog } from "./dialogs.js";
 
@@ -165,6 +166,7 @@ export async function popoutDoc(app, doc, { mode = "move", studio } = {}) {
     return false;
   }
   try {
+    await openEditsTaken(doc);
     const bytes = await saveOfini(doc, { session: true }); // a folder on disk stays one in the other window
     await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: target, saved: doc.saved, path: doc.path, untrusted: !!doc.untrusted && !doc.scriptsOk, bytes, mode }));
     registry.attachDoc(pid, id);
@@ -270,6 +272,7 @@ export async function returnToMain(app, { keepOpen = false } = {}) {
   if (!me) return app.toast(t("This is the main window."), "primary", 2000);
   for (const doc of [...app.docs]) {
     const id = newId();
+    await openEditsTaken(doc);
     await kvSet(handoffKey(id), makeEnvelope({ id, name: doc.name, studio: docStudio(doc), saved: doc.saved, path: doc.path, bytes: await saveOfini(doc, { session: true }), mode: "move" }));
     post({ type: "return", id });
     if (!(await waitFor("adopted", id, 4000))) {

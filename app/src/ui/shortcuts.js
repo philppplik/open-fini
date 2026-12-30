@@ -2,6 +2,7 @@
 import { isMac } from "../core/util.js";
 import { STUDIOS } from "../studios/index.js";
 import { eventKey } from "../customize/chords.js";
+import { takeOpenEdits } from "../core/open-edit.js";
 
 // The key of an event as the table matches it: punctuation and digits by physical key (so Shift+] still means "]"),
 // letters by their character. Shared with the shortcut editor so recorded chords always fire.
@@ -48,8 +49,7 @@ export function installShortcuts(app) {
     const c = (isMac ? ev.metaKey : ev.ctrlKey) && table.find((x) => inFields.test(x.id) && x.key === key && x.mod && x.alt === ev.altKey && x.shift === ev.shiftKey);
     if (!c || (!c.id.startsWith("file.") && ev.target.closest?.(".of-cpop"))) return false; // a comment being written stays open
     ev.preventDefault();
-    const field = ev.target;
-    if (/(INPUT|TEXTAREA)$/.test(field.tagName)) field.blur(), field.focus(); // blur applies the value
+    takeOpenEdits(app.doc);
     if (app.isEnabled(c.id)) app.run(c.id);
     return true;
   }

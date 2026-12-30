@@ -6,6 +6,7 @@ import { mergeText } from "../../collab/merge3.js";
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { commitOffice } from "../../core/office.js";
+import { registerEditor } from "../../core/open-edit.js";
 import { anchorLabel } from "../comment-places.js";
 import * as A from "./anim.js";
 import { createPlayer } from "./anim-player.js";
@@ -168,6 +169,7 @@ export class SlidesView {
     this.el = h("div.of-sl", this.ribbon, this.split.el, this.sorter, this.live);
     this.host.replaceChildren(this.el);
 
+    this.offEdit = registerEditor(this.doc, () => void this.takeText());
     this.notes.addEventListener("input", () => {
       const id = this.slide.id;
       this.commit("Speaker Notes", M.updateSlide(this.deck, id, { notes: this.notes.value }), { coalesce: `notes:${id}` });
@@ -656,6 +658,7 @@ export class SlidesView {
     target.contentEditable = "plaintext-only";
     if (target.contentEditable !== "plaintext-only") target.contentEditable = "true";
     target.classList.add("is-editing");
+    target.dataset.openEdit = "";
     target.spellcheck = true;
     const cellAt = e.type === "table" ? [+target.dataset.r, +target.dataset.c] : null;
     this.editing = { id, node: target, cell: cellAt, was: cellAt ? (e.rows[cellAt[0]]?.[cellAt[1]] ?? "") : e.text || "" };
@@ -673,7 +676,7 @@ export class SlidesView {
       this.lastTextSel = r && r.end > r.start ? { id, slide: this.slide.id, ...r } : null;
     }, { once: true });
     target.addEventListener("keydown", (ev) => {
-      if ((ev.ctrlKey || ev.metaKey) && ev.altKey) return; // app shortcuts such as comments
+      if ((ev.ctrlKey || ev.metaKey) && (ev.altKey || /^[so]$/i.test(ev.key))) return; // app shortcuts: comments, save, open
       ev.stopPropagation();
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -794,19 +797,31 @@ export class SlidesView {
     if (!ed) return;
     this.editing = null;
     ed.node.contentEditable = "false";
+    delete ed.node.dataset.openEdit;
     touch(ed.node.closest(".of-sl-el"));
+    if (!this.takeText(ed)) this.refresh();
+    this.doc.unmarkTyped(); // nothing changed
+  }
+
+  /** Puts the text being typed into the model; the box stays open and keeps its caret. True when something changed. */
+  takeText(ed = this.editing) {
+    if (!ed) return false;
     let text = ed.node.querySelector("div") ? SlidesView.readText(ed.node) : (ed.node.innerText || "").replace(/​/g, "");
     const e = this.slide.elements.find((x) => x.id === ed.id);
-    if (!e || (ed.cell && e.rows?.[ed.cell[0]]?.[ed.cell[1]] === undefined)) return this.refresh();
+    if (!e || (ed.cell && e.rows?.[ed.cell[0]]?.[ed.cell[1]] === undefined)) return false;
     // somebody else wrote in the same text meanwhile: both changes stay
     const now = ed.cell ? e.rows[ed.cell[0]][ed.cell[1]] : e.text || "";
+    const typed = text;
     if (typeof now === "string" && typeof ed.was === "string" && now !== ed.was) text = mergeText(ed.was, text, now);
+    ed.was = typed;
     if (ed.cell) {
       const rows = e.rows.map((r) => r.slice());
       rows[ed.cell[0]][ed.cell[1]] = text;
-      if (JSON.stringify(rows) !== JSON.stringify(e.rows)) return this.commit("Edit Table", M.updateElements(this.deck, this.slide.id, [e.id], { rows }));
-    } else if (text !== e.text) return this.commit("Edit Text", M.updateElements(this.deck, this.slide.id, [e.id], { text }));
-    this.refresh();
+      if (JSON.stringify(rows) === JSON.stringify(e.rows)) return false;
+      this.commit("Edit Table", M.updateElements(this.deck, this.slide.id, [e.id], { rows }));
+    } else if (text === now) return false;
+    else this.commit("Edit Text", M.updateElements(this.deck, this.slide.id, [e.id], { text }));
+    return true;
   }
 
   // ------------------------------------------------------------------ keyboard and clipboard
@@ -1171,6 +1186,7 @@ export class SlidesView {
     clearTimeout(this.chartTimer);
     for (const off of this.watched?.values() || []) off?.();
     this.offChange?.();
+    this.offEdit?.();
     this.ro?.disconnect();
     this.ribbon.destroy?.();
     this.thumbWatch?.disconnect();
