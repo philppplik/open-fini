@@ -134,6 +134,8 @@ subsampling* stay, with a plain line below them.
 
 ## Sidebar per studio
 
+A page never carries the name of a goal; otherwise nobody knows which one to click.
+
 **Bold** = first goal. `*` = the engine is missing today; the entry appears only when it works.
 
 | Studio | Goals shown | Behind *More goals* | Settings pages |
@@ -148,7 +150,7 @@ subsampling* stay, with a plain line below them.
 | Whiteboard | **Picture**, PDF, Edit elsewhere | Poster in tiles* | Area and frames · Background · Poster* · File and info |
 | Scene | **For YouTube**, Vertical video, Web loop, For editing | Small to send, Only the sound, Frames, Best quality | Video · Sound · Captions · Range and parts · Versions* · Color* · Chapters and info* |
 | Proto | **App assets**, Clickable prototype, Code | Screens as PDF, Design tokens | Assets and densities · Code · Tokens · Screens · File names |
-| World | **For the web**, 3D print, Picture, Film | Other 3D programs, Game engine* | Model · Textures · Animation · 3D print · Picture · Film · File and info |
+| World | **For the web**, 3D print, Picture, Film | Other 3D programs, Game engine* | Shape and detail · Textures · Animation · Size and units · Camera and light · Render quality · File and info. A goal hides the pages it does not need |
 | Sound | **For streaming**, Podcast*, Seamless loop, Studio master | Parts of the song*, Small to send* | Format · Loudness* · Range and ending · Parts* · Song info* |
 
 ### Options and defaults
