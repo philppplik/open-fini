@@ -33,7 +33,8 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32};
+use windows::Win32::System::SystemInformation::GetWindowsDirectoryW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
@@ -83,6 +84,10 @@ pub fn first_tree() -> Option<accesskit::TreeUpdate> {
 }
 
 fn main() {
+    // before anything else: libraries that are loaded later come only from System32 (build.rs does it for the linked ones)
+    if unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_err() {
+        std::process::exit(2);
+    }
     let line = install::command_line();
     let arguments = install::tail(&line);
     let own_folder = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
@@ -401,11 +406,22 @@ unsafe fn open(what: &str) {
     ShellExecuteW(None, w!("open"), &HSTRING::from(what), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
 }
 
+/// Starts a program of Windows with a file. With its whole path: a bare name would also be looked for in the current folder.
+unsafe fn open_with(program: &str, file: &Path) {
+    let mut folder = [0u16; 260];
+    let long = GetWindowsDirectoryW(Some(&mut folder)) as usize;
+    if long == 0 || long >= folder.len() {
+        return;
+    }
+    let program = HSTRING::from(format!("{}\\{program}", String::from_utf16_lossy(&folder[..long])));
+    ShellExecuteW(None, w!("open"), &program, &HSTRING::from(format!("\"{}\"", file.display())), PCWSTR::null(), SW_SHOWNORMAL);
+}
+
 /// Shows a text in the editor of Windows; nothing goes over the network.
 unsafe fn open_text(name: &str, text: &str) {
     let path = std::env::temp_dir().join(name);
     if std::fs::write(&path, text.replace("\r\n", "\n").replace('\n', "\r\n")).is_ok() {
-        ShellExecuteW(None, w!("open"), w!("notepad.exe"), &HSTRING::from(format!("\"{}\"", path.display())), PCWSTR::null(), SW_SHOWNORMAL);
+        open_with("notepad.exe", &path);
     }
 }
 
@@ -454,17 +470,13 @@ unsafe fn press(hwnd: HWND, id: Id) {
         }
         Id::License => open_text("OpenFini-LICENSE.txt", LICENSE),
         Id::Link if screen == Screen::Done => open(&format!("{HOME}#readme")),
-        Id::Link => {
-            let log = HSTRING::from(format!("\"{}\"", install::log_file().display()));
-            ShellExecuteW(None, w!("open"), w!("notepad.exe"), &log, PCWSTR::null(), SW_SHOWNORMAL);
-        }
+        Id::Link => open_with("notepad.exe", &install::log_file()),
         Id::Main => match screen {
             Screen::Welcome => start(hwnd),
             Screen::Done => {
                 if let Some(exe) = with(|a| a.model.folder.join(install::APP)) {
                     // through Explorer the app starts as the person, also when the setup had more rights
-                    let quoted = HSTRING::from(format!("\"{}\"", exe.display()));
-                    ShellExecuteW(None, w!("open"), w!("explorer.exe"), &quoted, PCWSTR::null(), SW_SHOWNORMAL);
+                    open_with("explorer.exe", &exe);
                 }
                 leave(hwnd);
             }

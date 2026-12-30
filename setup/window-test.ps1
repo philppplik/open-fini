@@ -80,5 +80,12 @@ $off = (Get-Parts | Where-Object { (Get-Kind $_) -eq 'CheckBox' }).GetCurrentPat
 Test-That 'deleting settings and drafts is off' ("$off" -eq 'Off') "$off"
 Close-It $p
 
+# a foreign library beside the program, as it could lie in the download folder
+$place = New-Planted $Exe
+$p = Open-Setup $place.exe '--preview options --lang en --scale 1'
+Start-Sleep -Seconds 1
+Test-That 'libraries beside the program are not loaded' (-not (Get-Planted $place $p)) "$($place.names.Count) planted: $($place.names -join ' '); loaded: $(Get-Planted $place $p)"
+Close-It $p
+
 Write-Output "program: $([int]((Get-Item $Exe).Length / 1KB)) KB"
 exit $script:failed

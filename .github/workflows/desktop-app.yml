@@ -155,6 +155,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v1.4.0-beta.4 --repo "$GITHUB_REPOSITORY" --pattern "OpenFini_1.4.0-beta.4_${ARCH}-setup.exe" --dir old
 
+      - name: Install Rust
+        # for the foreign libraries of the setup test
+        if: ${{ !inputs.plain_setup }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          targets: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
+
       - name: Install, upgrade, cancel and remove through the setup window
         if: ${{ !inputs.plain_setup }}
         shell: powershell

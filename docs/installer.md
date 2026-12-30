@@ -113,7 +113,8 @@ not noticed.
 The setup has no Authenticode signature yet, like every version before (see [release-process.md](release-process.md#windows)). After a download with a browser, Windows
 therefore says *Windows protected your PC*; **More info ▸ Run anyway** starts it. The window does not change that. What we do so that it looks like
 what it is: version information with the publisher, a manifest without administrator rights, no packing or obfuscation, a new temporary folder with a random name, and the
-checksum of the installer compared before it is started. `setup/install-test.ps1` lets the runner's Defender scan both files.
+checksum of the installer compared before it is started. The window program takes Windows' own libraries only from `System32`, so a foreign file with such a name in the download folder is not loaded
+(`/DEPENDENTLOADFLAG` in `setup/build.rs`, `SetDefaultDllDirectories` in `main.rs`; both tests plant such files), and starts Notepad and Explorer with their whole path. `setup/install-test.ps1` lets the runner's Defender scan both files.
 
 ### Options on the command line
 

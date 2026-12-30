@@ -331,6 +331,30 @@ Part 'The window breaks down' {
   Remove-Item Env:OPENFINI_SETUP_FAULT
 }
 
+Part 'Foreign files beside the setup' {
+  $place = New-Planted $Setup
+  $there = Get-Location
+  Set-Location $place.folder # as after a double click in the download folder
+  try {
+    $p = Open-Setup $place.exe
+    $null = Wait-Until { Get-Part 'Install' } 10
+    Press 'MIT license'
+    $shown = Wait-Until { Get-Process notepad -ErrorAction SilentlyContinue } 20
+    Test-That 'The license opens in the editor of Windows' ($shown -and -not (Get-Planted $place $p)) "started: $((Get-Process notepad -ErrorAction SilentlyContinue).Path); foreign: $(Get-Planted $place $p)"
+    Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+    Press 'Install'
+    $done = Follow 'OpenFini is ready'
+    Test-That 'Installing loads no library from beside the setup' ($done -and -not (Get-Planted $place $p)) "$($place.names.Count) planted: $($place.names -join ' '); loaded: $(Get-Planted $place $p)"
+    Press 'Open OpenFini'
+    $runs = Wait-Until { Get-Process openfini -ErrorAction SilentlyContinue } 30
+    Test-That 'The app opens through the Explorer of Windows' ($runs -and -not (Get-Planted $place $p)) "foreign: $(Get-Planted $place $p)"
+    $null = $p.WaitForExit(10000)
+    Remove-All
+    $s = Start-Process $place.exe -ArgumentList '/S' -Wait -PassThru
+    Test-That 'Silent: no library from beside the setup either' ($s.ExitCode -eq 0 -and (Test-Path $app) -and -not (Get-Planted $place $s)) "exit code $($s.ExitCode); loaded: $(Get-Planted $place $s)"
+  } finally { Set-Location $there }
+}
+
 Part 'What Windows sees' {
   Start-Process $Setup -ArgumentList '/S' -Wait
   $own = Join-Path $root 'openfini-setup.exe'

@@ -20,9 +20,9 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_Common", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
-# Tells screen readers what the window shows (MIT OR Apache-2.0)
 # Points and matrices for Direct2D, by Microsoft (MIT OR Apache-2.0)
 windows-numerics = "0.3"
+# Tells screen readers what the window shows (MIT OR Apache-2.0)
 accesskit = "0.25"
 accesskit_windows = "0.35"
 
