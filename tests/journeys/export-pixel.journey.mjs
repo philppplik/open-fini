@@ -1,5 +1,6 @@
 // The export dialog of the Pixel studio: goals, settings, the preview that is the file, and every window size.
 import { picture, openExport, ready, sum, nav } from "./export-lib.mjs";
+import { installState } from "./lib.mjs";
 
 const PRESETS = [{ name: "Shop pictures", settings: { format: "jpeg", quality: 75, sizeMode: "width", width: 900 } }, { name: "Newsletter header", settings: { format: "png", sizes: "1x, 2x" } }];
 const pictures = [];
@@ -53,13 +54,49 @@ const choose = async (j, key, value) => {
   await ready(j);
 };
 
+/** The German texts are longer: nothing is cut off or sticks out, on every goal and page. */
+const german = [1280, 390].map((width) => ({
+  name: `export-german-${width}`,
+  timeout: 150000,
+  options: { studio: "pixel", lang: "de", view: { width, height: width === 390 ? 844 : 800, mobile: width === 390 } },
+  async run(j) {
+    await picture(j, { width: 1200, holes: true });
+    await openExport(j);
+    if (width === 1280) await nav(j, "more-goals");
+    const ids = await j.eval(() => [...document.querySelectorAll('.of-set__tab[data-nav^="goal:"], .of-set__tab[data-nav^="page:"]')].map((b) => b.dataset.nav));
+    j.ok(ids.length >= 8, `only ${ids}`);
+    for (const id of ids) {
+      if (width === 390) await j.click(".of-exp__options .of-set__back");
+      await nav(j, id);
+      await ready(j);
+      const bad = await j.eval(() => {
+        const root = document.querySelector(".of-exp");
+        const box = root.getBoundingClientRect();
+        const out = [];
+        if (document.documentElement.scrollWidth > innerWidth) out.push("the page scrolls sideways");
+        for (const e of root.querySelectorAll("button, h2, h3, p, small, label, .of-exp__row, .of-exp__note")) {
+          if (!e.offsetParent) continue;
+          const r = e.getBoundingClientRect();
+          if (r.left < box.left - 1 || r.right > box.right + 1) out.push(`sticks out: ${e.textContent.slice(0, 40)}`);
+          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible") out.push(`cut off: ${e.textContent.slice(0, 40)}`);
+        }
+        return out;
+      });
+      await j.shot(id.replace(":", "-"));
+      j.equal(bad, [], `${id} at ${width}`);
+    }
+  },
+}));
+
 export const journeys = [
   ...pictures,
+  ...german,
   {
     name: "export-pixel-flow",
     timeout: 120000,
     options: { studio: "pixel", view: { width: 1280, height: 800 } },
     async run(j) {
+      await installState(j);
       await picture(j, { width: 1800 });
       // 1. what is shown is what is saved: the preview's bytes are taken as they are
       await openExport(j);
@@ -129,6 +166,14 @@ export const journeys = [
       await j.until(() => window.exported.length === 3, "the file for Instagram");
       const jpg = await j.eval(async () => { const f = window.exported[2]; const b = await createImageBitmap(new Blob([f.bytes])); return [f.name, b.width, b.height]; });
       j.equal(jpg, ["hibiscus-valley.jpg", 1080, 720], "the file for Instagram");
+      // the assistant's tool makes the same picture for the same goal
+      const tool = await j.eval(async () => {
+        const list = await window.jt.tool("list_export_options", { goal: "instagram" });
+        const r = await window.jt.tool("export_document", { goal: "instagram" });
+        const [a, b] = [window.exported[2].bytes, window.exported.pop().bytes];
+        return { goals: list.goals.map((g) => g.id), format: list.format, r, same: a.length === b.length && a.every((v, i) => v === b[i]) };
+      });
+      j.ok(tool.same && tool.format === "jpeg" && tool.goals.includes("print") && tool.r.files === 1, JSON.stringify(tool));
       await openExport(j);
       await j.key("Escape");
       await j.until(() => !document.querySelector("sl-dialog.of-exportframe"), "Escape to close");
@@ -214,3 +259,50 @@ export const journeys = [
     },
   },
 ];
+
+/** Runs only when asked for (EXPORT_BIG=1): it needs about 1.5 GB of memory. */
+if (process.env.EXPORT_BIG) journeys.push({
+  name: "export-big",
+  timeout: 400000,
+  options: { studio: "pixel", view: { width: 1280, height: 800 } },
+  async run(j) {
+    await picture(j, { width: 12288 }); // 12288 × 8192 = 100.7 megapixels
+    const heap = () => j.eval(() => { let n = 0; for (const c of document.querySelectorAll("canvas")) n += c.width * c.height * 4; return Math.round(n / 1e6); });
+    const before = await heap();
+    // the longest time in which the page does not answer
+    await j.eval(() => { window.gap = 0; let last = performance.now(); window.beat = setInterval(() => { const n = performance.now(); window.gap = Math.max(window.gap, n - last); last = n; }, 20); });
+    const t0 = Date.now();
+    await openExport(j, "png");
+    j.ok(await j.eval(() => /smaller version/.test(document.querySelector(".of-exp__notes").textContent)), "nothing says that this is a smaller version");
+    const about = await sum(j);
+    j.ok(/^1 file · about /.test(about), `the size said ${about}`);
+    console.log(`first preview ${Date.now() - t0} ms, longest pause ${await j.eval(() => Math.round(window.gap))} ms, ${about}`);
+    await j.shot("small");
+    // the whole file, stopped
+    await j.eval(() => (window.gap = 0));
+    await j.click("text=Make the real file");
+    await j.until(() => !document.querySelector(".of-exp__busy").hidden, "the busy sign", 60000);
+    await j.shot("busy");
+    const t1 = Date.now();
+    await j.click("text=Stop");
+    await j.until(() => /was stopped/.test(document.querySelector(".of-exp__notes").textContent), "the stop", 60000);
+    console.log(`stopped after ${Date.now() - t1} ms, longest pause ${await j.eval(() => Math.round(window.gap))} ms`);
+    await j.click("text=Show again");
+    await ready(j, 120000);
+    const t2 = Date.now();
+    await j.eval(() => (window.gap = 0));
+    await j.click("text=Make the real file");
+    await j.until(() => /^1 file · [\d.,]+ MB$/.test(document.querySelector(".of-exp__sum strong").textContent), "the whole file", 240000);
+    console.log(`whole file ${Date.now() - t2} ms, longest pause ${await j.eval(() => Math.round(window.gap))} ms, ${await sum(j)}`);
+    await j.shot("real");
+    await j.click(".of-exp__go");
+    await j.until(() => window.exported.length === 1, "the file", 240000);
+    const size = await j.eval(async () => { const b = await createImageBitmap(new Blob([window.exported[0].bytes])); const r = [b.width, b.height, window.exported[0].bytes.length]; b.close(); return r; });
+    const said = Number(/about ([\d.]+) MB/.exec(about)[1]) * 1048576;
+    j.ok(said > size[2] * 0.7 && said < size[2] * 1.4, `the estimate was ${about}, the file has ${size[2]} bytes`);
+    j.equal(size.slice(0, 2), [12288, 8192], "the exported picture");
+    const after = await heap();
+    console.log(`canvas memory before ${before} MB, after ${after} MB`);
+    j.ok(after <= before + 1, `canvases of the dialog are still there: ${before} MB before, ${after} MB after`);
+  },
+});

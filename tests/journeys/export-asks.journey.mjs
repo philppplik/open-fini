@@ -100,7 +100,7 @@ const studio = (kind, { main = "file.export", exportIt = true, timeout = 90000, 
     j.equal(await j.eval(() => window.exportSeen.saved.length + window.exportSeen.work.length), 0, "nothing began");
     await j.shot("window");
     if (!exportIt) return;
-    await j.eval(() => [...document.querySelectorAll("sl-dialog")].find((d) => d.open).querySelector('[slot="footer"] sl-button[variant="primary"]').click());
+    await j.eval(() => [...document.querySelectorAll("sl-dialog")].find((d) => d.open).querySelector('.of-exp__go, [slot="footer"] sl-button[variant="primary"]').click());
     await j.until(() => window.exportSeen.saved.length === 1, "the file is saved after the click", 60000);
     const [file] = await j.eval(() => window.exportSeen.saved);
     j.ok(file.size > 0, `${file.name} has content`);

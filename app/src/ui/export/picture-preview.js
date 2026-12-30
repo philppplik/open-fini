@@ -84,6 +84,7 @@ export function createPicturePreview(app, { date, onState }) {
   function stop() {
     ctl?.abort();
     clearTimeout(timer);
+    real = ""; // "Show again" makes the quick version
     busy.hidden = true;
     report({ phase: "stopped" });
   }
@@ -131,15 +132,20 @@ export function createPicturePreview(app, { date, onState }) {
         const f = SMALL / px;
         file = await renderJob(app, prep, { ...v.job, size, limit: st.maxKB ? st.maxKB * 1000 * f : 0 }, { signal });
         about = true;
-        bytes = file.bytes.length / f;
+        if (st.format === "ico") bytes = file.bytes.length;
       } else if (!file) {
         file = await renderJob(app, prep, v.job, { signal });
         keep(key, file);
       }
-      bytes ||= file.bytes.length;
       signal.throwIfAborted();
       await show(prep, v, file, signal);
       if (signal.aborted) return;
+      if (about) {
+        clearTimeout(wait);
+        busy.hidden = true;
+        bytes ||= await sample(prep, v.job, signal); // the picture is there already
+      }
+      bytes ||= file.bytes.length;
       const { files } = prep.plan;
       const base = { phase: "done", error: "", files, name: files > 1 ? file.name : name, warnings: file.warnings, small: about, holes: shown.holes, width: shown.told.w, height: shown.told.h };
       const tiles = files === 1 && !about ? { [st.format]: bytes } : {};
@@ -159,6 +165,26 @@ export function createPicturePreview(app, { date, onState }) {
       clearTimeout(wait);
       if (ctl === mine) busy.hidden = true;
     }
+  }
+
+  /** Bytes of a large picture, from nine pieces of it in full size: a smaller version has finer detail in every pixel. */
+  async function sample(prep, job, signal) {
+    const { width, height } = job.size;
+    const area = job.area || { x: 0, y: 0, w: doc.pages[job.page].w, h: doc.pages[job.page].h };
+    const w = Math.min(640, width);
+    const h2 = Math.min(640, height);
+    let sum = 0;
+    for (let i = 0; i < 9; i++) {
+      const x = Math.round(((width - w) * (i % 3)) / 2);
+      const y = Math.round(((height - h2) * Math.floor(i / 3)) / 2);
+      const kx = area.w / width;
+      const ky = area.h / height;
+      const part = { ...job, limit: 0, area: { ...area, x: area.x + x * kx, y: area.y + y * ky, w: w * kx, h: h2 * ky }, size: { ...job.size, width: w, height: h2 } };
+      sum += (await renderJob(app, prep, part, { signal })).bytes.length;
+      await pause(signal);
+    }
+    const all = (sum / (9 * w * h2)) * width * height;
+    return prep.st.maxKB ? Math.min(all, prep.st.maxKB * 1000) : all;
   }
 
   /** Bytes of all files, from the one that was made. */

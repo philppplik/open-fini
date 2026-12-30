@@ -14,7 +14,7 @@ import { CliError, EXIT, projectKind, officeModel, writeOfini } from "./project.
 const DESIGN = [["svg", "SVG, one file per page"], ["pdf", "PDF (vector pages; pages with pictures need the app)"], ["txt", "Plain text of all text layers"]];
 const WEBSITE = [["zip", "ZIP of the website files"]];
 const COMMON = [["ofini", "OpenFini project"], ["json", "The document content (document.json), indented"]];
-const NOT_HEADLESS = new Set(["png", "jpg", "jpeg", "webp", "avif", "gif", "tif", "tiff", "mp4", "webm", "mov", "psd"]);
+const NOT_HEADLESS = new Set(["png", "jpg", "jpeg", "webp", "avif", "gif", "tif", "tiff", "ico", "ora", "mp4", "webm", "mov", "psd"]);
 
 /** Formats an open project can be exported to: [{ id, label }]. */
 export function formatsFor(doc) {
@@ -62,7 +62,7 @@ export async function exportProject(doc, format, { pages = null, entries = {}, b
   const kind = projectKind(doc);
   const ids = formatsFor(doc).map((f) => f.id);
   if (!ids.includes(fmt)) {
-    const why = NOT_HEADLESS.has(fmt) ? `${fmt.toUpperCase()} needs rendering, which only the app does (File ▸ Export)` : `${kind === "design" ? "a design" : `a ${kind}`} project cannot be exported as ${fmt.toUpperCase()} here`;
+    const why = NOT_HEADLESS.has(fmt) ? `${fmt.toUpperCase()} needs rendering, which only the app does (File ▸ Export, or the tool export_document through ofini mcp)` : `${kind === "design" ? "a design" : `a ${kind}`} project cannot be exported as ${fmt.toUpperCase()} here`;
     throw new CliError(`${why}. Formats for this project: ${ids.join(", ")}.`, EXIT.UNSUPPORTED);
   }
   if (fmt === "ofini") return [{ suffix: "", ext: "ofini", bytes: writeOfini(doc, entries), warnings: [] }];

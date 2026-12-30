@@ -294,14 +294,17 @@ async function cmdFormats(flags, args, ctx) {
   }
   const { importableExtensions } = await import("./project.mjs");
   const kinds = [["design (vector, pixel, layout)", "svg, pdf, txt"], ["website (code)", "zip"], ["document", "docx, odt, rtf, html, md, txt, pdf"], ["sheet", "xlsx, ods, csv, tsv, pdf"], ["slides", "pptx, odp, pdf"], ["board", "excalidraw, tldraw, svg, pdf"], ["scene", "(project only)"], ["proto", "(project only)"], ["world", "glb, gltf, obj, stl, ply"], ["sound", "(project only)"]];
+  const { EXPORT_STUDIOS, exportStudio } = await import("../../app/src/engine/export/studios/index.js");
+  const goals = Object.fromEntries(await Promise.all(EXPORT_STUDIOS.map(async (id) => [id, (await exportStudio(id)).goals.map((g) => ({ id: g.id, label: g.label, formats: g.formats }))])));
   const imports = [...new Set(importableExtensions().map((e) => e[0]))].join(", ");
-  if (ctx.out.json) ctx.out.data({ export: Object.fromEntries(kinds.map(([k, v]) => [k, v.split(", ")])), always: ["ofini", "json"], import: imports.split(", "), needsApp: ["png", "jpg", "webp", "avif", "gif", "tiff", "mp4", "webm", "psd"] });
+  if (ctx.out.json) ctx.out.data({ export: Object.fromEntries(kinds.map(([k, v]) => [k, v.split(", ")])), always: ["ofini", "json"], import: imports.split(", "), needsApp: ["png", "jpg", "webp", "avif", "gif", "tiff", "ico", "ora", "mp4", "webm", "psd"], goals });
   else {
     ctx.out.result(c.bold("Export formats (ofini export / convert)"));
     ctx.out.result(table([], kinds.map(([k, v]) => [`  ${k}`, v])));
     ctx.out.result(`  ${c.dim("every project also: ofini, json")}`);
     ctx.out.result(`\n${c.bold("Import (convert input)")}\n  .ofini, ${imports.split(", ").map((e) => `.${e}`).join(", ")}`);
-    ctx.out.result(`\n${c.bold("Needs the app")} ${c.dim("(rendering)")}\n  png, jpg, webp, avif, gif, tiff, video, psd; PDF of pages with pictures`);
+    ctx.out.result(`\n${c.bold("Needs the app")} ${c.dim("(rendering)")}\n  png, jpg, webp, avif, gif, tiff, ico, ora, video, psd; PDF of pages with pictures`);
+    for (const [id, list] of Object.entries(goals)) ctx.out.result(`\n${c.bold(`Goals of the ${id} studio`)} ${c.dim("(in the app: File > Export, or the tool export_document { goal } through ofini mcp)")}\n${table([], list.map((g) => [`  ${g.id}`, g.label, c.dim(g.formats.join(", "))]))}`);
   }
   return 0;
 }

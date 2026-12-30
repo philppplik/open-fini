@@ -39,7 +39,7 @@ export const STUDIO_GUIDES = [
 ## Verify
 describe_page (problems section) after each batch, then one screenshot; screenshot_layers for details. measure_layers for exact gaps, alignment and text contrast. lint_design before you call the design finished; fix_design_issues applies its fixes. Before risky work: checkpoint save, afterwards checkpoint diff or visual_diff, restore_checkpoint to start over. Name every top-level group ("Logo", "Header").`,
 
-  `${fm("pixel", "How to work in the Pixel studio: non-destructive adjustments, selections, native photo edits and how to check them.", "get_document_info, list_layers, list_effects, get_histogram, auto_correct_suggestion, apply_adjustment, select_area, select_subject, edit_pixels, remove_background, content_aware_fill, patch_area, straighten_horizon, crop_image, resize_image, add_pixel_layer, generate_image, edit_image, screenshot", "photo, pixel, image, retouch, brighten, color correct, background removal")}
+  `${fm("pixel", "How to work in the Pixel studio: non-destructive adjustments, selections, native photo edits and how to check them.", "get_document_info, list_layers, list_effects, get_histogram, auto_correct_suggestion, apply_adjustment, select_area, select_subject, edit_pixels, remove_background, content_aware_fill, patch_area, straighten_horizon, crop_image, resize_image, add_pixel_layer, generate_image, edit_image, list_export_options, export_document, screenshot", "photo, pixel, image, retouch, brighten, color correct, background removal, export picture")}
 # Pixel studio guide
 
 ## Start
@@ -57,6 +57,12 @@ describe_page (problems section) after each batch, then one screenshot; screensh
 - Adjustment and filter layers are non-destructive and affect everything below them (nested: true limits them to one layer). Keep the original layer.
 - Coordinates are page pixels, origin top-left. crop_image keeps hidden pixels unless deleteCropped is true.
 - Every call is one undo step.
+
+## Export
+- Say what the file is for: export_document { goal }. web = small WebP, 1600 px wide; instagram = JPEG, 1080 px wide; print = TIFF with print resolution and color profile; icon = ICO with all sizes (format "png" gives one file per size); email = JPEG up to 1 MB; edit = PSD with layers; best = PNG without loss. Small pictures are never enlarged.
+- Change single things on top: { goal: "web", settings: { width: 800, quality: 70 } }. A size limit in KB is maxKB (jpeg, webp, avif).
+- Transparent parts turn white in JPEG: use format "png" or "webp" for cut-out pictures.
+- list_export_options { goal } shows the exact settings and the planned files without writing anything. Do not resize the document for an export: the goal makes the size.
 
 ## Pitfalls
 - Stacking strong adjustments (keep values moderate); forgetting to clear a selection before a global edit; generating images when a native edit is enough.
