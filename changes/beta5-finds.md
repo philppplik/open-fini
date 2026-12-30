@@ -1,0 +1,6 @@
+### Fixed
+- Vibe, Canvas: the panel follows the assistant to another slide or page, also when the picture of the last one was still being drawn.
+- Sheet: a word that a list rule refuses is reported once. The text stays in the cell, and the question before closing or the About window keeps the focus.
+- Sheet: Ctrl+S in the middle of a formula no longer writes an error into the cell and the file. The formula stays open, OpenFini says that it is not in the file yet, and the document stays unsaved.
+- Sheet: after typing in the formula bar or a cell, one click on another sheet's tab is enough.
+- Opening a video finds its real frame rate when the file has a frame twice or lost some (30 instead of 31 frames per second).

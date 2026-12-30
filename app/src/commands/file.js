@@ -152,7 +152,7 @@ export function registerFileCommands(app) {
   const save = singleFlight(async (a, forceDialog) => a.doc && savingAll(a.doc, (doc) => saveDoc(a, doc, forceDialog)), (a) => a.doc);
   /** Saves with what is still being typed. Text that its field refused is not in the file: the document stays unsaved. */
   async function savingAll(doc, write) {
-    const all = await openEditsTaken(doc); // before `saving`: a change made during it counts as not in the file
+    const all = await openEditsTaken(doc, { saving: true }); // before `saving`: a change made during it counts as not in the file
     try {
       return await doc.saving(() => write(doc));
     } finally {
@@ -208,7 +208,7 @@ export function registerFileCommands(app) {
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
     const keep = a.doc;
-    await openEditsTaken(keep);
+    await openEditsTaken(keep, { saving: true });
     let n = 0;
     for (const d of [...a.docs]) {
       if (d.saved) continue;
@@ -413,7 +413,7 @@ export function registerFileCommands(app) {
   const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d, { session: true }) });
   // The timer leaves an open edit alone (the document counts as unsaved already); before a restart, a lock or an update it is taken.
   app.autosaveNow = async () => {
-    for (const d of app.docs) await openEditsTaken(d);
+    for (const d of app.docs) await openEditsTaken(d, { leaving: true });
     return autosave();
   };
   app.on("docchange", schedule);
