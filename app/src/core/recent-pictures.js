@@ -22,7 +22,7 @@ export function pictureSoon(app, doc, id, wait = 1500) {
       await setRecentPicture(id, bytes);
       app.emit("recentpicture", id);
     } catch (err) {
-      app.log?.info("storage", "No small picture for a recent file", err);
+      app.log?.info("storage", /* i18n-ignore: log */ "No small picture for a recent file", err);
     }
   }, wait));
 }

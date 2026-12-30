@@ -37,7 +37,7 @@ export function searchPage(wl) {
   if (!guides.length) loadGuides(app).then((g) => ((guides = g), state.query && wl.draw()));
   const r = results(q, { templates: wl.templates || [], kinds: wl.kinds, recents: wl.recents, help: guides });
   const rows = [];
-  const row = (id, pic, name, sub, run) => {
+  const addRow = (id, pic, name, sub, run) => {
     const el = h("div.of-wl__res", { role: "option", id: `of-wl-${rows.length}`, "data-id": id, "aria-selected": "false" }, pic, h("span", h("b", name), h("small", sub)), h("kbd", { "aria-hidden": "true" }));
     el.addEventListener("click", () => run(el));
     el.addEventListener("pointermove", () => mark(rows.findIndex((x) => x.el === el)));
@@ -48,19 +48,19 @@ export function searchPage(wl) {
   const group = (label, list) => (list.length ? h("div.of-wl__group", { role: "group", "aria-label": label }, h("h3", { "aria-hidden": "true" }, label), list) : null);
 
   const none = !r.templates.length && !r.files.length && !r.help.length;
-  const empties = () => r.empty.map(({ kind, size }) => row(`new:${kind.id}:${size?.w || ""}`, sign(kind.icon),
+  const empties = () => r.empty.map(({ kind, size }) => addRow(`new:${kind.id}:${size?.w || ""}`, sign(kind.icon),
     size ? t("Empty {kind}, {w} × {h} {unit}", { kind: t(kind.short), w: size.w, h: size.h, unit: size.unit }) : t("Empty {kind}", { kind: t(kind.short) }),
     [size?.name && t(size.name), t("Opens in {studio}", { studio: t(STUDIOS[kind.studio]?.label || kind.studio) })].filter(Boolean).join(" · "), (el) => wl.useEmpty(kind.id, size, el)));
   const sized = !!parseSize(q);
   const groups = [
     sized ? group(t("Start empty"), empties()) : null,
-    group(t("Templates"), r.templates.map((e) => row(e.id, templatePicture(e), nameOf(e), [kindOf(e), aboutOf(e)].filter(Boolean).join(" · "), (el) => wl.useTemplate(e, el)))),
+    group(t("Templates"), r.templates.map((e) => addRow(e.id, templatePicture(e), nameOf(e), [kindOf(e), aboutOf(e)].filter(Boolean).join(" · "), (el) => wl.useTemplate(e, el)))),
     sized ? null : group(t("Start empty"), empties()),
-    group(t("Your files"), r.files.map((f) => row(`file:${f.id}`, recentPicture(wl, f), f.name, [kindOfRecent(f) && t(kindOfRecent(f).short), placeOf(f), ago(f.time)].filter(Boolean).join(" · "), () => wl.openRecent(f)))),
-    group(t("Help"), r.help.map((g) => row(`help:${g.id}`, sign(guideIcon(g)), tm(g.title), `${guideStudio(g)} · ${t("Show me how, step by step")}`, () => startGuideOf(wl, g)))),
+    group(t("Your files"), r.files.map((f) => addRow(`file:${f.id}`, recentPicture(wl, f), f.name, [kindOfRecent(f) && t(kindOfRecent(f).short), placeOf(f), ago(f.time)].filter(Boolean).join(" · "), () => wl.openRecent(f)))),
+    group(t("Help"), r.help.map((g) => addRow(`help:${g.id}`, sign(guideIcon(g)), tm(g.title), `${guideStudio(g)} · ${t("Show me how, step by step")}`, () => startGuideOf(wl, g)))),
   ];
   const n = rows.length;
-  const vibe = app.prefs.aiEnabled ? h("div.of-wl__vibe", row("vibe", sign("of:vibe"), none && !sized ? t("Ask Vibe to make it") : t("Ask Vibe to make “{words}”", { words: q }), t("The assistant builds it while you watch. Uses the AI you have set up."), () => wl.askVibe(q))) : null;
+  const vibe = app.prefs.aiEnabled ? h("div.of-wl__vibe", addRow("vibe", sign("of:vibe"), none && !sized ? t("Ask Vibe to make it") : t("Ask Vibe to make “{words}”", { words: q }), t("The assistant builds it while you watch. Uses the AI you have set up."), () => wl.askVibe(q))) : null;
 
   let at = -1;
   function mark(i) {

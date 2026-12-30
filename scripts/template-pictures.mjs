@@ -117,7 +117,7 @@ if (todo.length) {
 
     const inApp = async ({ e, lang }) => {
       const scale = { proto: 2, drawing: 1, photo: 1, page: 1 }[e.kind] || 1;
-      const p = await open(`${app.base}/?notour&fresh&nowelcome&studio=vector`, 1600, 1000, scale);
+      const p = await open(`${app.base}/?notour&fresh&studio=vector`, 1600, 1000, scale);
       try {
         await p.go();
         await waitFor(p.s, "window.openfini && !document.querySelector('.of-splash')");

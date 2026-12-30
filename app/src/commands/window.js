@@ -2,7 +2,7 @@
 // Ids: window.popout, window.popoutStudio, window.new, window.returnToMain, file.clearRecent.
 import { t } from "../i18n/index.js";
 import { parsePopoutParams } from "../platform/popout.js";
-import { clearRecents, restoreRecents, setRecentLimit, trimRecents } from "../core/storage.js";
+import { clearRecents, dropRecentPictures, restoreRecents, setRecentLimit, trimRecents } from "../core/storage.js";
 import { confirmDialog } from "../ui/dialogs.js";
 
 const rt = () => import("../ui/popout.js");
@@ -19,6 +19,7 @@ export function registerWindowCommands(app) {
   // ---- recent files
   setRecentLimit(app.prefs.recentLimit);
   app.on("prefs", (k) => {
+    if ((k === "recentPictures" || k === "showRecent" || k === "*") && (app.prefs.recentPictures === false || app.prefs.showRecent === false)) dropRecentPictures();
     if (k !== "recentLimit" && k !== "*") return;
     setRecentLimit(app.prefs.recentLimit);
     trimRecents().then((r) => app.emit("recents", r));

@@ -1,6 +1,6 @@
 // Application shell: assembles header, tabs, context bar, toolbox, canvas, dock and status bar.
 import { h } from "../core/util.js";
-import { t } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 import { ta, tspan } from "../i18n/dom.js";
 import { CanvasView } from "./canvas-view.js";
 import { createMenubar, buildMenu } from "./menus.js";
@@ -281,5 +281,5 @@ export function createShell(app, root) {
 /** What stands in the workspace while nothing is open: one quiet line. The welcome window is ui/welcome/. */
 function createBare(app) {
   const button = (label, cmd) => h("button.of-btn", { type: "button", onclick: () => app.run(cmd) }, tspan(label));
-  return h("div.of-bare.hidden", h("p", tspan("Nothing is open. Drop a file here, or")), h("div", button("Open welcome window", "file.welcome"), button("Open file…", "file.open")));
+  return h("div.of-bare.hidden", h("p", tspan("Nothing is open. Drop a file here, or")), h("div", button(N_("Open welcome window"), "file.welcome"), button(N_("Open file…"), "file.open")));
 }

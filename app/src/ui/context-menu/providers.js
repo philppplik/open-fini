@@ -318,7 +318,7 @@ export function registerBuiltinProviders() {
     matches: (c) => c.kind === "welcome-recent",
     items: (c) => [
       { label: "Open", icon: "folder2-open", run: () => c.app.run("file.openRecent", c.data.recent) },
-      { label: c.data.recent.pin ? "Unpin" : "Pin to the top", icon: "pin-angle", run: async () => c.app.emit("recents", await (await import("../../core/storage.js")).setRecentPin(c.data.recent.id, !c.data.recent.pin)) },
+      { label: c.data.recent.pin ? t("Unpin") : t("Pin to the top"), icon: "pin-angle", run: async () => c.app.emit("recents", await (await import("../../core/storage.js")).setRecentPin(c.data.recent.id, !c.data.recent.pin)) },
       { label: "Copy name", icon: "clipboard", run: () => copyText(c.app, c.data.recent.name, "Name copied.") },
       "-",
       { label: "Remove from recent files", icon: "x-circle", run: async () => c.app.emit("recents", await (await import("../../core/storage.js")).removeRecent(c.data.recent.id)) },

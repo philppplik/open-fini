@@ -14,7 +14,7 @@ export function documentSetupDialog(app) {
   const unit = selectField({ label: "Unit", value: "px", options: UNITS, onChange: (u) => { st.unit = u; fw.set(fromPx(st.w, u, st.dpi)); fh.set(fromPx(st.h, u, st.dpi)); } });
   const fw = numField({ label: "Width", value: st.w, min: 1, precision: 2, wide: true, onChange: (v) => (st.w = toPx(v, st.unit, st.dpi)) });
   const fh = numField({ label: "Height", value: st.h, min: 1, precision: 2, wide: true, onChange: (v) => (st.h = toPx(v, st.unit, st.dpi)) });
-  const dpi = numField({ label: "DPI", value: st.dpi, min: 1, max: 2400, precision: 0, wide: true, onChange: (v) => (st.dpi = v) });
+  const dpi = numField({ label: t("DPI"), value: st.dpi, min: 1, max: 2400, precision: 0, wide: true, onChange: (v) => (st.dpi = v) });
   const bleed = numField({ label: "Bleed", value: st.bleed, min: 0, precision: 1, unit: "px", wide: true, onChange: (v) => (st.bleed = v) });
   const m = (label, key) => numField({ label, value: st[key], min: 0, precision: 1, unit: "px", onChange: (v) => (st[key] = v) });
   const cols = numField({ label: "Columns", value: st.cols, min: 1, max: 24, precision: 0, wide: true, onChange: (v) => (st.cols = Math.round(v)) });

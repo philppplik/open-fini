@@ -10,7 +10,7 @@ let nudge = null;
 
 /** Automation (browser tests, WebDriver) and ?notour never get invitations. */
 const quiet = () => navigator.webdriver === true || new URLSearchParams(location.search).has("notour");
-const dialogOpen = () => !!document.querySelector("sl-dialog[open], .of-palette");
+const dialogOpen = () => !!document.querySelector("sl-dialog[open], .of-palette, .of-wl");
 
 function markSeen(app, key) {
   app.setPref("toursSeen", { ...(app.prefs.toursSeen || {}), [key]: true });
@@ -173,6 +173,12 @@ export function installOnboarding(app) {
     }, 900);
   }
   for (const ev of ["studio", "doc"]) app.on(ev, maybeInvite);
+  // the welcome window offers the tour itself at the first start: asked once is enough
+  app.on("welcome", (open) => {
+    if (open && document.querySelector(".of-wl__tour") && !welcomed()) markSeen(app, "welcome");
+    if (open) closeNudge();
+    else maybeInvite();
+  });
 
   // What's new: first runs only get the welcome invitation; later version changes get the dialog
   (async () => {
