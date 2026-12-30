@@ -554,9 +554,9 @@ export function createChat(vs) {
     sendBtn.setAttribute("aria-label", running ? t("Say it now") : t("Send"));
     sendBtn.title = running ? t("Say it now: Vibe reads it at its next step (Enter)") : t("Send (Enter)");
   };
-  const modelPill = h("button.of-pill-btn", { type: "button", "aria-haspopup": "dialog", "data-tip": t("Model for this chat") });
-  const modePill = h("button.of-pill-btn", { type: "button", ...ta({ tip: "How much Vibe may do without asking" }) });
-  const thinkPill = h("button.of-pill-btn", { type: "button", ...ta({ tip: "Reasoning effort (models that support it)" }) });
+  const modelPill = h("button.of-pill-btn.of-composer__model", { type: "button", "aria-haspopup": "dialog", "data-tip": t("Model for this chat") });
+  const modePill = h("button.of-pill-btn.of-composer__mode", { type: "button", ...ta({ tip: "How much Vibe may do without asking" }) });
+  const thinkPill = h("button.of-pill-btn.of-composer__think", { type: "button", ...ta({ tip: "Reasoning effort (models that support it)" }) });
   const suggestEl = h("div.of-skillsug.hidden", { role: "status", "aria-live": "polite" });
 
   // slash commands: /skill-name, /new, /undo, /clear, /create-skill (the "/" menu of composer-mentions.js)

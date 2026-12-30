@@ -4,7 +4,7 @@
 // matching provider (highest priority first), joins their sections with separators and shows the result with
 // `showContextMenu` (ui/menus.js). See docs/context-menus.md.
 import { t, N_ } from "../../i18n/index.js";
-import { showContextMenu, closeContextMenu } from "../menus.js";
+import { showContextMenu } from "../menus.js";
 import { log } from "../../core/log.js";
 import { shouldAllowNativeContextMenu } from "./native-policy.js";
 
@@ -203,8 +203,5 @@ export function installContextMenus(app) {
   document.addEventListener("pointercancel", cancel, true);
   document.addEventListener("pointermove", (e) => {
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel();
-  }, true);
-  document.addEventListener("scroll", (e) => {
-    if (!(e.target instanceof Element && e.target.closest(".of-ctxmenu"))) closeContextMenu(false);
   }, true);
 }

@@ -12,6 +12,8 @@ builds it from small providers; the floating menu itself is `showContextMenu` in
    (highest first) and joined with separators. Empty sections, hidden items and doubled separators disappear.
 3. Widgets can pass `base` items (their own commands, shown first), as the explorer and the website designer do.
 4. The menu opens, keeps inside the viewport, scrolls when taller than the window and returns focus when it closes.
+5. It stays open until the person chooses, presses Escape, presses elsewhere or scrolls what it belongs to (`onScrolledAway` in
+   `ui/menus.js`). What the app scrolls by itself, for example a timeline that follows its song, never closes it.
 
 Priority bands used by the built-ins: 100 owner/legacy items, 50 target specific, 40 transforms, 10 generic, -10
 extensions, -20 AI.

@@ -17,14 +17,19 @@ function ensureTip() {
   return tipEl;
 }
 export function installTooltips() {
+  let over = null; // what the tooltip belongs to
+  let from = null; // where that was when the pointer came
   const hide = () => {
     clearTimeout(tipTimer);
+    over = null;
     tipEl?.classList.remove("show");
   };
   document.addEventListener("pointerover", (e) => {
     const t = e.target.closest?.("[data-tip]");
     if (!t) return hide();
     clearTimeout(tipTimer);
+    over = t;
+    from = t.getBoundingClientRect();
     if (!helpMod && !document.documentElement.classList.contains("of-no-tips")) import("./help-content.js").then((m) => (helpMod = m)).catch(() => {});
     tipTimer = setTimeout(() => {
       if (document.documentElement.classList.contains("of-no-tips")) return;
@@ -48,7 +53,12 @@ export function installTooltips() {
     }, 420);
   });
   document.addEventListener("pointerdown", hide, true);
-  document.addEventListener("scroll", hide, true);
+  // something else that scrolls (a timeline that follows its song, a chat that follows the answer) leaves it alone
+  document.addEventListener("scroll", (e) => {
+    if (!over || !e.target.contains(over)) return;
+    const r = over.getBoundingClientRect();
+    if (Math.abs(r.left - from.left) > 1 || Math.abs(r.top - from.top) > 1) hide();
+  }, true);
 }
 
 // ------------------------------------------------------------------ icons & buttons
