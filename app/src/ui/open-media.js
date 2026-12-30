@@ -21,11 +21,21 @@ export function commonRate(fps) {
   return Math.abs(near - fps) / fps < 0.01 ? near : Math.min(120, Math.max(1, Math.round(fps)));
 }
 
-/** Frames per second of a video, measured from the times of its frames; 30 when they cannot be read. */
+/**
+ * Frames per second from the times of the frames (µs, sorted): the average step between two frames, without the steps that
+ * are none: a time that is there twice (some encoders write a key frame again) and gaps where a recording lost frames.
+ */
+export function rateOf(times = []) {
+  const steps = times.slice(1).map((x, i) => x - times[i]).filter((x) => x > 0).sort((a, b) => a - b);
+  const typical = steps[steps.length >> 1];
+  const real = steps.filter((x) => x > typical / 2 && x < typical * 1.5);
+  return commonRate(real.length ? (real.length * 1e6) / real.reduce((a, b) => a + b, 0) : 0);
+}
+
+/** Frames per second of a video; 30 when the times of its frames cannot be read. */
 async function frameRate(file) {
   const { demuxVideo } = await import("../scene/demux.js");
-  const times = demuxVideo(file.bytes, file.mime)?.times;
-  return commonRate(times?.length > 1 ? ((times.length - 1) * 1e6) / (times.at(-1) - times[0]) : 0);
+  return rateOf(demuxVideo(file.bytes, file.mime)?.times);
 }
 
 function explain(title, text) {
