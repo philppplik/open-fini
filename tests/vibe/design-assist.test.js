@@ -51,7 +51,7 @@ test("lint: contrast, tiny text, near-miss alignment, uneven gaps, grid, overlap
   const page = { w: 800, h: 600, bg: "#ffffff" };
   const rect = (id, x, y, w = 100, h = 50, fill = "#2563eb") => ({ id, type: "rect", name: id, depth: 0, parentId: null, visible: true, x, y, w, h, fill });
   const facts = [
-    { id: "t1", type: "text", name: "t1", depth: 0, parentId: null, visible: true, x: 20, y: 20, w: 200, h: 20, text: "Faint", color: "#bbbbbb", fontSize: 9 },
+    { id: "t1", type: "text", name: "t1", depth: 0, parentId: null, visible: true, x: 20, y: 20, w: 200, h: 20, text: "Faint", color: "#bbbbbb", fontSize: 9, contrast: { unsure: false, spots: [{ text: "Faint", color: "#bbbbbb", background: "#ffffff", ratio: 1.92, need: 4.5, alpha: 1 }] } },
     { id: "t2", type: "text", name: "t2", depth: 0, parentId: null, visible: true, x: 100, y: 30, w: 200, h: 20, text: "Overlap", color: "#111111", fontSize: 16 },
     { id: "t3", type: "text", name: "t3", depth: 0, parentId: null, visible: true, x: 400, y: 300, w: 50, h: 20, text: " ", color: "#111111", fontSize: 16 },
     { id: "img", type: "image", name: "Photo", depth: 0, parentId: null, visible: true, x: 600, y: 400, w: 100, h: 100 },

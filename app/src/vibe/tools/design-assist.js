@@ -11,18 +11,26 @@ import { tool, S, requireDoc } from "./helpers.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
 import { exportRaster } from "../../core/io.js";
 import * as DM from "../../engine/layout/data-merge.js";
+import { sourceOf, recordAt } from "../../engine/layout/merge-source.js";
 import { resultValue } from "../query.js";
 import { pageFacts } from "./power.js";
 import { duplicatePage } from "../../capabilities/defs/layout/page-ops.js";
 
-/** pageFacts plus what the linter needs: text color and alt text. */
-function lintInput(app, pg) {
+/** pageFacts plus what the linter needs: the drawn text colors, their contrast, and alt text. */
+async function lintInput(app, pg) {
+  const { textContrast } = await import("../../engine/color/text-contrast.js");
   const doc = app.doc;
   const flat = pageFacts(app, pg, { maxText: 200 }).flat;
+  const contrast = textContrast(doc, pg);
   for (const f of flat) {
     const n = doc.find(f.id);
     if (!n) continue;
-    if (n.type === "text") f.color = doc.stories[n.storyId]?.defaults?.char?.color || "#000000";
+    if (n.type === "text") {
+      f.contrast = contrast.get(n.id) || null;
+      f.sharedStory = !!n.linked;
+      f.color = f.contrast?.spots[0]?.color || (n.fill?.type === "solid" ? n.fill.color : undefined);
+      delete f.fill; // the color of the layer is not drawn where the text has its own
+    }
     if (n.alt) f.alt = n.alt;
   }
   return flat;
@@ -45,8 +53,10 @@ export function designAssistTools(app, ctx) {
     const { lintFacts } = await lib();
     const out = [];
     for (const pg of pagesOf(a)) {
-      const r = lintFacts(lintInput(app, pg), { w: pg.w, h: pg.h, bg: pg.bg }, { minFont: a.minFontSize, grid: a.grid, tolerance: a.tolerance, rules: a.rules });
-      out.push({ page: pg.id, name: pg.name, ...r });
+      const input = await lintInput(app, pg);
+      const r = lintFacts(input, { w: pg.w, h: pg.h, bg: pg.bg }, { minFont: a.minFontSize, grid: a.grid, tolerance: a.tolerance, rules: a.rules });
+      const unsure = !a.rules?.length || a.rules.includes("contrast") ? input.filter((f) => f.visible !== false && f.contrast?.unsure).map((f) => f.id) : [];
+      out.push({ page: pg.id, name: pg.name, ...r, unsure });
     }
     return out;
   };
@@ -65,7 +75,7 @@ export function designAssistTools(app, ctx) {
       const total = pages.reduce((s, p) => s + p.total, 0);
       const { collectCredits, creditProblems, licenseLabel } = await import("../../assets/credits.js");
       const licenses = creditProblems(collectCredits(app.doc)).slice(0, 30).map((p) => ({ asset: p.credit.name, set: p.credit.set, license: licenseLabel(p.credit), message: p.message }));
-      return { ...(licenses.length ? { licenses } : {}), total, fixable: pages.reduce((s, p) => s + p.fixable, 0), pages: pages.map((p) => ({ page: p.page, name: p.name, counts: p.counts, issues: p.issues, ...(p.total > p.issues.length ? { more: p.total - p.issues.length } : {}) })), note: total ? "Issues with a fix can be applied with fix_design_issues (or call the fix yourself)." : "No issues found." };
+      return { ...(licenses.length ? { licenses } : {}), total, fixable: pages.reduce((s, p) => s + p.fixable, 0), pages: pages.map((p) => ({ page: p.page, name: p.name, counts: p.counts, issues: p.issues, ...(p.unsure.length ? { contrastNotChecked: p.unsure } : {}), ...(p.total > p.issues.length ? { more: p.total - p.issues.length } : {}) })), note: `${total ? "Issues with a fix can be applied with fix_design_issues (or call the fix yourself)." : "No issues found."}${pages.some((p) => p.unsure.length) ? " contrastNotChecked: text on a picture, gradient or effect; look at a screenshot." : ""}` };
     }, { readOnly: true }),
 
     tool("fix_design_issues", "Applies the automatic fixes of lint_design in one undo step: recolors low-contrast text, raises tiny text to the minimum, deletes empty text layers, snaps to the grid, closes near-miss alignments, evens out gaps and merges near-duplicate colors. Give the same options as lint_design; rules limits what is fixed. Issues without an automatic fix are returned as remaining.", { ...LINT_PROPS, dryRun: S.bool("Only list the fixes that would run") }, [], async (a, c) => {
@@ -151,7 +161,7 @@ export function designAssistTools(app, ctx) {
     }, [], async (a) => {
       const { paletteFromFacts } = await lib();
       const pages = pagesOf(a);
-      if (a.from !== "render") return { colors: paletteFromFacts(pages.flatMap((pg) => lintInput(app, pg)), { max: a.max || 8 }) };
+      if (a.from !== "render") return { colors: paletteFromFacts((await Promise.all(pages.map((pg) => lintInput(app, pg)))).flat(), { max: a.max || 8 }) };
       if (typeof OffscreenCanvas === "undefined") throw new Error("Sampling the render needs the app window; use from: “layers”.");
       const { quantize } = await import("../../engine/export/quantize.js");
       const pg = pages[0];
@@ -191,7 +201,7 @@ export function designAssistTools(app, ctx) {
       return { page: pg.id, fields: [...fields], note: fields.size ? "" : "No placeholders. Write them into text as <<Name>>, for example with add_text." };
     }, { readOnly: true }),
 
-    tool("data_merge", "Variable data (mail merge): makes one copy of a template page per record and fills the <<Field Name>> placeholders in its text, for name badges, certificates, price tags, letters or social cards from a list. Give records as objects, or csv text with a header row. One undo step. The template page stays as it is.", {
+    tool("data_merge", "Variable data (mail merge): makes one copy of a template page per record and fills the <<Field Name>> placeholders in its text, for name badges, certificates, price tags, letters or social cards from a list. Give records as objects, or csv text with a header row; without both, the list saved in the document is used. One undo step. The template page stays as it is.", {
       pageId: S.str("Template page (default: active page)"),
       records: { type: "array", maxItems: 500, items: { type: "object" }, description: "One object per copy: { \"Name\": \"Ada\", \"Role\": \"Engineer\" }" },
       csv: S.str("Instead of records: CSV text, the first row holds the field names"),
@@ -204,7 +214,9 @@ export function designAssistTools(app, ctx) {
       if (!records?.length && a.csv) {
         records = DM.parseCSV(a.csv, { delimiter: DM.detectDelimiter(a.csv) }).records.filter((r) => Object.values(r).some((v) => String(v).trim()));
       }
-      if (!records?.length) throw new Error("Give records or csv with at least one data row.");
+      const saved = !records?.length && !a.csv && sourceOf(doc);
+      if (saved) records = saved.rows.map((_, i) => recordAt(saved, i));
+      if (!records?.length) throw new Error("Give records or csv with at least one data row, or save a list in the document first (layout_merge_update).");
       if (records.length > 500) throw new Error("At most 500 records per call.");
       const mark = historyMark(doc.history);
       const made = [];

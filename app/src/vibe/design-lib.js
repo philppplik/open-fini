@@ -14,6 +14,7 @@
 //   generateSvg(kind, opts) → { svg, width, height }         ASSET_KINDS
 //   code128(text) → number[] (module widths)                 rng(seed)        clipToBox(polygon, w, h)
 import { contrastRatio } from "./script-lib.js";
+import { contrastFix } from "../engine/color/text-contrast.js";
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -174,19 +175,9 @@ export const LINT_RULES = {
   "many-fonts": "More font families or sizes than a consistent design uses",
 };
 
-function backdropOf(flat, i, pageBg) {
-  const me = flat[i];
-  const cx = me.x + me.w / 2;
-  const cy = me.y + me.h / 2;
-  for (let j = i + 1; j < flat.length; j++) {
-    const f = flat[j];
-    if (f.visible !== false && f.type !== "text" && f.type !== "group" && /^#/.test(f.fill || "") && f.w != null && cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h) return { color: f.fill.slice(0, 7), id: f.id };
-  }
-  return { color: pageBg || "#ffffff", id: null };
-}
-
 /**
- * Checks one page. `facts` is the flat list of pageFacts (top-most first) with, for text layers, `color`, and for
+ * Checks one page. `facts` is the flat list of pageFacts (top-most first) with, for text layers, `color` and
+ * `contrast` (an entry of engine/color/text-contrast.js), and for
  * images `alt`. Every issue names its layers; `fix` is a tool call that resolves it.
  * @param {object[]} facts
  * @param {{w:number, h:number, bg?:string}} page
@@ -202,11 +193,12 @@ export function lintFacts(facts, page, { minFont = 11, grid = 0, tolerance = 3, 
 
   if (on("contrast")) {
     for (const t of texts) {
-      if (!t.text || !/^#/.test(t.color || "")) continue;
-      const bg = backdropOf(facts, facts.indexOf(t), page.bg);
-      const ratio = contrastRatio(t.color, bg.color);
-      const need = (t.fontSize || 12) >= 24 ? 3 : 4.5;
-      if (ratio != null && ratio < need) add("contrast", "error", [t.id], `“${t.text.slice(0, 30)}” has contrast ${ratio}:1 on ${bg.color} (needs ${need}:1).`, { tool: "set_style", args: { ids: [t.id], fill: fixContrast(t.color, bg.color, need) } });
+      const bad = (t.contrast?.spots || []).filter((x) => x.ratio < x.need).sort((x, y) => x.ratio / x.need - y.ratio / y.need);
+      if (!bad.length) continue;
+      const { text, ratio, need, color, background } = bad[0];
+      const fill = t.sharedStory ? null : contrastFix(t.contrast, fixContrast);
+      const why = fill ? "" : t.sharedStory ? " The text runs through several frames, so choose its color yourself." : " One color for the whole text would not solve it, so choose the color yourself.";
+      add("contrast", "error", [t.id], `“${text.trim().slice(0, 30)}” in ${color} has contrast ${ratio}:1 on ${background} (needs ${need}:1).${why}`, fill && { tool: "set_style", args: { ids: [t.id], fill } });
     }
   }
   if (on("tiny-text")) for (const t of texts) if (t.text && t.fontSize && t.fontSize < minFont) add("tiny-text", "warning", [t.id], `“${t.text.slice(0, 30)}” is ${t.fontSize} px (minimum ${minFont}).`, { tool: "set_style", args: { ids: [t.id], fontSize: minFont } });
