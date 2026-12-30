@@ -75,7 +75,14 @@ export const journeys = [
 
       // World: the cameras; a scene that does not move has no time bar and draws nothing more
       await j.eval(async () => void (await import("/src/world/host.js")).newWorld(window.openfini, { starter: "studio" }));
+      // without a graphics chip the first picture takes 6 to 9 seconds: the panel says what it does until then
+      await j.eval(() => {
+        window.told = false;
+        const timer = setInterval(() => (window.told ||= /Drawing the preview/.test(document.querySelector(".of-vcv")?.innerText || "")), 20);
+        setTimeout(() => clearInterval(timer), 45000);
+      });
       await show(j, "world");
+      j.equal(await j.eval(() => window.told), true, "the panel says that it draws");
       j.ok(/World/.test(await j.eval(openIn)), "Open in World");
       await j.until(() => document.querySelector(".of-vcv__time").hidden, "nothing to play");
       await j.eval(() => {
