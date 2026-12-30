@@ -7,3 +7,4 @@
 - German: the Adjust panel of Pixel, the Add pane of the Code Studio, the table and chart panel and about 230 more names that were still in English. The check that guards the translation now sees them.
 - With many documents open, the tab of the one you work on is always in the strip, also in a narrow window.
 - Several sound files dropped while the Sound Studio is off: one question for all, and they open together as one song or one film.
+- Vibe, Canvas: while the first picture of a 3D scene is drawn, the panel says so instead of showing empty paper.

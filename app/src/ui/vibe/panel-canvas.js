@@ -270,6 +270,8 @@ export function createCanvasPanel(vs) {
     const model = doc.office.model;
     if (!view) return say(t("This studio has no picture for the canvas yet."));
     const job = moving ? null : activity.begin({ label: t("Drawing the preview") });
+    // the first picture of a 3D scene takes seconds without a fast graphics chip: say so instead of showing empty paper
+    const slow = shown ? 0 : setTimeout(() => shown || app.doc !== doc || say(t("Drawing the preview")), 400);
     try {
       if (!moving) {
         const s = (await view.span?.(app, doc, model)) || null;
@@ -308,6 +310,7 @@ export function createCanvasPanel(vs) {
       console.warn("Canvas preview:", err);
       say(t("The preview could not be drawn. Open the document in its studio to see it."));
     } finally {
+      clearTimeout(slow);
       job?.end();
     }
   }
