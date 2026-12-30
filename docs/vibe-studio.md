@@ -329,6 +329,7 @@ The assistant, the task planner, the MCP server and `ofini studios` use the same
 | Proto | interfaces of apps and websites as a design: screens, components, variables, clickable prototypes | code that runs (code); posters and logos (vector); presentations (slides) |
 | World | everything in 3D: objects, rooms, products, materials, light, cameras, and ALL movement of 3D objects and 3D cameras | titles, sound, cuts, video files (scene); flat drawings that only look like 3D (vector) |
 | Scene | video on a timeline: cutting footage, sound, captions, titles, transitions, 2D motion graphics, video export | building or animating 3D objects and 3D cameras: it only shows a World scene as a finished clip (world); slides a person presents (slides); one still picture (pixel) |
+| Sound | beats and songs with drum pads, a step grid and a timeline, exported as WAV; the assistant has no tools for it yet | the sound of a film: voice, music under a video, captions (scene) |
 
 ## Sub-agents
 

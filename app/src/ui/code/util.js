@@ -1,7 +1,9 @@
 // Small helpers shared by the Code studio modules.
 import { h } from "../../core/util.js";
-import { applyChanges } from "../../engine/web/edit.js";
+import { applyChanges, trimmedChange } from "../../engine/web/edit.js";
 import { codeLanguageOf } from "../../engine/web/code-langs.js";
+
+export { trimmedChange };
 
 const FILE_ICONS = {
   html: "filetype-html",
@@ -98,20 +100,6 @@ export function rebaseChanges(doc, base, changes) {
   if (doc === base || !changes?.length) return changes;
   const target = applyChanges(base, changes).replace(/\r\n?/g, "\n");
   return doc === target ? [] : [trimmedChange(doc, target)];
-}
-
-/** Smallest single replacement that turns `a` into `b` (keeps cursors stable when a document is reformatted). */
-export function trimmedChange(a, b) {
-  let start = 0;
-  const max = Math.min(a.length, b.length);
-  while (start < max && a.charCodeAt(start) === b.charCodeAt(start)) start++;
-  let endA = a.length;
-  let endB = b.length;
-  while (endA > start && endB > start && a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)) {
-    endA--;
-    endB--;
-  }
-  return { from: start, to: endA, insert: b.slice(start, endB) };
 }
 
 /** Case-insensitive subsequence match; returns a score (higher is better) or -1. */

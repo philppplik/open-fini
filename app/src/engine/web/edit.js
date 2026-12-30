@@ -1184,3 +1184,17 @@ export function appendRulesIfMissing(source, cssText) {
 function atKey(r) {
   return `@${r.name} ${normalizeMedia(r.prelude)} ${r.decls.map((d) => `${d.prop}:${d.value}`).join(";")}`;
 }
+
+/** Smallest single replacement that turns `a` into `b` (keeps cursors stable when a document is reformatted). */
+export function trimmedChange(a, b) {
+  let start = 0;
+  const max = Math.min(a.length, b.length);
+  while (start < max && a.charCodeAt(start) === b.charCodeAt(start)) start++;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)) {
+    endA--;
+    endB--;
+  }
+  return { from: start, to: endA, insert: b.slice(start, endB) };
+}

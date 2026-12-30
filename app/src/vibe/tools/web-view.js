@@ -4,6 +4,7 @@
 // and preview_interact look at and try out the RENDERED page through the probe of ui/code/probe.js.
 import { tool, S } from "./helpers.js";
 import { DEVICE_PRESETS, UNITS, LAYOUTS, describeBox, VIEWPORT_LIMITS } from "../../engine/web/index.js";
+import { CapabilityError } from "../../capabilities/errors.js";
 import { sanitizeProbe, PROBE_ACTIONS } from "../../ui/code/probe.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,6 +21,8 @@ export function webViewTools(app) {
     for (let i = 0; i < 100; i++) {
       const ws = app.codeUI;
       if (ws?.built && ws.doc === doc) {
+        // a file served without the app has the project, but nothing that draws or runs it
+        if (!ws.preview) throw new CapabilityError("needs_window", "There is no live preview here: this project is open as a file, without the OpenFini window. Nothing was run. preflight_site and check_problems check the files without a browser; get_page_outline and read_file show what is in them. To see or try out the page, open the project in OpenFini and connect to the app.");
         if (home === "vibe" && app.studio !== "vibe") app.setStudio("vibe");
         return ws;
       }
