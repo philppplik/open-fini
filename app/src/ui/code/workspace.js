@@ -2,7 +2,7 @@
 // outline, element palette, search, assets and the console. This module owns the state that the parts share
 // (selected element, style target, undo of visual operations) and every operation that changes the project.
 import { contentRestored } from "../../core/security.js";
-import { Emitter, h, empty, debounce } from "../../core/util.js";
+import { Emitter, h, empty, debounce, frameScheduler } from "../../core/util.js";
 import { ensureWeb } from "../../core/web.js";
 import * as E from "../../engine/web/index.js";
 import { t } from "../../i18n/index.js";
@@ -311,6 +311,7 @@ export class CodeWorkspace extends Emitter {
   /** The height the workbench needs so that neither the page nor the code vanishes (ui/docking keeps it free). */
   minHeight() {
     if (!this.splitEl?.offsetHeight) return 0;
+    this.#applyLayout(); // the arrangement for the window as it is now, not the one before the last resize
     const { code, page } = this.#paneNeeds();
     return E.isStacked(this.layout) ? code + page + 4 : Math.max(code, page);
   }
@@ -385,7 +386,7 @@ export class CodeWorkspace extends Emitter {
       this.#setRatio(next);
       relayout();
     });
-    const ro = new ResizeObserver(() => this.fit());
+    const ro = new ResizeObserver(frameScheduler(() => this.fit())); // in the next frame: fit() changes what is observed
     for (const el of [this.splitEl, this.preview.body, this.editors.host]) ro.observe(el); // a bar or notice that comes or goes changes the last two
     this.#applyLayout();
   }

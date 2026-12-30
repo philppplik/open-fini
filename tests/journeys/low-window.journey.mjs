@@ -145,7 +145,7 @@ export const journeys = [
           await window.jt.frames(4);
           return { ...window.seen, rest: count() === n, folded: !!document.querySelector(".of-dkstrip--bottom") };
         });
-        j.ok(step.rest && step.draws <= 1 && step.heights.length <= 3 && !step.loops, `${height}: ${JSON.stringify(step)}`);
+        j.ok(step.rest && step.draws <= 1 && step.heights.length <= 2 && !step.loops, `${height}: ${JSON.stringify(step)}`);
         if (step.folded !== was) folds++;
         was = step.folded;
         if (!step.folded) j.equal(await j.eval(term), before, `the terminal at ${height}`);
