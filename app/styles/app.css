@@ -14,6 +14,21 @@
   font-display: swap;
   src: url("../vendor/fonts/inter-latin-wght-italic.woff2") format("woff2-variations");
 }
+/* a book face for text in documents; loads when a document uses it */
+@font-face {
+  font-family: "Domitian";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../vendor/fonts/domitian-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Domitian";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../vendor/fonts/domitian-latin-400-italic.woff2") format("woff2");
+}
 
 *,
 *::before,

@@ -9,10 +9,29 @@
 //   media   (name) => Promise<Uint8Array>: a file of app/assets/templates/media/
 import { N_ } from "../../i18n/index.js";
 
-void N_; // name and about are marked with N_("…") so that they reach the translators
-export const DESIGN_TEMPLATES = Object.freeze([]);
+export const DESIGN_TEMPLATES = Object.freeze([
+  { id: "logo-bakery", studio: "vector", name: N_("Logo set"), about: N_("One sign in all versions: main, stacked, one color, small, stamp and in use"),
+    for: ["brand", "promote"], words: "logo brand marke zeichen signet bakery bäckerei stamp stempel icon corporate identity firmenlogo", size: [1600, 1000, "px", 96] },
+  { id: "illustration-reading", studio: "vector", name: N_("The reading house"), about: N_("Winter illustration for an article, a cover or a card, with a title"),
+    for: ["brand", "print"], words: "illustration drawing zeichnung book buch winter snow schnee night nacht cover card karte editorial", size: [1600, 2000, "px", 96] },
+  { id: "photo-cactus", studio: "pixel", name: N_("Portrait in black and white"), about: N_("One thing, side light, film grain, and a title that stands behind it"),
+    for: ["photos", "print"], words: "photo foto black and white schwarz weiß schwarzweiß sw bw grain korn poster plakat portrait cactus kaktus", size: [2000, 2500, "px", 300] },
+  { id: "collage-dry-season", studio: "pixel", name: N_("Paper collage"), about: N_("Torn paper, cut-out photos and tape as a poster for an event"),
+    for: ["photos", "promote"], words: "collage kollage torn paper papier gerissen poster plakat cinema kino festival composition komposition sommer", size: [2000, 2500, "px", 300] },
+  { id: "magazine-thrown", studio: "layout", name: N_("Magazine"), about: N_("Eight pages: cover, contents, a long story with pictures, back cover"),
+    for: ["print", "letters"], words: "magazine magazin zeitschrift heft editorial booklet broschüre spread doppelseite", size: [210, 280, "mm", 300] },
+  { id: "menu-long-table", studio: "layout", name: N_("Restaurant menu"), about: N_("Four small pages, printed on A4 and folded once"),
+    for: ["print", "promote"], words: "menu speisekarte restaurant café cafe essen food dinner karte gastronomie wine wein", size: [148, 210, "mm", 300] },
+]);
 
-const MODULES = {};
+const MODULES = {
+  "logo-bakery": () => import("./logo-bakery.js"),
+  "illustration-reading": () => import("./illustration-reading.js"),
+  "photo-cactus": () => import("./photo-cactus.js"),
+  "collage-dry-season": () => import("./collage-dry-season.js"),
+  "magazine-thrown": () => import("./magazine-thrown.js"),
+  "menu-long-table": () => import("./menu-long-table.js"),
+};
 
 const mediaUrl = (name) => new URL(`../../../assets/templates/media/${name}`, import.meta.url);
 /** Reads a picture that belongs to a template: from the app's own files, in Node from the disk. */
