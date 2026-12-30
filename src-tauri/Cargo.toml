@@ -40,7 +40,7 @@ sha2 = "0.11"
 # Project folders on disk (src/workspace_files.rs, workspace_watch.rs): walking with .gitignore rules (Unlicense OR MIT),
 # change notifications of the operating system (CC0-1.0). Deleted files go to the trash: `trash` (MIT) below, Windows itself.
 ignore = "0.4"
-notify = "8"
+notify = "9"
 
 # Desktop only: a second launch hands its arguments to the running instance.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
