@@ -82,7 +82,7 @@ present when Settings > Artificial intelligence is on (`prefs.aiEnabled`).
 
 Canvas (empty, layers, text layers, tables, charts), layers panel rows, document tabs, editor tabs, explorer files and
 folders, history steps, assets, navigator, panel tabs (hide, move, reset; session only), status bar, rulers (add guide,
-clear guides), recent files on the welcome screen, text inputs everywhere (undo, cut, copy, paste, select all, a small
+clear guides), recent files and templates in the welcome window, text inputs everywhere (undo, cut, copy, paste, select all, a small
 Transform submenu), the code editor, website elements, Vibe chat messages (copy, copy as Markdown, retry, branch chat
 from here, delete turn) and tool cards (copy input and result).
 

@@ -15,8 +15,8 @@ recognized and you get an honest explanation instead of a broken import (see [No
 
 * **Open the studio**: the header's **More** menu (the header shows five studios; add Office there in *Settings ▸
   Studios* to get an `Alt+<n>` shortcut), *Studio ▸ Office Studio*, or the command palette.
-* **New document**: *Home* in the suite bar or *File ▸ New…* in the Office studio (the launcher: *Blank document* opens the page-size dialog, templates create directly: letter, report, invoice, memo, meeting notes, resume, and the designed newsletter, project proposal, academic paper and event flyer; every template except the blank one comes with a theme, styled tables and, for report, proposal and paper, a table of contents), the *Office Studio* card on the welcome screen, or *Document*
-  in the *Start in* row of the New Document dialog. Pick a template, a page size (A4,
+* **New document**: *Home* in the suite bar or *File ▸ New…* in the Office studio (the launcher: *Blank document* opens the page-size dialog, templates create directly: letter, report, invoice, memo, meeting notes, resume, and the designed newsletter, project proposal, academic paper and event flyer; every template except the blank one comes with a theme, styled tables and, for report, proposal and paper, a table of contents), or *New* and *Templates* in the
+  [welcome window](welcome-window.md). Pick a template, a page size (A4,
   US Letter, US Legal, A5) and the orientation.
 * **Open**: *File ▸ Open…*, drag and drop, *Open Folder*, or the operating system's *Open with* menu (`.docx`, `.odt`
   and `.rtf` are registered as "Open with" candidates, never as the default app). In the Office studio, HTML,

@@ -174,5 +174,8 @@ if (todo.length) {
     await rm(tmp, { recursive: true, force: true });
   }
 }
+// the list the app reads, so that it never asks for a picture that is not there (app/src/catalog/pictures.js)
+const names = (await readdir(OUT)).filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort();
+await writeFile(join(ROOT, "app/src/catalog/pictures.gen.js"), `// Written by scripts/template-pictures.mjs: the pictures in app/assets/templates/, without ".webp".\nexport const PICTURES = ${JSON.stringify(names, null, 1)};\n`);
 console.log(`${todo.length - failed.length} pictures made, ${failed.length} failed, ${skipped.length} left out.`);
 process.exitCode = failed.length ? 1 : 0;

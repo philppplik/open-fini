@@ -4,7 +4,7 @@ This page takes you from a fresh install to an exported file in about ten minute
 
 ## 1. Create a document
 
-Press `Mod+N` (*File ▸ New…*). The dialog has a *Start in* row with a card per studio and sizes for each. Pick **Vector** and a preset such as a poster size, then confirm. A first launch also shows a small tour invitation (*Start the tour*, *Not now*, *Don't show tours*); it never blocks you.
+OpenFini starts with the [[Welcome Window]]. Open **New** in it (or press `Mod+N` at any time), pick **Drawing** and a size, and confirm. On a first launch, *Show me around* starts a tour of one minute.
 
 ## 2. Draw
 

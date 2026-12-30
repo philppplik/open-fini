@@ -37,7 +37,7 @@ Run through this before a release (a Chromium-based browser at minimum; Firefox 
 platforms you can reach). `?fresh=1` in the URL starts without restoring the last session.
 
 **Start-up**
-- [ ] No errors in the console; welcome screen shows; *New Document* opens the dialog and creates a document.
+- [ ] No errors in the console; the welcome window shows; a template, an empty size and *Open file* each open and close it; `Mod+Alt+Home` brings it back.
 - [ ] Reload restores the session (documents, pixel layers, placed images, active studio).
 
 **Vector**
