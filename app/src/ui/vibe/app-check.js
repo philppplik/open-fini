@@ -23,7 +23,7 @@ const LONGEST = 8000;
 
 /** Runs inside the frame, before the app's own scripts. It is sent as text: nothing of this module exists there, not even t(). */
 function reporter() {
-  const send = (kind, text, file, line) => parent.postMessage({ ofApp: 1, kind, text: String(text).slice(0, 2000), file: file || "", line: line || 0 }, "*");
+  const send = (kind, report, file, line) => parent.postMessage({ ofApp: 1, kind, text: String(report).slice(0, 2000), file: file || "", line: line || 0 }, "*");
   const short = (v) => {
     if (v instanceof Error) return v.stack && v.stack.includes(v.message) ? v.stack : `${v.name}: ${v.message}`;
     try {

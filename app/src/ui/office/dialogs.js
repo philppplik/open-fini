@@ -554,7 +554,7 @@ export function styleDialog(app, ws, id) {
   const name = text(isNew ? "" : own.name || id, { "aria-label": t("Style name") });
   const parentIds = Object.keys(m.styles).filter((k) => k !== id && m.styles[k].type !== "character");
   const basedOn = sel([["", "(none)"], ...parentIds.map((k) => [k, m.styles[k].name || k])], isNew ? base : own.basedOn || "");
-  const nextSel = sel([["", "(same style)"], ...parentIds.map((k) => [k, m.styles[k].name || k])], isNew ? "" : own.next || "");
+  const nextSel = sel([["", N_("(same style)")], ...parentIds.map((k) => [k, m.styles[k].name || k])], isNew ? "" : own.next || "");
   const font = text((isNew ? marks.font : own.run?.font) || "", { list: "of-office-fonts", placeholder: st.run.font || "inherit" });
   const size = num((isNew ? marks.size : own.run?.size) || st.run.size || 11, { min: 1, max: 400, step: 0.5 });
   const color = h("input.of-oinput", { type: "color", value: (isNew ? marks.color : own.run?.color) || st.run.color || "#000000" });

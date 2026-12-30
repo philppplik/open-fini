@@ -8,7 +8,7 @@
 // Public API: messageToolbar(vs, { role, index: () => number, el, getText, getMarkdown, last, onRetry, onEdit }) → element
 //   feedbackOf(chatId, index) (local only), PINS_CHANGED event via vs.session.emit("chat") re-render.
 import { h, uid } from "../../core/util.js";
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { showContextMenu } from "../menus.js";
 import { vibeStore } from "../../vibe/store.js";
@@ -86,11 +86,11 @@ export function messageToolbar(vs, o) {
     showContextMenu(app, r.left, r.bottom + 4, items.filter((i) => i === "-" || !i.hidden));
   };
 
-  row.append(act("clipboard", o.role === "user" ? "Copy message" : "Copy answer", () => copy(o.getText(), "Copied.")));
+  row.append(act("clipboard", o.role === "user" ? "Copy message" : N_("Copy answer"), () => copy(o.getText(), "Copied.")));
 
   if (o.role === "user") {
     row.append(act("pencil", t("Edit and resend"), () => o.onEdit?.()));
-    row.append(act("three-dots", "More actions", (b) => menu(b, [
+    row.append(act("three-dots", N_("More actions"), (b) => menu(b, [
       { label: pinned() ? t("Unpin") : t("Pin message"), icon: "pin-angle", run: togglePin },
       { label: t("Branch chat from here"), icon: "diagram-2", run: branch },
       "-",
@@ -100,14 +100,14 @@ export function messageToolbar(vs, o) {
   }
 
   if (o.last) {
-    const retry = act("arrow-repeat", "Retry: send the last message again", () => o.onRetry?.());
+    const retry = act("arrow-repeat", N_("Retry: send the last message again"), () => o.onRetry?.());
     retry.classList.add("of-vact--retry");
     row.append(retry);
   }
   // local feedback (never sent anywhere)
   const fbKey = () => `${session.chat.id}:${turnBounds(msgs(), idx()).start}`;
-  const up = act("hand-thumbs-up", "Helpful", () => setFb("up"), { "aria-pressed": "false" });
-  const down = act("hand-thumbs-down", "Not helpful", () => setFb("down"), { "aria-pressed": "false" });
+  const up = act("hand-thumbs-up", N_("Helpful"), () => setFb("up"), { "aria-pressed": "false" });
+  const down = act("hand-thumbs-down", N_("Not helpful"), () => setFb("down"), { "aria-pressed": "false" });
   const paintFb = () => {
     const v = readFeedback()[fbKey()];
     up.setAttribute("aria-pressed", String(v === "up"));
@@ -164,7 +164,7 @@ export function messageToolbar(vs, o) {
   const long = () => (o.el.innerText || "").length > 1400;
   const collapse = () => o.el.classList.toggle("of-vmsg--collapsed");
 
-  row.append(act("three-dots", "More actions", (b) => menu(b, [
+  row.append(act("three-dots", N_("More actions"), (b) => menu(b, [
     { label: t("Copy as Markdown"), icon: "markdown", run: () => copy(o.getMarkdown(), "Markdown copied.") },
     { label: t("Insert into the document"), icon: "file-earmark-text", hidden: !textDoc(), run: insert },
     { label: t("Retry with another model…"), icon: "cpu", disabled: session.running || !retryPlan(msgs(), idx()), run: () => vs.openModelPicker(b, { onPick: () => o.onRetryAt?.(idx()) }) },

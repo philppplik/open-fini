@@ -260,10 +260,10 @@ function colorPopover(view, from, value) {
     const c = parseColor(picker.getFormattedValue?.("rgba") || picker.value);
     if (c) write(formatColorLike(current, c));
   });
-  const as = (sample, text) => h("sl-button", { size: "small", onclick: () => {
+  const as = (sample, format) => h("sl-button", { size: "small", onclick: () => {
     const c = parseColor(current);
     if (c) write(formatColorLike(sample, c));
-  } }, text);
+  } }, format);
   showPop(view, range.from, h("div.of-codepop__color", h("div.of-codepop__head", swatch, label), picker, h("div.of-codepop__row", h("span", t("Write as")), as("#000", "HEX"), as("rgb(0, 0, 0)", "RGB"), as("hsl(0, 0%, 0%)", "HSL"))));
 }
 

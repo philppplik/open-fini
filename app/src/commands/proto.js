@@ -29,17 +29,17 @@ export function registerProtoCommands(app) {
   // tools (single keys while no text field has focus)
   const tool = (id, label, key, icon) => def(`proto.tool.${id}`, label, () => ws().tools.set(id), { icon, shortcut: key, checked: (a) => on(a) && (a.protoUI.tool === id || (id === "move" && a.protoUI.tool === "connect")) });
   tool("move", "Move Tool", "V", "cursor");
-  tool("frame", "Frame Tool", "F", "hash");
-  tool("rect", "Rectangle Tool", "R", "square");
-  tool("ellipse", "Ellipse Tool", "O", "circle");
-  tool("shape", "Shape Tool", "Shift+S", "pentagon");
-  tool("line", "Line Tool", "L", "slash-lg");
-  tool("pen", "Pen Tool", "P", "vector-pen");
-  tool("pencil", "Pencil Tool", "Shift+P", "pencil");
-  tool("text", "Text Tool", "T", "fonts");
-  tool("image", "Image Tool", "Shift+Mod+K", "image");
+  tool("frame", N_("Frame Tool"), "F", "hash");
+  tool("rect", N_("Rectangle Tool"), "R", "square");
+  tool("ellipse", N_("Ellipse Tool"), "O", "circle");
+  tool("shape", N_("Shape Tool"), "Shift+S", "pentagon");
+  tool("line", N_("Line Tool"), "L", "slash-lg");
+  tool("pen", N_("Pen Tool"), "P", "vector-pen");
+  tool("pencil", N_("Pencil Tool"), "Shift+P", "pencil");
+  tool("text", N_("Text Tool"), "T", "fonts");
+  tool("image", N_("Image Tool"), "Shift+Mod+K", "image");
   tool("hand", "Hand Tool", "H", "hand-index");
-  tool("zoom", "Zoom Tool", "Z", "zoom-in");
+  tool("zoom", N_("Zoom Tool"), "Z", "zoom-in");
   tool("comment", "Comment Tool", "C", "chat-quote");
 
   // insert

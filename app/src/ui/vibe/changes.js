@@ -22,7 +22,7 @@
 //   - Binary values (pixel canvases, image bytes) are never serialized: pixel/image layers record their render
 //     revision instead, so a pixel change shows up as "pixels changed" (thumbnails only).
 //   - Text files above MAX_DIFF_CHARS are reported as tooLarge (no line diff), never diffed.
-import { t } from "../../i18n/index.js";
+import { t, N_ } from "../../i18n/index.js";
 import { diffBlocks, splitLines } from "../../engine/git/diff.js";
 
 export const MAX_PROP_JSON = 20000;
@@ -158,7 +158,7 @@ export function describeProp(key, beforeJson, afterJson) {
   return [`${key} ${fmt(key, a)} → ${fmt(key, b)}`];
 }
 
-const LABELS = { rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", star: "Star", path: "Curve", text: "Text", image: "Image", pixel: "Pixel layer", group: "Group", adjust: "Adjustment", table: "Table", chart: "Chart" };
+const LABELS = { rect: "Rectangle", ellipse: "Ellipse", polygon: "Polygon", star: "Star", path: "Curve", text: "Text", image: "Image", pixel: N_("Pixel layer"), group: "Group", adjust: "Adjustment", table: "Table", chart: "Chart" };
 export const typeLabel = (t) => LABELS[t] || t || "Layer";
 
 /** One readable line per layer change. */

@@ -1001,7 +1001,7 @@ export class SlidesView {
     };
     const colorField = (k, label) => h("label.of-ofield", h("span", t(label)), (inputs[k] = h("input", { type: "color", value: state[k], oninput: (e) => ((state[k] = e.target.value), draw()) })));
     const fontField = (k, label) => h("label.of-ofield", h("span", t(label)), (inputs[k] = h("input.of-oinput", { value: state[k], maxlength: 80, onchange: (e) => ((state[k] = e.target.value.trim() || state[k]), draw()) })));
-    const fields = h("div.of-sl-theme-fields", colorField("bg", "Background"), colorField("text", "Text"), colorField("accent", "Accent"), colorField("accent2", "Second accent"), fontField("heading", "Heading font"), fontField("body", "Body font"));
+    const fields = h("div.of-sl-theme-fields", colorField("bg", "Background"), colorField("text", "Text"), colorField("accent", "Accent"), colorField("accent2", N_("Second accent")), fontField("heading", "Heading font"), fontField("body", "Body font"));
     draw();
     openDialog({
       title: t("Themes"),
