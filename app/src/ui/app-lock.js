@@ -248,7 +248,7 @@ async function askCurrent(title) {
 
 /** Changes the passphrase and re-encrypts the protected data. */
 export async function changePassphrase(app) {
-  const cur = await askCurrent("Change passphrase");
+  const cur = await askCurrent(t("Change passphrase"));
   if (!cur) return false;
   if (cur.error) return app.toast(t("That passphrase is not correct."), "danger", 3000), false;
   const pass = await passphraseDialog({ title: t("New passphrase"), ok: t("Change"), confirm: true });

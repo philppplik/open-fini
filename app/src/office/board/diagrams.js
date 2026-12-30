@@ -32,7 +32,7 @@ export function buildDiagram(kind, { title = "", items = [], page, at = [0, 0], 
   if (kind === "mindmap") {
     const R = 260 + list.length * 12;
     const cx = R + 120, cy = R + 60;
-    const center = shape("ellipse", cx - 110, cy - 50, 220, 100, title || "Topic", { fill: "#ffe066", fontSize: 24 });
+    const center = shape("ellipse", cx - 110, cy - 50, 220, 100, title || t("Topic"), { fill: "#ffe066", fontSize: 24 });
     list.forEach((it, i) => {
       const a = (i / list.length) * Math.PI * 2 - Math.PI / 2;
       const b = shape("rect", cx + Math.cos(a) * R - 90, cy + Math.sin(a) * R * 0.75 - 35, 180, 70, it.text, { fill: COLORS[i % COLORS.length], round: true });

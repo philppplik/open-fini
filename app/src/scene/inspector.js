@@ -276,11 +276,11 @@ export function createInspector(ui) {
         ...motion.shapeRows(c)));
       out.push(...motion.shapeSections(c));
     }
-    if (c.type === "solid") out.push(section(N_("Solid color"), row("Color", color({ get: () => clip().color, set: (v) => upd({ color: v }, "Change Color") }))));
+    if (c.type === "solid") out.push(section(N_("Solid color"), row("Color", color({ get: () => clip().color, set: (v) => upd({ color: v }, N_("Change Color")) }))));
     if (c.type === "comp") {
       out.push(section(N_("Composition"),
         h("div.of-scene-insp__btns", btn("Open composition", () => ui.openCompClip(id), "box-arrow-in-down-right")),
-        check(N_("Collapse transformations"), () => clip().collapse, (on) => upd({ collapse: on }, "Collapse Transformations"), N_("Draw the composition's layers straight into this sequence (sharp at any scale)"))));
+        check(N_("Collapse transformations"), () => clip().collapse, (on) => upd({ collapse: on }, N_("Collapse Transformations")), N_("Draw the composition's layers straight into this sequence (sharp at any scale)"))));
     }
 
     if (c.type !== "audio") {
@@ -336,7 +336,7 @@ export function createInspector(ui) {
         out.push(section(N_("Crop"), cr("crop.l", "Left"), cr("crop.r", "Right"), cr("crop.t", "Top"), cr("crop.b", "Bottom")));
       }
       const mask = () => clip().mask;
-      const setMask = (patch) => upd({ mask: patch === null ? null : { shape: "rect", x: 0, y: 0, w: 1, h: 1, feather: 0, invert: false, ...mask(), ...patch } }, "Change Mask");
+      const setMask = (patch) => upd({ mask: patch === null ? null : { shape: "rect", x: 0, y: 0, w: 1, h: 1, feather: 0, invert: false, ...mask(), ...patch } }, N_("Change Mask"));
       out.push(section(N_("Mask"),
         row("Shape", select({ get: () => mask()?.shape || "none", set: (v) => setMask(v === "none" ? null : { shape: v, ...(v === "path" && !mask()?.d ? { d: "M50 0L100 50L50 100L0 50Z", vw: 100, vh: 100 } : {}) }), options: [{ value: "none", label: "None" }, { value: "rect", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }, { value: "path", label: "Path" }] })),
         c.mask?.shape === "path" ? h("div.of-scene-insp__btns", btn("Edit points", () => ui.editPath({ id, what: "mask" }), "bezier2")) : null,

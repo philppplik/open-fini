@@ -178,7 +178,7 @@ export function mountGit(ws, el) {
       const name = await promptDialog({ title: "New branch", label: tr("Branch name (starting at {short})", { short: c.short }), ok: "Create" });
       if (name) run(async () => (await svc.createBranch(name.trim(), { checkout: false }), (await svc.checkout(name.trim()))), tr("Switched to {name}.", { name }));
     });
-    mk("Tag…", async () => {
+    mk(tr("Tag…"), async () => {
       const name = await promptDialog({ title: tr("New tag"), label: tr("Tag name for {short}", { short: c.short }), ok: tr("Tag") });
       if (name) run(() => svc.createTag(name.trim(), "", c.oid), `Tagged ${name}.`);
     });
@@ -270,9 +270,9 @@ export function mountGit(ws, el) {
     }
     const group = (title, rows, kind, acts) => (rows.length ? h("div.of-git__group", h("div.of-git__grouphead", h("span", `${title} (${rows.length})`), h("div.of-side__actions", ...acts)), ...rows.map((c) => changeRow(c, kind))) : null);
     wrap.append(
-      group("Merge conflicts", conflicts, "unstaged", []) ?? "",
-      group("Staged changes", staged, "staged", [iconButton({ icon: "dash-lg", label: "Unstage all", onClick: () => run(() => svc.unstage("all")) })]) ?? "",
-      group("Unstaged", unstaged, "unstaged", [iconButton({ icon: "arrow-counterclockwise", label: "Discard all changes", onClick: () => discard(unstaged.map((c) => c.path)) }), iconButton({ icon: "plus-square", label: "Stage all", onClick: () => run(() => svc.stage(unstaged.map((c) => c.path))) })]) ?? "",
+      group(tr("Merge conflicts"), conflicts, "unstaged", []) ?? "",
+      group(tr("Staged changes"), staged, "staged", [iconButton({ icon: "dash-lg", label: "Unstage all", onClick: () => run(() => svc.unstage("all")) })]) ?? "",
+      group(tr("Unstaged"), unstaged, "unstaged", [iconButton({ icon: "arrow-counterclockwise", label: "Discard all changes", onClick: () => discard(unstaged.map((c) => c.path)) }), iconButton({ icon: "plus-square", label: "Stage all", onClick: () => run(() => svc.stage(unstaged.map((c) => c.path))) })]) ?? "",
     );
     if (!st.changes.length) wrap.append(h("div.of-empty", tr("No changes. Edit a file and it appears here.")));
     return wrap;
@@ -417,10 +417,10 @@ export function mountGit(ws, el) {
       b.addEventListener("click", fn);
       bar.append(b);
     };
-    mk(r ? "Settings" : "Connect remote…", "gear", () => import("./git-remote.js").then((m) => m.openRemoteDialog(ws, svc)));
+    mk(r ? tr("Settings") : tr("Connect remote…"), "gear", () => import("./git-remote.js").then((m) => m.openRemoteDialog(ws, svc)));
     if (r) {
-      mk("Pull", "download", () => import("./git-remote.js").then((m) => m.syncAction(ws, svc, "pull")));
-      mk("Push", "upload", () => import("./git-remote.js").then((m) => m.syncAction(ws, svc, "push")), true);
+      mk(tr("Pull"), "download", () => import("./git-remote.js").then((m) => m.syncAction(ws, svc, "pull")));
+      mk(tr("Push"), "upload", () => import("./git-remote.js").then((m) => m.syncAction(ws, svc, "push")), true);
     }
     wrap.append(bar);
     return wrap;

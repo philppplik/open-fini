@@ -308,7 +308,7 @@ export function renderVscodeTab(app, container) {
 
   function drawBar() {
     empty(seg);
-    seg.append(segBtn("installed", `Installed (${host?.list().length ?? 0})`), segBtn("registry", "Open VSX"));
+    seg.append(segBtn("installed", t("Installed ({n})", { n: host?.list().length ?? 0 })), segBtn("registry", "Open VSX"));
     bar.replaceChildren(seg, query, category, button("Search", () => search(), { icon: "search" }), h("span.of-ext-toolbar__sp"), button(t("Install .vsix…"), () => pickAndInstallVsix(app), { icon: "file-earmark-zip" }));
   }
 
