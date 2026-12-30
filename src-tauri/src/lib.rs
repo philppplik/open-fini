@@ -198,7 +198,7 @@ fn reveal_main_window(app: &AppHandle) {
 /// say nothing about the main window, which may have been closed and be starting again.
 #[tauri::command]
 fn launch_ready(window: tauri::WebviewWindow) {
-    if window.label() == MAIN_WINDOW {
+    if [MAIN_WINDOW, SPLASH_WINDOW].contains(&window.label()) {
         reveal_main_window(window.app_handle());
     }
 }
