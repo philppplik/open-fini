@@ -179,23 +179,28 @@ struct Launch {
 /// Shows the main window and closes the splash window, once. Every failure here is ignored: the splash window is
 /// decoration and must never keep the app from starting.
 fn reveal_main_window(app: &AppHandle) {
+    // without a main window there is nothing to reveal: the next one must not count as shown
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return;
+    };
     if app.state::<Launch>().revealed.swap(true, Ordering::SeqCst) {
         return;
     }
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    let _ = window.show();
+    let _ = window.set_focus();
     if let Some(splash) = app.get_webview_window(SPLASH_WINDOW) {
         let _ = splash.destroy();
     }
 }
 
 /// Called by the main window when the app is ready (or right away when the launch screen is turned off, or when a
-/// prompt such as the app lock must be visible). Idempotent.
+/// prompt such as the app lock must be visible). Idempotent. Second windows load the same page and call it too: they
+/// say nothing about the main window, which may have been closed and be starting again.
 #[tauri::command]
-fn launch_ready(app: AppHandle) {
-    reveal_main_window(&app);
+fn launch_ready(window: tauri::WebviewWindow) {
+    if window.label() == MAIN_WINDOW {
+        reveal_main_window(window.app_handle());
+    }
 }
 
 /// Closing the main window leaves its pop-out windows open. They look like it, but computer use and the MCP server
