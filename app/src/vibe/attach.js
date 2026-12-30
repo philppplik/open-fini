@@ -63,30 +63,30 @@ async function one(file, n, problems) {
   const name = file.name || "file";
   const type = file.type || "";
   const hint = ` (attachment ${n}; open_attachment opens it as a new document)`;
-  const say = (text) => [{ type: "text", text }];
+  const block = (text) => [{ type: "text", text }];
   try {
     if (!file.size) throw new Error("The file is empty.");
     const svg = type === "image/svg+xml" || /\.svg$/i.test(name);
     if (!svg && !DOCUMENT.test(name) && (/^image\//.test(type) || PICTURE.test(name))) {
       try {
-        return [...say(`[Attached image: ${name}${hint}]`), { type: "image", ...(await pictureFor(file)) }];
+        return [...block(`[Attached image: ${name}${hint}]`), { type: "image", ...(await pictureFor(file)) }];
       } catch {
         problems.push({ name, why: "image" });
-        return say(`[Attached image: ${name}${hint}. It could not be shown to you: it is damaged, or of a kind that cannot be converted. Do not guess what it shows. Try open_attachment, or ask the user for a PNG or JPEG.]`);
+        return block(`[Attached image: ${name}${hint}. It could not be shown to you: it is damaged, or of a kind that cannot be converted. Do not guess what it shows. Try open_attachment, or ask the user for a PNG or JPEG.]`);
       }
     }
     if (svg || /^text\//.test(type) || TEXT.test(name)) {
       // the beginning is enough for the model, so that a file of any size can be attached
       const text = await within(file.slice(0, MAX_TEXT * 4).text());
       const cut = text.length > MAX_TEXT || file.size > MAX_TEXT * 4;
-      if (!text.slice(0, 2000).includes("\0")) return say(`[Attached file: ${name}${cut ? " (truncated)" : ""}${hint}]\n\`\`\`\n${text.slice(0, MAX_TEXT)}\n\`\`\``);
+      if (!text.slice(0, 2000).includes("\0")) return block(`[Attached file: ${name}${cut ? " (truncated)" : ""}${hint}]\n\`\`\`\n${text.slice(0, MAX_TEXT)}\n\`\`\``);
     } else if (DOCUMENT.test(name) || attachmentKind(name, type).studio) {
-      return say(`[Attached document “${name}” (${file.size} bytes)${hint}. You cannot read the bytes directly: call open_attachment to import it as a new document, then describe_page, describe_document_pages, extract_pdf_text, office_read_document or get_import_report.]`);
+      return block(`[Attached document “${name}” (${file.size} bytes)${hint}. You cannot read the bytes directly: call open_attachment to import it as a new document, then describe_page, describe_document_pages, extract_pdf_text, office_read_document or get_import_report.]`);
     }
-    return say(`[Attached file “${name}” (${type || "unknown type"}, ${file.size} bytes)${hint} could not be read as text or image. Say so to the user; do not guess what is in it.]`);
+    return block(`[Attached file “${name}” (${type || "unknown type"}, ${file.size} bytes)${hint} could not be read as text or image. Say so to the user; do not guess what is in it.]`);
   } catch {
     problems.push({ name, why: "file" });
-    return say(`[Attached file “${name}” could not be read: it is empty, was moved or changed, or cannot be opened. Say so to the user and ask them to attach it again.]`);
+    return block(`[Attached file “${name}” could not be read: it is empty, was moved or changed, or cannot be opened. Say so to the user and ask them to attach it again.]`);
   }
 }
 
