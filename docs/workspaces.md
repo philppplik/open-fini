@@ -39,7 +39,9 @@ when the window gets wider again. The bottom dock stays below the canvas.
 
 Every studio has it. The first panel docked there gets a height of 260 px; drag the upper edge to change it (or focus the edge
 and press ↑ / ↓). Your height is saved per studio. The dock never gets lower than one line of tabs and some content per
-stacked group, and in a low window it makes room for the canvas until the window is higher again.
+stacked group, and in a low window it makes room for the canvas until the window is higher again. In Code Studio
+it leaves the height that the page and the editor need; without room for its smallest height it folds to its icon strip, and a
+click there shows the panel over the page.
 
 ## Tear a panel off into its own window
 

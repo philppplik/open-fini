@@ -293,15 +293,19 @@ function insertGroup(L, g, target) {
   return L;
 }
 
+/** True when the bottom dock has no room for its smallest height: it is drawn as its icon strip until there is room. */
+export const bottomFolds = (windowHeight, rest = LIMITS.bottom.rest) => windowHeight - rest < LIMITS.bottom.min;
+
 /** How many groups stand on top of each other in a node, at its tallest place. */
 const rowsOf = (n) => (n?.type !== "split" ? 1 : n.dir === "column" ? n.children.reduce((a, c) => a + rowsOf(c), 0) : Math.max(...n.children.map(rowsOf)));
 
 /**
  * The height the bottom dock is drawn with: the wanted one (default: the stored one), but every stacked group shows its
- * tabs and some content, and the main area above keeps its place in a low window. The stored size is not changed.
+ * tabs and some content, and the main area above keeps its place (`rest`, with the bars) in a low window. The stored size
+ * is not changed.
  */
-export function bottomHeight(layout, windowHeight = Infinity, px = layout.regions.bottom.size) {
-  const { min, row, rest, max } = LIMITS.bottom;
+export function bottomHeight(layout, windowHeight = Infinity, px = layout.regions.bottom.size, rest = LIMITS.bottom.rest) {
+  const { min, row, max } = LIMITS.bottom;
   const most = Math.max(min, Math.min(max, windowHeight - rest));
   return Math.round(clamp(px, Math.min(most, Math.max(min, rowsOf(layout.regions.bottom.root) * row)), most));
 }

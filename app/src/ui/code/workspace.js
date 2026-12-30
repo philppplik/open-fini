@@ -2,7 +2,7 @@
 // outline, element palette, search, assets and the console. This module owns the state that the parts share
 // (selected element, style target, undo of visual operations) and every operation that changes the project.
 import { contentRestored } from "../../core/security.js";
-import { Emitter, h, empty, debounce } from "../../core/util.js";
+import { Emitter, h, empty, debounce, frameScheduler } from "../../core/util.js";
 import { ensureWeb } from "../../core/web.js";
 import * as E from "../../engine/web/index.js";
 import { t } from "../../i18n/index.js";
@@ -288,15 +288,53 @@ export class CodeWorkspace extends Emitter {
     const key = this.#splitKey();
     return E.clampRatio(st[key] ?? (key === "splitH" ? st.split : undefined) ?? 0.5, this.#splitTotal(), 240);
   }
+  /**
+   * The least height of each pane: its bars as they are now plus something to work with (page 200 px, code 160 px).
+   * 0 for a pane that is not shown.
+   */
+  #paneNeeds() {
+    const need = (el, least) => {
+      if (!el?.offsetHeight) return 0;
+      let bars = 0;
+      for (const c of el.children) {
+        const { position, flexGrow } = getComputedStyle(c);
+        if (position !== "absolute" && flexGrow === "0") bars += c.offsetHeight; // what grows is the content
+      }
+      return bars + least;
+    };
+    const pv = this.preview;
+    return {
+      code: need(this.editors.el, 160),
+      page: need(pv.el, pv.rulersOn ? 220 : 200) || (this.docPreview.el.offsetHeight ? 240 : 0),
+    };
+  }
+  /** The height the workbench needs so that neither the page nor the code vanishes (ui/docking keeps it free). */
+  minHeight() {
+    if (!this.splitEl?.offsetHeight) return 0;
+    this.#applyLayout(); // the arrangement for the window as it is now, not the one before the last resize
+    const { code, page } = this.#paneNeeds();
+    return E.isStacked(this.layout) ? code + page + 4 : Math.max(code, page);
+  }
+  /** Shares the height again after the window, a bar or a notice changed. */
+  fit() {
+    this.#applyLayout();
+    if (this.app.codeUI === this) this.app.dock?.fit();
+  }
   #applyLayout() {
     if (!this.splitEl) return;
-    const l = E.resolveLayout(this.layoutChoice, this.splitEl.clientWidth);
+    const l = E.resolveLayout(this.layoutChoice, this.splitEl.clientWidth, window.innerHeight);
     const changed = this.splitEl.dataset.layout !== l;
     this.splitEl.dataset.layout = l;
     this.splitEl.classList.toggle("vertical", E.isStacked(l));
     const bar = this.splitEl.querySelector(".of-split__bar");
     bar.setAttribute("aria-orientation", E.isStacked(l) ? "horizontal" : "vertical");
-    const r = this.splitRatio();
+    let r = this.splitRatio();
+    if (E.isStacked(l)) {
+      // drawn so that both keep their least height; the ratio a person has set is kept for a taller window
+      const { code, page } = this.#paneNeeds();
+      const total = this.#splitTotal();
+      if (code && page) r = total < code + page ? code / (code + page) : Math.max(code / total, Math.min(1 - page / total, r));
+    }
     this.splitEl.style.setProperty("--split", String(r));
     bar.setAttribute("aria-valuenow", String(Math.round(r * 100)));
     if (changed) {
@@ -348,7 +386,8 @@ export class CodeWorkspace extends Emitter {
       this.#setRatio(next);
       relayout();
     });
-    new ResizeObserver(() => this.#applyLayout()).observe(this.splitEl);
+    const ro = new ResizeObserver(frameScheduler(() => this.fit())); // in the next frame: fit() changes what is observed
+    for (const el of [this.splitEl, this.preview.body, this.editors.host]) ro.observe(el); // a bar or notice that comes or goes changes the last two
     this.#applyLayout();
   }
 
