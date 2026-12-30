@@ -113,6 +113,8 @@ export function createOpenAIResponsesProvider(opts) {
             yield { type: "thinking", delta: o.delta };
           } else if (type === "response.output_item.added" && o.item?.type === "function_call") {
             if (o.item.call_id && o.item.name) yield { type: "tool_call_start", id: o.item.call_id, name: o.item.name };
+          } else if (type === "response.function_call_arguments.delta") {
+            yield { type: "alive" };
           } else if (type === "response.output_item.done" && o.item && o.item.type === "function_call") {
             const r = parseJsonLenient(o.item.arguments);
             const ok = r.ok && r.value && typeof r.value === "object" && !Array.isArray(r.value);

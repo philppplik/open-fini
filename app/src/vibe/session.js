@@ -44,7 +44,6 @@ import { sleep } from "../ai/util.js";
 import { MessageQueue } from "./message-queue.js";
 import { createLedger, updateLedger, ledgerView, ledgerText, openPoints, settled, hasContent, parkQuestion } from "./ledger.js";
 
-const MAX_TEXT_ATTACHMENT = 60_000;
 // tools a skill restriction never blocks: the assistant must still be able to talk, plan and load skills
 const ALWAYS_ALLOWED = new Set(["use_skill", "update_plan", "task_ledger", "ask_user", "get_document_info", "screenshot"]);
 // removed from the tool list when memory is off (globally or for this chat)
@@ -113,6 +112,7 @@ export class VibeSession extends Emitter {
     this.declined = false; // the last plan was not approved: other work goes on, but no app is created without a new plan
     this.fixing = null; // state of the automatic correction (vibe/repair.js)
     this.live = [];
+    this.unread = []; // attached files that could not be read, until the person has been told
     this.attachments = []; // { name, type, size, file, openedDoc? } (memory only)
     this.overrides = chat?.overrides || {}; // per-chat { activeProvider, model, approval }
     this.agentMgr = null;
@@ -332,6 +332,7 @@ export class VibeSession extends Emitter {
       const m = { role: "user", content: blocks.length === 1 ? x.text : blocks, steer: true };
       this.live.push({ type: "steer", text: x.text });
       this.emit("message", m);
+      this.#tellUnread();
       out.push(m);
     }
     return out;
@@ -789,33 +790,24 @@ export class VibeSession extends Emitter {
   // ------------------------------------------------------------ running
 
   async #attachmentBlocks(files) {
-    const blocks = [];
-    for (const f of files) {
-      const idx = this.attachments.length;
-      this.attachments.push({ name: f.name, type: f.type, size: f.size, file: f });
-      const hint = ` (attachment ${idx + 1}; open_attachment opens it as a new document)`;
-      if (/^image\//.test(f.type)) {
-        const bytes = new Uint8Array(await f.arrayBuffer());
-        let bin = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        blocks.push({ type: "text", text: `[Attached image: ${f.name}${hint}]` }, { type: "image", mime: f.type, data: btoa(bin) });
-      } else if (f.size <= 4_000_000 && (/^text\//.test(f.type) || /\.(md|txt|csv|json|html?|css|m?js|svg|xml|yml|yaml|ts|tsx|jsx|py|sql)$/i.test(f.name))) {
-        let text = await f.text();
-        const cut = text.length > MAX_TEXT_ATTACHMENT;
-        if (cut) text = text.slice(0, MAX_TEXT_ATTACHMENT);
-        blocks.push({ type: "text", text: `[Attached file: ${f.name}${cut ? " (truncated)" : ""}${hint}]\n\`\`\`\n${text}\n\`\`\`` });
-      } else if (/\.(pdf|ai|psd|psb|idml|sketch)$/i.test(f.name)) {
-        blocks.push({ type: "text", text: `[Attached document “${f.name}” (${f.size} bytes)${hint}. You cannot read the bytes directly: call open_attachment to import it as a new document, then describe_page, describe_document_pages, extract_pdf_text or get_import_report.]` });
-      } else blocks.push({ type: "text", text: `[Attached file “${f.name}” (${f.type || "unknown type"}, ${f.size} bytes)${hint} could not be read as text or image.]` });
-    }
+    const { attachmentBlocks } = await import("./attach.js");
+    const at = this.attachments.length;
+    this.attachments.push(...files.map((f) => ({ name: f.name, type: f.type, size: f.size, file: f })));
+    const { blocks, problems } = await attachmentBlocks(files, at);
+    this.unread.push(...problems);
     return blocks;
+  }
+  /** Files nobody could read: said below the message they came with. */
+  #tellUnread() {
+    for (const { name, why } of this.unread.splice(0)) this.emit("notice", { kind: "info", text: why === "image" ? t("“{name}” could not be opened as a picture, so the model does not see it. Save it as PNG or JPEG and attach it again.", { name }) : t("“{name}” could not be read. Is it empty, or was it moved? Attach it again.", { name }) });
   }
 
   /**
    * `keep` (retry, edit and resend): the start of the transcript the conversation continues from. The rest is dropped only
    * once the message is really sent: a request that cannot start (no model, locked keys, too many chats) loses nothing.
+   * `attached`: blocks of the message that is sent again (chat-ops.js, retryPlan): its files are not read a second time.
    */
-  async send(text, files = [], keep = null, { auto = "" } = {}) {
+  async send(text, files = [], keep = null, { auto = "", attached = [] } = {}) {
     if (this.running || this.starting) return keep || auto ? undefined : this.enqueue(text, files);
     this.starting = true; // set synchronously: the hub must not reuse this chat while send() is still preparing
     this.abortCtl = new AbortController(); // Stop works while the tools are still being put together
@@ -823,7 +815,7 @@ export class VibeSession extends Emitter {
     try {
       const start = this.abortCtl.signal;
       const stopped = new Promise((r) => start.addEventListener("abort", () => r("stopped"), { once: true }));
-      const run = this.#send(text, files, keep, auto, start);
+      const run = this.#send(text, files, keep, auto, start, attached);
       const first = await Promise.race([run, stopped.then((x) => (this.running ? run : x))]);
       good = first === "good";
       run.catch(() => {});
@@ -834,7 +826,7 @@ export class VibeSession extends Emitter {
     if (good && !this.hidden && this.messages.items.length) setTimeout(() => this.queueStart()?.catch((err) => this.emit("error", err)), 0);
   }
 
-  async #send(text, files, keep, auto, stop) {
+  async #send(text, files, keep, auto, stop, attached) {
     const app = this.app;
     const s = this.settings();
     const ai = await this.hub.ai();
@@ -861,7 +853,7 @@ export class VibeSession extends Emitter {
     this.gate = newApp || (planning && this.gate && !this.declined);
     const tools = await this.#buildTools();
     if (doc && !this.pinnedDoc) this.pinnedDoc = doc;
-    const userBlocks = [...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
+    const userBlocks = [...attached, ...(files.length ? await this.#attachmentBlocks(files) : []), { type: "text", text }];
     const userMsg = { role: "user", content: userBlocks.length === 1 ? text : userBlocks, ...(auto ? { auto } : {}) };
     if (stop.aborted) return "stopped"; // Stop was pressed before anything was sent
     this.#closeOpenCalls();
@@ -890,6 +882,7 @@ export class VibeSession extends Emitter {
     globalThis.navigator?.locks?.request?.(this.#lockName(), { ifAvailable: true }, (l) => l && new Promise((r) => (releaseLock = r)))?.catch?.(() => {});
     this.#save(true);
     this.emit("message", userMsg);
+    this.#tellUnread();
     this.status_.begin({ runId: this.runId });
     this.emit("ledger", this.ledger);
     this.emit("parked", this.parked);

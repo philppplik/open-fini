@@ -49,6 +49,13 @@ export function explainError(error, info) {
     overloaded: t("The AI service is overloaded. Wait a few minutes, or choose another model."),
     timeout: t("The AI service did not answer in time. Try again, or choose another model."),
     model_unavailable: t("This model is not available for this request. Choose another model."),
+    empty: t("The model sent an empty answer. Try again, or choose another model."),
+    network: t("The connection to the AI service failed or broke off. Check it and try again. Nothing is lost."),
+    stopped_early: t("The AI service broke off the answer. Try again, put the request in other words, or choose another model."),
+    context_length: t("The chat is too long for this model, or a file in it is too large. Start a new chat, or choose a model that can read more."),
+    content_filter: t("The AI service blocked this request. Put it in other words, or choose another model."),
+    invalid_request: t("The AI service did not accept the request. Try again, or choose another model."),
+    unknown: info?.status >= 500 ? t("The AI service has a problem of its own right now. Try again in a few minutes, or choose another model.") : "",
   }[info?.category];
   if (!error) return plain || t("The request failed.");
   return plain ? `${plain} (${String(error).replace(/\s+/g, " ").slice(0, 200)})` : error;

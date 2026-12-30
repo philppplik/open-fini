@@ -12,7 +12,7 @@ Vibe Studio is OpenFini's AI studio (`Alt+5`). You describe what you want and an
 
 Type "Make a 1080x1350 poster for a jazz night on Friday with a bold headline." and press `Enter`. Tool cards appear in the chat while the **Canvas** panel updates. Not right? **Undo last AI run** (Activity panel, chat footer or the bar after a quick action) restores the document as it was before the request.
 
-Composer extras: attach images and text files (paperclip), start a skill or command with `/` (`/new`, `/undo`, `/stop-all`, `/create-skill`, `/<skill>`), choose the approval mode and thinking effort. The assistant knows which layers you have selected, so "make this bigger" works.
+Composer extras: attach images and text files (paperclip), start a skill or command with `/` (`/new`, `/undo`, `/stop-all`, `/create-skill`, `/<skill>`), choose the approval mode and thinking effort. The assistant knows which layers you have selected, so "make this bigger" works. A model that cannot see a picture goes on with your words and tells you so; *Start again* sends the files along.
 
 While it works, the line above the message box says what you are waiting for: the model, a service that limits the requests (with a countdown
 and **Another model**), a local program that loads the model, or a step. Under the answer you see how long it took and why.

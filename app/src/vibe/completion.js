@@ -6,7 +6,7 @@ import { CHECK_MARK } from "./chat-ops.js";
 import { openPoints } from "./ledger.js";
 import { asksForChange, claimsChange } from "./claims.js";
 
-export const LIMITS = { cut: 3, announce: 2, idle: 2, verify: 2 };
+export const LIMITS = { cut: 3, announce: 2, idle: 2, verify: 2, empty: 1 };
 
 const WHOLE = /\b(whole|entire|complete(ly)?|everything|every (page|screen|slide)|all (pages|screens|slides|sections|chapters)|full (website|app|deck|campaign|project)|from start to finish|end to end|project|campaign|brand (kit|identity|system)|series|multi-?page|step by step|until (it|everything|all)|ganze[rsn]?|gesamte[rsn]?|komplett\w*|vollständig\w*|alles|alle (seiten|folien|kapitel|bildschirme)|projekt\w*|kampagne|serie|bis (es|alles)|von anfang bis ende)\b/i;
 
@@ -46,6 +46,7 @@ export function judge({ text, truncated, ledger, request, stats, memo, canList =
   const say = (kind, t) => ({ kind, say: `${CHECK_MARK} ${t}` });
   if (truncated && count("cut") <= LIMITS.cut) return say("cut", "Your last answer was cut off by its length limit. Go on exactly where it stopped. Write long content in several smaller calls.");
   const points = ledger?.points || [];
+  if (!points.length && !String(text || "").trim() && stats.calls > 0 && count("empty") <= LIMITS.empty) return say("empty", "You ended without a word. When something is missing, do it now. Then say in one or two sentences what came out.");
   if (points.length) {
     const open = openPoints(ledger);
     if (open.length) {

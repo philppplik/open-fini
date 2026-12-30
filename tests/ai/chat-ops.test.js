@@ -42,5 +42,6 @@ test("retry, delete and branch operate on whole turns", () => {
   b[0].content = "changed";
   assert.equal(m[0].content, "make a poster"); // deep copy
   assert.equal(retryPlan([], 0), null);
-  assert.equal(retryPlan([{ role: "user", content: [{ type: "image", mime: "image/png", data: "x" }, { type: "text", text: "describe" }] }], 0), null);
+  const files = [{ type: "text", text: "[Attached image: a.png (attachment 1)]" }, { type: "image", mime: "image/png", data: "x" }];
+  assert.deepEqual(retryPlan([{ role: "user", content: [...files, { type: "text", text: "describe" }] }], 0), { keep: [], text: "describe", attached: files }, "a message is sent again with its files");
 });

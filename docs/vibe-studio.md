@@ -638,6 +638,9 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   through the same importers as File ▸ Open (images in Pixel, SVG in Vector, PDF and Illustrator in Layout with the
   default import options, PSD, IDML, Sketch, text and code files in Code). Opening asks for approval only in Careful
   mode. Attachments are kept in memory for the session; after a restart attach the file again.
+  What the model gets of a file (`vibe/attach.js`): a picture with at most 2000 px, converted when it is not PNG, JPEG, WebP or GIF; the first 60,000
+  characters of a text file or SVG; for PDF, Office, Photoshop and similar files a note to open them. When the service refuses a picture, stays silent
+  or answers with nothing, the request goes out once more without it, and the chat says so (`ai/model-limits.js`).
 - **Comments** (`tools/comments.js`, work without a room, saved in the document): `list_comments` and `get_comment_context` (read-only;
   every thread comes with the exact target: layer id/name/type/bounds, code file + lines + excerpt, website element + HTML, Office
   paragraph + quote; the context adds a cropped screenshot or surrounding lines), `add_comment`, `reply_comment`, `resolve_comment`.

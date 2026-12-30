@@ -42,19 +42,22 @@ export function turnMarkdown(messages, i) {
   return messages.slice(start, end).filter((m) => !isToolResultOnly(m)).map(messageMarkdown).filter(Boolean).join("\n\n");
 }
 
+const isAttached = (b) => b.type === "image" || (b.type === "text" && /^\[Attached /.test(b.text));
+
 /**
- * Retry plan for the turn at `i`: the messages to keep and the text to send again. Null when the user message has
- * attachments (they are not stored in a form that can be sent again) or there is no text.
+ * Retry plan for the turn at `i`: the messages to keep, the text to send again and, when the message had files, their
+ * blocks as they are stored (`attached`, for session.send). Null when there is no text.
  */
 export function retryPlan(messages, i) {
   if (!messages.length) return null;
   const { start } = turnBounds(messages, i);
   const m = messages[start];
   if (!m || !isRealUser(m)) return null;
-  if (Array.isArray(m.content) && m.content.some((b) => b.type !== "text")) return null;
-  const text = messageText(m);
-  if (!text || /^\[Attached/.test(text)) return null;
-  return { keep: messages.slice(0, start), text };
+  const blocks = blocksOf(m);
+  const attached = blocks.filter(isAttached);
+  const text = messageText({ ...m, content: blocks.filter((b) => !isAttached(b)) });
+  if (!text) return null;
+  return { keep: messages.slice(0, start), text, ...(attached.length ? { attached } : {}) };
 }
 
 /** Transcript without the turn at `i`. */

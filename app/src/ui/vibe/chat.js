@@ -269,7 +269,7 @@ export function createChat(vs) {
   function retryAt(i) {
     const plan = retryPlan(session.chat.messages, i);
     if (!plan || session.running) return;
-    send(plan.text, plan.keep);
+    send(plan.text, plan.keep, "now", plan.attached);
   }
   function retryLast() {
     if (session.running) return;
@@ -277,8 +277,9 @@ export function createChat(vs) {
     for (let i = msgs.length - 1; i >= 0; i--) {
       const m = msgs[i];
       if (isRealUser(m)) {
-        const t = textOfMessage(m);
-        if (t) send(t);
+        const plan = retryPlan(msgs, i);
+        // nothing came of it: the message is sent again in its place, with its files; else what was done stays above
+        if (plan) send(plan.text, i === msgs.length - 1 ? plan.keep : null, "now", plan.attached);
         return;
       }
     }
@@ -774,7 +775,7 @@ export function createChat(vs) {
   sendBtn.addEventListener("click", () => send());
 
   /** `when`: during a run "now" (read at the next step) or "after" (a request of its own when the run has ended). */
-  async function send(override, keep = null, when = "now") {
+  async function send(override, keep = null, when = "now", attached = []) {
     const own = typeof override !== "string";
     let text = own ? input.value.trim() : override.trim();
     if (!text && !files.length && !(own && mentions.chips.length)) return;
@@ -793,7 +794,7 @@ export function createChat(vs) {
     const edited = editing;
     if (own) {
       // edit and resend: continue from the edited turn
-      if (!running && editing >= 0 && editingIn === session.chat.messages) keep = retryPlan(editingIn, editing)?.keep;
+      if (!running && editing >= 0 && editingIn === session.chat.messages) ({ keep, attached = [] } = retryPlan(editingIn, editing) || { keep });
       editing = -1;
     }
     if (own) {
@@ -809,7 +810,7 @@ export function createChat(vs) {
     input.focus({ preventScroll: true });
     if (running) return void (when === "after" ? session.enqueue(message, f) : session.steer(message, f));
     try {
-      await session.send(message || t("Please look at the attached files."), f, keep);
+      await session.send(message || t("Please look at the attached files."), f, keep, { attached });
     } catch (err) {
       // nothing was sent: give the draft back
       if (own && !input.value) {
@@ -820,7 +821,7 @@ export function createChat(vs) {
         autosize();
         if (keep) editing = edited;
       }
-      note(tm(err.message), "error", { label: t("Try again"), run: () => (own ? send() : send(override, keep)) });
+      note(tm(err.message), "error", { label: t("Try again"), run: () => (own ? send() : send(override, keep, "now", attached)) });
     }
   }
 
