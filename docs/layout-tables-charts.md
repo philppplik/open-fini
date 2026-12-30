@@ -59,7 +59,7 @@ Merged cells keep the text of the top-left cell (empty cells adopt the joined te
 
 ### Data merge
 
-*Text ▸ Data Merge…* also fills `<<Field Name>>` markers inside table cells (preview and merged PDF export); cell texts are restored afterwards.
+*Text ▸ Data Merge…* (Data panel) also fills `<<Field Name>>` markers inside table cells, in the preview on the page and in the PDF with all records. The list is stored in the document (`settings.merge`, at most 5000 rows); the preview only changes what is drawn, never the texts. Assistant, MCP and `ofini`: `layout_merge_update` loads a list, `layout_merge_list` checks it, `data_merge` makes the pages.
 
 ## Charts
 

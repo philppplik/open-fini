@@ -188,6 +188,7 @@ export class TextTool extends Tool {
     this.end(true);
     const entry = this.doc.stories[node.storyId];
     if (!entry) return;
+    this.doc.mergeView?.off(); // type in the template, not in the preview of a record
     this.s = { node, caret: 0, anchor: 0, goalX: null, pending: null };
     this.pending = null;
     this.app.textEditor = this.s;

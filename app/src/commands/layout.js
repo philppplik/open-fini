@@ -154,7 +154,7 @@ export function registerLayoutCommands(app) {
   def("layout.toc", "Generate Table of Contents", (a) => generateToc(a), { enabled: hasDoc });
 
   // ---- data merge
-  def("layout.dataMerge", "Data Merge…", (a) => import("../ui/data-merge.js").then((m) => m.dataMergeDialog(a)), { enabled: hasDoc });
+  def("layout.dataMerge", "Data Merge…", (a) => import("../ui/data/merge-section.js").then((m) => m.openMerge(a)), { enabled: hasDoc });
 }
 
 function generateToc(app) {

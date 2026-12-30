@@ -29,7 +29,11 @@ The Table tool (`B`), Chart tool (`H`), the Data panel and the Table menu create
 
 ## Data merge
 
-*Text ▸ Data Merge…* loads a CSV. Use `<<Column Name>>` markers in text frames and table cells, preview each record in place, and export one merged PDF.
+Data merge makes one page per person or product from a list, for example name badges or invitations. *Text ▸ Data Merge…* opens it in the Data panel, in three steps:
+
+1. **List**: load a CSV file (the first row holds the column names) or try the example. The list is saved in the document. Everybody who gets the document can read it.
+2. **Fields**: click into a text and then on a column. A placeholder such as `<<First name>>` appears.
+3. **Check and export**: step through the records and see each one on the page. Empty values and placeholders without a column are listed, with a repair for a mistyped name. Then export one PDF with all records.
 
 ## Output
 
