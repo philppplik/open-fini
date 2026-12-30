@@ -1,10 +1,8 @@
 // OpenFini tools for Source Control (Git) of the website project. Reads are free; changes to history are local;
-// push/pull talk to the network and need approval.
+// push/pull talk to the network and need approval, every time and in every mode.
 import { tool, S } from "./helpers.js";
 import { gitServiceFor } from "../../ui/code/git-service.js";
 import { getSecret } from "../../ui/code/secrets.js";
-import { confirmDialog } from "../../ui/dialogs.js";
-import { vibeStore } from "../store.js";
 import { hiddenFile } from "../disk-files.js";
 
 const clip = (s, n = 12000) => (s.length > n ? `${s.slice(0, n)}\n… (${s.length - n} more characters)` : s);
@@ -17,13 +15,6 @@ export function gitTools(app) {
     await s.ready();
     if (needRepo && !s.exists) throw new Error("This project has no Git repository yet. Call git_init first.");
     return s;
-  };
-  /** In "auto" approval mode the session skips approval cards; outward actions still ask the person. */
-  const confirmOutward = async (message, name) => {
-    await vibeStore.load();
-    if (vibeStore.settings.approval === "auto" || vibeStore.settings.autoAllow.includes(name)) {
-      if (!(await confirmDialog({ title: "Assistant request", message, ok: "Allow" }))) throw new Error("The person declined.");
-    }
   };
   /** The branch and the address of the remote, for the question to the person. */
   const remoteOf = async () => {
@@ -128,7 +119,6 @@ export function gitTools(app) {
       const s = await svc();
       const remote = s.repo.remotes()[0];
       if (!remote) throw new Error("No remote is configured. Ask the person to connect one in Source Control > Remote.");
-      await confirmOutward(`Push the branch “${s.repo.head().branch}” to ${remote.url}?`, "git_push");
       const token = await getSecret(`git:${new URL(remote.url).hostname}`);
       if (!token) throw new Error("No access token is saved for this remote. Ask the person to add one in Source Control > Remote.");
       const r = await s.push({ token });
@@ -136,19 +126,18 @@ export function gitTools(app) {
     }, { needsApproval: async () => {
       const r = await remoteOf();
       return r ? `Push the branch “${r.branch}” to ${r.url} (network)?` : "Push the current branch to the remote repository (network)?";
-    } }),
+    }, alwaysAsk: true }),
 
     tool("git_pull", "Fetches the remote branch of the same name and merges it into the current branch.", {}, [], async () => {
       const s = await svc();
       const remote = s.repo.remotes()[0];
       if (!remote) throw new Error("No remote is configured.");
-      await confirmOutward(`Pull from ${remote.url}?`, "git_pull");
       const token = await getSecret(`git:${new URL(remote.url).hostname}`);
       const r = await s.pull({ token });
       return r.result === "conflict" ? { result: "conflict", conflicts: r.conflicts } : { result: r.result };
     }, { needsApproval: async () => {
       const r = await remoteOf();
       return r ? `Pull the branch “${r.branch}” from ${r.url} (network)?` : "Pull from the remote repository (network)?";
-    } }),
+    }, alwaysAsk: true }),
   ];
 }
