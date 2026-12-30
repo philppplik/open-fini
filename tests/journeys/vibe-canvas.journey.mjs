@@ -1,6 +1,6 @@
 // The Canvas panel of the Vibe Studio shows every studio: a picture of the document, its pages, screens, cameras or
 // patterns, and what moves can be played (docs/vibe-studio.md ▸ "Canvas"). Before / after works everywhere.
-import { installState } from "./lib.mjs";
+import { installState, officeFixture } from "./lib.mjs";
 
 /** The panel shows a picture that is not one plain color. */
 const seen = () => {
@@ -90,6 +90,34 @@ export const journeys = [
       await j.eval(() => (window.draws = 0));
       await new Promise((r) => setTimeout(r, 5000));
       j.equal(await j.eval(() => window.draws), 0, "nothing is drawn while nothing changes");
+    },
+  },
+  {
+    // the assistant goes on to slide 2 while the picture of slide 1 is still being drawn: the panel goes with it
+    name: "vibe-canvas-late-picture",
+    async run(j) {
+      await installState(j);
+      await j.eval(officeFixture, "slides");
+      await j.eval(async () => {
+        const { canvasView } = await import("/src/ui/vibe/canvas-views.js");
+        const { model } = window.openfini.doc.office;
+        window.openfini.doc.office.model = { ...model, slides: [...model.slides, { ...structuredClone(model.slides[0]), id: "second" }] };
+        const view = canvasView(window.openfini.doc);
+        const real = view.picture;
+        window.drawings = [];
+        view.picture = async (...a) => {
+          const r = await real(...a);
+          await new Promise((go) => window.drawings.push({ index: a[3].index, go }));
+          return r;
+        };
+        window.openfini.setStudio("vibe");
+      });
+      await j.until(() => window.drawings.length === 1, "the first drawing");
+      await j.eval(() => (window.openfini.vibeHub.canvas.showIndex(1), window.drawings[0].go()));
+      await j.until(() => window.drawings.length === 2, "the next drawing");
+      j.equal(await j.eval(() => window.drawings[1].index), 1, "the second slide is drawn");
+      await j.eval(() => window.drawings[1].go());
+      await j.until(() => document.querySelector(".of-vcv__pages")?.value === "1", "the second slide in the list");
     },
   },
   {
