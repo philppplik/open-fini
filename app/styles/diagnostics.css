@@ -17,6 +17,13 @@
 .of-protbanner { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: var(--of-fs-md); background: var(--of-warn-soft); border-bottom: 1px solid var(--of-warn); color: var(--of-text); }
 .of-protbanner.hidden { display: none; }
 .of-protbanner span { flex: 1; min-width: 0; }
+.of-protbanner__short { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a low window or a phone: one line, the page needs the height */
+@media (max-height: 860px), (max-width: 640px) {
+  .of-protbanner { padding-block: 3px; }
+  .of-protbanner__full { display: none; }
+  .of-protbanner__short { display: block; }
+}
 
 /* ---- lock screen ---- */
 .of-lock { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: color-mix(in srgb, var(--of-bg-app) 97%, transparent); backdrop-filter: blur(14px); color: var(--of-text); font-family: var(--of-font); }

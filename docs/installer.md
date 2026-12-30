@@ -41,21 +41,101 @@ header and welcome/finish pages, the texts of every page (`MUI_WELCOMEPAGE_TITLE
 inner pages (license, directory, progress): those are native Win32 dialogs and look like the OS. Images must be
 uncompressed BMP; 24-bit is the safe choice.
 
-## Decision: branded NSIS, no custom bootstrapper
+## Decision: our own window around the NSIS installer
 
-A fully custom-drawn installer (own window chrome, animations, web UI) needs a separate bootstrapper program
-(for example a small Tauri or WebView2 app that unpacks and registers the main app). We evaluated that and
-decided against it:
+The Windows setup opens a window of its own: a card with one large *Install* button, and a drawing beside it whose line runs
+through the studios into the OpenFini mark. The line is the progress. Until 1.4.0-beta.4 the setup had the branded NSIS pages,
+because a custom bootstrapper had good reasons against it. They are requirements now:
 
-- Another executable to build, sign and keep alive for three architectures, plus a second WebView2 dependency
-  that the installer would itself have to install before it could show a UI (chicken and egg).
-- It would replace the bundler's tested logic: per-user vs per-machine install, upgrade and downgrade handling,
-  uninstaller registration, silent (`/S`), passive and updater (`/UPDATE`) modes, running-app detection, and
-  WebView2 installation. All of that comes for free with the stock NSIS template.
-- The gain is cosmetic. A branded MUI2 wizard (sidebar, header, custom texts, one extra page) already looks
-  deliberate and is what users expect from a Windows installer.
+| Reason against a bootstrapper | How the setup keeps it |
+| --- | --- |
+| It would need WebView2 before it could show anything | `setup/` is a Rust program of about 700 KB that draws with Direct2D and DirectWrite. It has no WebView2 and needs no Visual C++ runtime |
+| It would replace the tested logic of the bundler | It replaces nothing. The NSIS installer is inside, unchanged, and runs silently. Copying, registry, WebView2, running app, uninstaller, per user without administrator rights: all of it stays in `installer.nsi` |
+| Silent, passive and updater modes must keep working | `/S` passes the same arguments on and returns the same exit code, without a window. `/P` and `/UPDATE` start at once and close by themselves |
+| Another file to build and sign | It is one file with the same name. The wrapping happens in NSIS' `!finalize`, before the bundler signs, so the signature, `latest.json` and the updater see no difference |
 
-If this is ever revisited, the stock updater flow (`/UPDATE`, `/P`) is the part that must keep working.
+### How the parts fit
+
+```
+OpenFini_<version>_<x64|arm64>-setup.exe  =  setup/ (window)  +  NSIS installer
+```
+
+1. `scripts/ofini-bin.mjs`, which every build of an installer runs, compiles `setup/` for the Windows targets into
+   `src-tauri/binaries/openfini-setup-<x64|arm64>.exe`.
+2. `makensis` ends with `!finalize`: `scripts/setup-wrap.mjs` puts the finished installer behind the window program and writes its
+   place, length, SHA-256, version and installed size into a block of 128 bytes inside the program. In CI a missing window
+   program stops the build (except with `OPENFINI_PLAIN_SETUP=true`, see [release-process.md](release-process.md)); on your own computer you get a warning and the plain NSIS pages.
+3. The window copies the installer into a new temporary folder, compares the checksum, keeps the file locked against changes
+   and starts it with `/S /OFWINDOW=<window>` and the choices. The folder is deleted afterwards.
+4. The installer sends a message at every step (`OPENFINI_STEP`). The answer 1 means *Cancel*.
+5. The same window program without an installer inside is copied beside the app as `openfini-setup.exe`. Windows' list of apps opens it
+   to remove OpenFini. It starts a copy from the temporary folder (one stays in `%TEMP%\openfini-remove`), because a
+   running program cannot be deleted, and runs `uninstall.exe` silently.
+
+The window sends nothing over the network. As before, only the NSIS part downloads something: WebView2 from Microsoft, and only when Windows
+has none. The license opens as a local text file.
+
+### What the progress means
+
+There is one line and one number, and they always say the same. Unpacking and copying are counted in bytes. NSIS gives no
+numbers for the other steps: the text names the step, and the line moves slowly up to the border of that step and waits there.
+It never goes back, is drawn no faster than the eye can follow, and shows 100 only at the end. When Windows shows no animations, the line jumps
+from step to step. Removing takes the line back.
+
+### Cancel and faults
+
+| When | What happens |
+| --- | --- |
+| No space, a folder that may not be written, an MSI installation | Found before the start. Nothing has changed; the setup offers another folder or the Windows settings |
+| *Cancel*, Escape or the close button before files change | It stops, and says that nothing was changed |
+| The same while a new installation is copied | The copied files are deleted again, and the window says so |
+| The same while an update replaces files | Cannot be canceled, so there is no button; it takes seconds |
+| A file in use, or the installer ends early | A new installation is taken away again. After an update the window says that some files are new, and *Try again* finishes it |
+
+Exit codes: 0 done, 1 canceled or closed, 2 failed. With `/S` they are those of the NSIS installer, and 2 for a damaged file.
+
+### When the window itself breaks down
+
+Installing must never depend on our drawing. The setup starts itself a second time: the second process is the window, the first
+one only waits for it (`guard` in `install.rs`).
+
+| The window | What the guard does |
+| --- | --- |
+| cannot open (no graphics), or crashes before the installer was started | shows the ordinary NSIS pages, with the same arguments. For the updater that is the small progress window of before |
+| crashes while the installer runs | the installer is a process of its own and finishes silently. The guard waits and looks at the result; if it is not complete, the ordinary pages come |
+
+`%TEMP%\OpenFini-setup.log` says what happened, with every step. *Show details* opens it. It stays on the computer. The variable
+`OPENFINI_SETUP_FAULT` (`open`, `start`, `copy`) makes the window break down on purpose, for the tests. A window that opens but no longer answers is
+not noticed.
+
+### SmartScreen and antivirus
+
+The setup has no Authenticode signature yet, like every version before (see [release-process.md](release-process.md#windows)). After a download with a browser, Windows
+therefore says *Windows protected your PC*; **More info ▸ Run anyway** starts it. The window does not change that. What we do so that it looks like
+what it is: version information with the publisher, a manifest without administrator rights, no packing or obfuscation, a new temporary folder with a random name, and the
+checksum of the installer compared before it is started. The window program takes Windows' own libraries only from `System32`, so a foreign file with such a name in the download folder is not loaded
+(`/DEPENDENTLOADFLAG` in `setup/build.rs`, `SetDefaultDllDirectories` in `main.rs`; both tests plant such files), and starts Notepad and Explorer with their whole path. `setup/install-test.ps1` lets the runner's Defender scan both files.
+
+### Options on the command line
+
+For administrators, together with `/S` or without it: `/ASSOC=`, `/OPENWITH=`, `/FOLDERMENU=`, `/STARTMENU=`, `/DESKTOP=` and `/CLI=` take 0 or 1.
+`/D=C:\Folder` sets the folder; it must be the last and has no quotation marks. Every choice is remembered for the next update.
+A new option must not begin like one of the bundler (`/P`, `/R`, `/NS`, `/UPDATE`, `/ARGS`), because NSIS compares only the beginning.
+
+### Changing the window
+
+| File | Content |
+| --- | --- |
+| `setup/src/page.rs` | Texts in English and German, and the place of everything on a page. Painting, mouse, keyboard and screen reader use this list |
+| `setup/src/draw.rs`, `drawing.rs` | Colors, fonts, the line and the mark |
+| `setup/src/install.rs`, `payload.rs` | Unpacking, starting NSIS, steps, faults |
+| `setup/src/access.rs` | Names and roles for screen readers (AccessKit, UI Automation) |
+| `setup/window-test.ps1` | Opens every page on a runner: both languages, light, dark, high contrast, 100 to 200 %, keyboard, screen reader. Installs nothing |
+| `setup/install-test.ps1` | Installs, upgrades, cancels, breaks and removes for real. Runs in the workflow *Desktop app* |
+
+`openfini-setup.exe --preview <page> --lang de --theme dark --scale 1.5` shows a page without doing anything (`welcome`, `options`, `update`,
+`working`, `done`, `space`, `failed`, `canceled`, `remove`, `removing`, `removed`). The unit test `every_page_fits` measures all texts with
+the real fonts, so a longer translation that does not fit fails the test.
 
 ## What was built
 
@@ -72,7 +152,8 @@ browser with `OPENFINI_BROWSER`); PNG decoding and BMP/PNG encoding are done in 
 
 ### Windows (NSIS, `src-tauri/windows/installer.nsi`)
 
-This is a copy of the stock 2.10.4 template with blocks marked `OPENFINI`. Pages: welcome (custom text) ->
+This is a copy of the stock 2.10.4 template with blocks marked `OPENFINI`. People see its pages only in a local build without
+the window above; the behavior described here is the same in both. Pages: welcome (custom text) ->
 license (the MIT `LICENSE`) -> install folder -> **Windows integration** -> install -> finish.
 
 - **Per user, no admin prompt:** `installMode: currentUser`, default folder `%LOCALAPPDATA%\OpenFini`. The
@@ -107,12 +188,9 @@ license (the MIT `LICENSE`) -> install folder -> **Windows integration** -> inst
   the bundler has strings for) and copy the German block with the new `${LANG_<NAME>}`. The DMG and Linux
   packages stay English.
 
-Limits and honest status: MUI2 cannot restyle the inner pages, so the look is "branded sidebar and header on a
-standard Windows wizard", not a fully dark installer. Colored welcome/finish pages via `MUI_BGCOLOR` were
-considered and left out because they cannot be checked without running the wizard. `makensis` is not installed
-on the development machine and the installer was **not built or run locally**; the unit tests in
-`tests/packaging/installer.test.js` check image formats, config references, placeholders and balanced block
-directives only. The first real validation is the release workflow on `windows-latest`.
+`makensis` is not on every development machine. `tests/packaging/installer.test.js` checks image formats, config references,
+placeholders, balanced blocks, and that the window and the installer know the same steps and choices. The workflow *Desktop app* builds
+the installer of a branch and uses it on Windows x64 and ARM64.
 
 ### macOS (DMG)
 

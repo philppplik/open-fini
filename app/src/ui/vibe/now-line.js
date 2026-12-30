@@ -3,6 +3,7 @@
 // A screen reader hears it at most every few seconds.
 //   createNowLine(app, hub, session, { reveal, seen }) → HTMLElement     (session = the hub's view of the active chat)
 //     reveal()  scrolls to what waits for the person and focuses it      seen()  whether it is in view already
+//     other(button)  offers another model while a service makes us wait
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
@@ -14,7 +15,7 @@ const ICON = { ask: "question-circle", wait: "stopwatch", check: "check2-circle"
 const POINT = { done: "check2", active: "arrow-right", blocked: "exclamation-circle" };
 const set = (el, value) => el.textContent !== value && (el.textContent = value);
 
-export function createNowLine(app, hub, session, { reveal = () => {}, seen = () => true } = {}) {
+export function createNowLine(app, hub, session, { reveal = () => {}, seen = () => true, other = null } = {}) {
   const live = installLiveView(app, hub);
   const mark = h("span.of-vnow__mark", { "aria-hidden": "true" });
   const text = h("strong");
@@ -23,10 +24,11 @@ export function createNowLine(app, hub, session, { reveal = () => {}, seen = () 
   const spoken = h("span.of-sr-only", { role: "status" });
   const say = announcer((s) => (spoken.textContent = s));
   const act = h("button.of-btn.of-btn--sm.of-btn--primary", { type: "button", hidden: true });
+  const swap = h("button.of-btn.of-btn--sm", { type: "button", hidden: true, onclick: () => other(swap) }, t("Another model"));
   const list = h("div.of-vnow__list", { id: "of-vnow-list", hidden: true });
   const count = h("span");
   const more = h("button.of-vnow__plan", { type: "button", hidden: true, "aria-expanded": "false", "aria-controls": list.id }, iconEl("list-check"), count);
-  const el = h("div.of-vnow.hidden", list, h("div.of-vnow__row", mark, h("span.of-vnow__text", text, small), time, more, followSwitch(live), act), spoken);
+  const el = h("div.of-vnow.hidden", list, h("div.of-vnow__row", mark, h("span.of-vnow__text", text, small), time, more, followSwitch(live), swap, act), spoken);
   let tone = "";
   let step = "";
   let todo = null;
@@ -75,6 +77,7 @@ export function createNowLine(app, hub, session, { reveal = () => {}, seen = () 
     set(time, line.time);
     todo = line.act === "show" && seen() ? null : line.act;
     act.hidden = !todo;
+    swap.hidden = !(other && line.other);
     if (todo) set(act, todo === "retry" ? t("Try now") : t("Show"));
     const p = pointsOf(s);
     more.hidden = !p.total;

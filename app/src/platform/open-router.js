@@ -40,7 +40,7 @@ async function openOne(app, file) {
     return;
   }
 
-  const large = file.bytes.length >= LARGE_FILE_BYTES;
+  const large = file.bytes?.length >= LARGE_FILE_BYTES;
   busy++;
   app.status(large ? t("Opening {name} ({size})…", { name: file.name, size: mb(file.bytes.length) }) : `Opening ${file.name}…`);
   try {

@@ -105,6 +105,15 @@ offer of a private AI (nothing is downloaded), `ofini` and `openfini` in a new t
 - Never run `scripts/desktop-app-test.mjs` on your own computer. It installs and removes the app and changes PATH and file
   associations; it stops unless it runs in CI.
 
+Before it uses the app, the workflow runs `setup/install-test.ps1` with the window of the Windows setup: a new installation, options, silent, upgrade from
+1.4.0-beta.4, the call of the updater, cancel, faults, a window that breaks down, removing.
+
+### Emergency exit: the Windows setup without its own window
+
+If the window of the setup ([installer.md](installer.md)) makes trouble that cannot be repaired in time, a release can have the ordinary NSIS
+pages: start **Release** by hand with *plain_windows_setup*, or set the repository variable `PLAIN_WINDOWS_SETUP` to `true` before you push the tag, and delete it
+afterwards. Test the draft with *plain_setup* in **Desktop app**. Without this choice a build that lacks the window stops.
+
 ## Setting up the repository (once)
 
 1. Push the repository to GitHub as `philppplik/open-fini` (or change the owner in `package.json`,

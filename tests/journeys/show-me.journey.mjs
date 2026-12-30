@@ -175,4 +175,130 @@ export const journeys = [
       await j.shot("honest");
     },
   },
+  {
+    name: "show-me-every-guide",
+    options: { view: { width: 1400, height: 900 }, prefs: { labsWorld: true } },
+    timeout: 150000,
+    async run(j) {
+      await installState(j);
+      // every guide in its own studio: each control exists, and there is a way to it
+      const problems = await j.eval(async () => {
+        const app = window.openfini;
+        const [{ GUIDES }, C] = await Promise.all([import("/src/ui/guide/guides.js"), import("/src/ui/guide/controls.js")]);
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const out = [];
+        const open = {
+          vector: () => app.newDoc({ name: "V", width: 600, height: 400, studio: "vector" }), layout: () => app.newDoc({ name: "L", width: 600, height: 400, studio: "layout" }), pixel: () => app.newDoc({ name: "P", width: 600, height: 400, studio: "pixel" }),
+          scene: async () => (await import("/src/scene/host.js")).newScene(app, { template: "title" }), world: async () => (await import("/src/world/host.js")).newWorld(app, { starter: "studio" }),
+          sheet: async () => (await import("/src/ui/office/open.js")).createOfficeDocument(app, "sheet", {}), slides: async () => (await import("/src/ui/office/open.js")).createOfficeDocument(app, "slides", {}),
+        };
+        for (const g of GUIDES) {
+          const kind = g.studio === "office" ? (g.id === "slides" ? "slides" : "sheet") : g.studio || "vector";
+          await open[kind]();
+          if (["vector", "pixel", "layout"].includes(kind)) {
+            app.setStudio(kind);
+            if (kind !== "pixel") await window.jt.tool("add_shape", { type: "rect", x: 50, y: 50, w: 200, h: 100 }), app.select([app.page.root.children.at(-1)]);
+          }
+          await wait(900); // the editor of the document before is still there for a moment
+          for (let i = 0; i < 40 && !g.here(app); i++) await wait(150);
+          if (!g.here(app) && !["cut-out"].includes(g.id)) out.push(`${g.id}: its studio does not count as open`);
+          if (kind === "scene") app.sceneUI.select([Object.values(app.sceneUI.seqModel().clips)[0].id]);
+          if (kind === "world") app.worldUI.select?.([Object.values(app.worldUI.project.model.nodes).find((n) => n.type === "mesh")?.id].filter(Boolean));
+          await wait(700); // the panels follow the selection a moment later
+          for (const s of g.steps) {
+            const id = typeof s.control === "function" ? s.control(app) : s.control;
+            let x = C.locate(app, id, s.in);
+            // a control in a panel behind another one: the tab that the guide points at brings it out
+            if (s.in && !C.exists(app, id) && x.el) {
+              x.el.click();
+              await wait(600);
+              x = C.locate(app, id, s.in);
+            }
+            for (let i = 0; i < 20 && !C.exists(app, id); i++) await wait(150);
+            x = C.locate(app, id, s.in);
+            if (!C.exists(app, id)) out.push(`${g.id}: ${id} does not exist`);
+            // the timeline of a 3D scene comes with the first key
+            if (!x.el && !/^(cmd:(select.subject|align|sheet)|control:layer.mask|area:keys)/.test(id)) out.push(`${g.id}: ${id} is not on the screen (${x.way})`);
+          }
+        }
+        return out;
+      });
+      for (const p of problems) console.log(p);
+      j.equal(problems.length, 0, "every guide has its controls");
+    },
+  },
+  {
+    name: "show-me-compare",
+    options: { view: { width: 1280, height: 800 } },
+    timeout: 90000,
+    async run(j) {
+      await installState(j);
+      await j.eval(async () => {
+        await window.openfini.newDoc({ name: "Tools", width: 600, height: 400, studio: "vector" });
+        (await import("/src/ui/guide/ask.js")).openShowMe(window.openfini, "Which vector tools are there?");
+      });
+      const says = (what, why) => j.until((w) => (document.querySelector(".of-coach")?.innerText || "").includes(w), why, 15000, what);
+      const press = (name) => j.eval((n) => [...document.querySelectorAll(".of-coach button")].find((b) => !b.hidden && b.textContent.trim() === n)?.click(), name);
+      await says("whole objects", "the first tool with what it is for");
+      await j.shot("compare-1");
+      await press("Next");
+      await says("ready-made shapes", "Next goes to the next tool");
+      await press("Back");
+      await says("whole objects", "Back goes to the one before");
+      j.equal(await j.eval(() => window.openfini.tool?.id), "move", "looking changes nothing");
+      for (let i = 0; i < 7; i++) {
+        await press("Next");
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      await says("Rest the pointer", "the end says what one can do next");
+    },
+  },
+  {
+    name: "show-me-gradients-390",
+    options: { view: { width: 390, height: 844 }, ...DE },
+    timeout: 90000,
+    async run(j) {
+      await installState(j);
+      await j.eval(async () => {
+        const app = window.openfini;
+        await app.newDoc({ name: "Verlauf", width: 600, height: 400, studio: "vector" });
+        await window.jt.tool("add_shape", { type: "ellipse", x: 150, y: 80, w: 260, h: 240 });
+        app.select([app.page.root.children.at(-1)]);
+        (await import("/src/ui/guide/ask.js")).openShowMe(app, "Wie funktionieren die Verläufe?");
+      });
+      const card = () => j.eval(() => document.querySelector(".of-coach")?.innerText || "");
+      await j.until(() => !!document.querySelector(".of-coach"), "the guide starts");
+      await new Promise((r) => setTimeout(r, 1200));
+      await j.shot("way");
+      // open what the ring is on until the first gradient is shown
+      for (let i = 0; i < 4 && (await j.eval(async () => !!(await import("/src/ui/guide/controls.js")).locate(window.openfini, "control:fill.linear", "appearance").way)); i++) {
+        await j.eval(async () => (await import("/src/ui/guide/controls.js")).locate(window.openfini, "control:fill.linear", "appearance").el?.click());
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+      await j.until(() => /1 von|2 von/.test(document.querySelector(".of-coach")?.innerText || ""), "the first gradient");
+      await j.shot("linear");
+      j.ok(await j.eval(() => /gerade/.test(document.querySelector(".of-coach").innerText)), "it says what a linear gradient is for");
+      j.ok(!/fill\.linear/.test(await card()), "the card has the name of the control");
+      const fits = await j.eval(() => {
+        const c = document.querySelector(".of-coach").getBoundingClientRect();
+        return c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight;
+      });
+      j.ok(fits, "the card is inside the window");
+    },
+  },
+  {
+    name: "show-me-where-is-what",
+    options: { view: { width: 1280, height: 800 } },
+    timeout: 90000,
+    async run(j) {
+      await installState(j);
+      await j.eval(async () => {
+        await window.openfini.newDoc({ name: "Tour", width: 600, height: 400, studio: "vector" });
+        (await import("/src/ui/guide/ask.js")).openShowMe(window.openfini, "Wo ist was in Pixel?");
+      });
+      await j.until(() => /Pixel/.test(document.querySelector(".of-coach")?.innerText || ""), "it leads to Pixel first");
+      await j.eval(() => window.openfini.setStudio("pixel"));
+      await j.until(async () => (await import("/src/ui/tour.js")).isTourActive(), "then the tour of the studio starts");
+    },
+  },
 ];

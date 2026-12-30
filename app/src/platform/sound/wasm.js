@@ -52,6 +52,10 @@ export class WasmEngine {
   start(at, loop) {
     this.#x.of_start(at, loop ? loop[0] : 0, loop ? loop[1] : 0);
   }
+  /** Another loop while the song goes on. `inside`: a playhead outside of it moves in. */
+  loop(loop, inside = true) {
+    this.#x.of_loop(loop ? loop[0] : 0, loop ? loop[1] : 0, inside ? 1 : 0);
+  }
   stop() {
     this.#x.of_stop();
   }

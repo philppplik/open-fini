@@ -3,7 +3,8 @@
 import { CapabilityError } from "../errors.js";
 
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-export const cliName = (cap) => `${cap.noun}-${cap.verb}`;
+/** "page-create", or the shorter word a definition chooses in `surfaces.cli`. */
+export const cliName = (cap) => (typeof cap.surfaces.cli === "string" ? cap.surfaces.cli : `${cap.noun}-${cap.verb}`);
 
 const typesOf = (s) => (s.anyOf ? s.anyOf.flatMap(typesOf) : [s.type || (typeof s.enum?.[0] === "string" ? "string" : "json")]);
 

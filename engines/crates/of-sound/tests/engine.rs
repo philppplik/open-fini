@@ -101,6 +101,37 @@ fn x_len() -> usize {
 }
 
 #[test]
+fn a_loop_changes_while_the_song_goes_on() {
+    let mut e = loaded(&ping(&[100, 700, 5000]));
+    let mut same = loaded(&ping(&[100, 700, 5000]));
+    e.start(0, None);
+    same.start(0, Some((0, 1000)));
+    // inside the new loop: not one sample is different from a song that had it from the start
+    let mut x = run(&mut e, 3);
+    e.set_loop(Some((0, 1000)), true);
+    x.extend(run(&mut e, 60));
+    assert_eq!(x, run(&mut same, 63));
+    // off: the song goes on from there
+    let at = e.position();
+    e.set_loop(None, true);
+    run(&mut e, 10);
+    assert_eq!(e.position(), at + 10 * BLOCK as i64);
+    // outside: the same place of a turn, or left alone
+    e.start(5300, None);
+    e.set_loop(Some((1000, 2000)), false);
+    assert_eq!(e.position(), 5300);
+    e.set_loop(Some((1000, 2000)), true);
+    assert_eq!(e.position(), 1300);
+    // a loop that is set while a start waits for old sound to fade is kept
+    e.stop();
+    e.start(0, None);
+    assert_eq!(e.position(), 0);
+    e.set_loop(Some((0, 1000)), true);
+    run(&mut e, 40);
+    assert!(e.position() <= 1000);
+}
+
+#[test]
 fn a_clip_is_copied_exactly_with_its_fades() {
     let noise = |i: usize| ((i * 7919 % 2003) as f32 - 1000.0) / 2000.0;
     let mut a = clip(0, "a", 0, 333, 5000);
@@ -258,6 +289,11 @@ fn start_stop_seek_and_changes_do_not_click() {
     // a loop whose ends do not fit together
     e.start(1000, Some((300, 9777)));
     all.extend(run(&mut e, 300));
+    // another loop inside it, then one somewhere else
+    e.set_loop(Some((2000, 8111)), true);
+    all.extend(run(&mut e, 100));
+    e.set_loop(Some((100033, 108111)), true);
+    all.extend(run(&mut e, 100));
     quiet("loop", all);
 }
 

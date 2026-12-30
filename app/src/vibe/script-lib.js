@@ -17,7 +17,7 @@
 //   contrastRatio(hexA, hexB) → number                       WCAG 2 contrast
 //   diffPixels(a, b, width, height, { threshold, cell }) → { changed, percent, regions }
 import { SANDBOX_PRELUDE } from "./utility-lib.js";
-import { CORE_TOOLS, STUDIO_TOOLSETS } from "./tool-sets.js";
+import { CORE_TOOLS, ESSENTIAL_STUDIO, ESSENTIAL_TOOLS, STUDIO_TOOLSETS } from "./tool-sets.js";
 
 export { CORE_TOOLS, STUDIO_TOOLSETS };
 export { searchTools } from "./tool-search.js";
@@ -144,6 +144,13 @@ export function tsSignature(t, { full = false } = {}) {
 export function advertisedTools(groups, context, extra = []) {
   const known = new Set(Object.values(groups).flat());
   return new Set([...extra, ...[...CORE_TOOLS, ...(STUDIO_TOOLSETS[context] || STUDIO_TOOLSETS.vector)].filter((n) => known.has(n))]);
+}
+
+/** The short list for a small job, or null when this context has none (nothing is open, an app is being built). */
+export function essentialTools(groups, context, extra = []) {
+  if (!ESSENTIAL_STUDIO[context]) return null;
+  const known = new Set(Object.values(groups).flat());
+  return new Set([...extra, ...[...ESSENTIAL_TOOLS, ...ESSENTIAL_STUDIO[context]].filter((n) => known.has(n))]);
 }
 
 /** A window of a long text for read_result: by offset, or around the first match of `search`. */

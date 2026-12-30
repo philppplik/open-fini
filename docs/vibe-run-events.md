@@ -20,6 +20,9 @@ sends `run`, `ledger`, `queue` and `parked` again, so a listener never has to as
   tools: [ … ],          // all open calls (looking tools run side by side)
   agents: [ { id, role, status, steps } ],    // sub-agents of this run; status queued | running | done | error | cancelled
   progress: { steps, ms, tokens, cost, done, total, limits: { steps, minutes, tokens, cost } },
+  waitsFor: null,        // while a model has not begun to answer: { model, local, loading, since }; loading: a program on this computer loads it
+  spent: { total, wait, first, rest, own, limited },   // ms: refused tries and pauses, until the first sign of an answer, the rest of it, OpenFini itself;
+                         // limited: how often a limit was hit. Waiting for the person is in none of them
   reason: null,          // set at the end
   message: "",           // at the end: one translated sentence for the person
   canContinue: false,    // at the end: show "Continue" (view.continueRun())
@@ -37,7 +40,7 @@ sends `run`, `ledger`, `queue` and `parked` again, so a listener never has to as
 | `checking` | OpenFini compares the result with the task ledger | `check: { round, max }` |
 | `approval` | waits for a yes or no (event `approval`) | `name` |
 | `question` | waits for an answer (event `ask`) or for the plan card | `question` |
-| `network` | the service is busy or the network is away | `until` (ms), `attempt`, `category`: `rate_limit`, `overloaded`, `timeout`, `network`; `error` |
+| `network` | the service is busy or the network is away | `until` (ms), `attempt`, `category`: `rate_limit`, `overloaded`, `timeout`, `network`; `error`; `free`, `limit` (`day`, `minute`, `busy`); `short`: a pause of seconds that `retryNow()` does not end |
 | `done` | ended, see `reason` | |
 | `stopped` | the person pressed Stop | |
 
@@ -59,6 +62,9 @@ Two more types in `event` are for display only: `{ type: "tool_call_start", id, 
 and `{ type: "tool_call_dropped", id }` when that call did not arrive (cut off, not readable, stopped, another service took
 over). Nothing runs, is approved, logged or counted because of them: the call itself begins with `tool_start`.
 
+`{ type: "request", attempt }` follows a pause: the model is asked again. `{ type: "timing", wait, first, rest, limited, ok }` ends every
+request to a model; `spent` adds them up.
+
 `hub.describeTool = ({ name, input }, session) => string` may be set by the interface to give calls better labels
 (for example `doing()` of `ui/vibe/now-text.js`). Without it the label is the tool name in words.
 
@@ -68,6 +74,7 @@ over). Nothing runs, is approved, logged or counted because of them: the call it
 | --- | --- |
 | `view.continueRun()` | goes on after `canContinue`, with a fresh budget; also after a restart of the app |
 | `view.retryNow()` | ends a `network` wait at once |
+| `view.switchModel({ providerId, model })` | another model for this chat; a job in progress goes on with it. Only when the person asks |
 | `view.abort()` | stops everything at once, also in every waiting state |
 | `view.resumable` | `null`, or `{ goal, done, total, at }`: a run of this chat was interrupted (app closed, crash). Offer "Continue" |
 | `hub.interrupted()` | `[{ id, title, at }]` of all stored chats with such a run |
@@ -94,7 +101,8 @@ The `ask` payload is `{ id, question, options: [string], choices: [{ label, desc
 `options` holds the labels of `choices`. When `allowText` is false, offer the choices only.
 
 In the level "Work through" a question is parked: event `parked` with the whole list, value `view.parked`. Show the open
-ones at the end of the run: question, the assumption that was made, the choices.
+ones at the end of the run: question, the assumption that was made, the choices. When the question is about sending, buying, deleting,
+publishing or the like (`vibe/grave.js`), the assumption never agrees: it says that the thing was not done.
 `view.answerParked(id, text)` hands in the answer: during a run it goes to the model at the next step, afterwards it
 starts a run that adapts the result.
 

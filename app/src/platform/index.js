@@ -30,7 +30,7 @@ import { platform as webPlatform } from "./web.js";
  * @property {boolean} isDesktop
  *   True inside the Tauri shell.
  * @property {'windows' | 'macos' | 'linux' | 'web'} os
- * @property {(options?: { accept?: FileFilter[], multiple?: boolean }) => Promise<PlatformFile[]>} openFiles
+ * @property {(options?: { accept?: FileFilter[], multiple?: boolean, limit?: boolean }) => Promise<PlatformFile[]>} openFiles
  *   Shows the open dialog. Resolves with [] when the user cancels.
  * @property {(options: { suggestedName?: string, bytes?: Uint8Array | Blob, bytesFor?: (name: string) => Promise<Uint8Array | Blob> | Uint8Array | Blob, mime?: string, filters?: { name?: string, description?: string, extensions: string[] }[] }) => Promise<{ name: string, path?: string, handle?: object } | null>} saveFile
  *   `bytesFor(name)` replaces `bytes` when the content depends on the chosen file name (its extension). Shows the save dialog (browsers without the File System Access API download

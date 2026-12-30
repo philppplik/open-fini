@@ -166,6 +166,29 @@ export class Doc extends Emitter {
     return result;
   }
 
+  /** Something that is saved but is no step of Undo has changed (the loop of a song). */
+  markChanged() {
+    this.#dirty();
+    this.emit("change", { nodes: new Set(), structure: false, meta: true });
+  }
+
+  #typedAt = -1; // `rev` when only typing made the document unsaved
+
+  /** Something is being typed that is not in the document yet (core/open-edit.js): unsaved from now on. */
+  markTyped() {
+    if (this.saved === false) return;
+    if (this.saved) this.#typedAt = this.rev; // null: typed during a save
+    this.saved = false;
+    this.emit("change", { nodes: new Set(), structure: false, meta: true });
+  }
+
+  /** What was typed was given up with Esc: nothing is unsaved because of it. */
+  unmarkTyped() {
+    if (this.saved !== false || this.#typedAt !== this.rev) return;
+    this.saved = true;
+    this.emit("change", { nodes: new Set(), structure: false, meta: true });
+  }
+
   #dirty() {
     this.rev++;
     this.modifiedAt = Date.now();
@@ -189,6 +212,7 @@ export class Doc extends Emitter {
   /** Called inside `saving` once the file is on disk. */
   written() {
     this.saved = this.saved !== false;
+    this.#typedAt = -1;
   }
 
   #emitChange(t) {

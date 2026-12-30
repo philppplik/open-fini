@@ -82,7 +82,7 @@ export function createStatusBar(app) {
   function update() {
     updateTarget();
     if (app.studio === "vibe") {
-      info.textContent = t("Vibe · your documents, chats and keys stay on this device");
+      info.textContent = app.vibeWhere?.() || "" /* where the words go: ui/vibe/where-it-goes.js */;
       perf.textContent = app.perf.low ? t("Low-power") : "";
       return;
     }
@@ -108,7 +108,7 @@ export function createStatusBar(app) {
     info.textContent = p && app.studio !== "world" && app.studio !== "sound" ? t("{studio} · {page} · {w} × {h} px · {n, plural, one {# page} other {# pages}}", { studio: t(STUDIOS[app.studio].label), page: p.name, w: Math.round(p.w), h: Math.round(p.h), n: app.doc.pages.length }) : "";
     perf.textContent = app.perf.low ? t("Low-power") : "";
   }
-  for (const ev of ["view", "doc", "page", "studio", "prefs", "docchange", "codestatus", "codeui", "officestatus", "locale", "docs", "saved"]) app.on(ev, update);
+  for (const ev of ["view", "doc", "page", "studio", "prefs", "docchange", "codestatus", "codeui", "officestatus", "vibestatus", "locale", "docs", "saved"]) app.on(ev, update);
   // hint for the current tool
   app.on("tool", () => {
     const C = app.toolClasses.get(app.tool?.id);

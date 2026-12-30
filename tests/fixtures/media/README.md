@@ -1,0 +1,1 @@
+Two seconds of our own test pictures and a 440 Hz tone, written with the encoders of Windows: `clip.mp4` (H.264 and AAC, 640 × 360) and `tone.mp3` (stereo, 44.1 kHz). MIT like the rest of the repository.

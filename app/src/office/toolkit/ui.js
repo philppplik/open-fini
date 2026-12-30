@@ -7,7 +7,7 @@
 //   button({ icon, label, onClick, shortcut?, toggle?, pressed? })      icon button, aria-pressed for toggles
 //   ribbon(groups)  groups: [{ id, label, items: Element[] }]           toolbar with groups; groups that do not fit
 //                   move into a "More" dropdown (ResizeObserver); arrow keys move focus between controls
-//   formulaBar({ onCommit, onRefCommit, refLabel? }) → { el, setRef, setValue, focus }
+//   formulaBar({ onCommit, onRefCommit, onCancel?, refLabel? }) → { el, setRef, setValue, focus }
 //   colorPicker({ label, icon, value, onPick, allowNone? }) → { el, set }      palette + custom color
 //   fontControls({ onFamily, onSize }) → { el, set({ family, size }) }
 //   numberFormatMenu({ onPick }) → element                               presets of toolkit/numfmt.js
@@ -64,7 +64,7 @@ export function ribbon(groups) {
   return el;
 }
 
-export function formulaBar({ onCommit, onRefCommit, refLabel = t("Cell reference") } = {}) {
+export function formulaBar({ onCommit, onRefCommit, onCancel, refLabel = t("Cell reference") } = {}) {
   const ref = h("input.of-tk-input.of-tk-formula__ref", { "aria-label": t(refLabel), spellcheck: "false" });
   const input = h("input.of-tk-input.of-tk-formula__input", { "aria-label": t("Formula or value"), spellcheck: "false" });
   const el = h("div.of-tk-formula", ref, h("span.of-tk-formula__fx", { "aria-hidden": "true" }, "fx"), input);
@@ -73,7 +73,7 @@ export function formulaBar({ onCommit, onRefCommit, refLabel = t("Cell reference
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") (e.preventDefault(), onCommit?.(input.value, { move: e.shiftKey ? "up" : "down" }));
     else if (e.key === "Tab") (e.preventDefault(), onCommit?.(input.value, { move: e.shiftKey ? "left" : "right" }));
-    else if (e.key === "Escape") input.value = original;
+    else if (e.key === "Escape") (input.value = original), onCancel?.();
   });
   ref.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), onRefCommit?.(ref.value.trim())));
   return { el, setRef: (s) => (ref.value = s), setValue: (s) => (input.value = s ?? ""), focus: () => input.focus(), input };

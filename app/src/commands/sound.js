@@ -1,7 +1,7 @@
 // Commands and menus of the Sound Studio. The packages list their commands in `COMMANDS`; this file registers them and
 // fills the menus from the same entries. Loaded with the studio (sound/index.js), so nothing here is start-up code.
 //
-// An entry: { id: "sound.…", label: N_("Title Case"), run(ws), icon?, enabled?(ws), checked?(ws), shortcut?,
+// An entry: { id: "sound.…", label: N_("Title Case"), run(ws), icon?, enabled?(ws), checked?(ws), shortcut?, altShortcut?,
 //             menu?: "Edit" | "Track" | "Playback", group?: number }
 // `ws` is the workspace (sound/workspace.js). Groups of a menu are separated by a line, in the order of the numbers.
 // Commands are off without an open song and in a song that is read-only.
@@ -11,8 +11,8 @@ import { COMMANDS as MIXER } from "../sound/mixer/index.js";
 import { COMMANDS as BEAT } from "../sound/beat/index.js";
 import { COMMANDS as FILES } from "../sound/export/index.js";
 
-/** Tracks that cannot be filled yet stay out of menus and palette until recording, import (SO-A4) and the mixer (SO-A5). */
-const LATER = new Set(["sound.track.audio", "sound.track.speech", "sound.track.bus"]);
+/** Out of menus and palette until voices can be recorded and spoken (SO-A4). */
+const LATER = new Set(["sound.track.speech", "sound.arm"]);
 export const SOUND_COMMANDS = [...TRANSPORT, ...ARRANGE, ...MIXER, ...BEAT, ...FILES].filter((c) => !LATER.has(c.id));
 /** What stands in a menu besides the commands of the packages. */
 const FRAME = { Edit: [["edit.undo", "edit.redo"], ["edit.preferences"]] };
@@ -23,9 +23,9 @@ export function registerSoundCommands(app) {
   if (registered.has(app)) return;
   registered.add(app);
   const ui = (a) => (a.studio === "sound" && a.soundUI && !a.soundUI.readOnly ? a.soundUI : null);
-  for (const { id, label, run, icon, shortcut, enabled, checked } of SOUND_COMMANDS)
+  for (const { id, label, run, icon, shortcut, altShortcut, enabled, checked } of SOUND_COMMANDS)
     app.registerCommand(id, {
-      label, icon, shortcut, studios: ["sound"],
+      label, icon, shortcut, altShortcut, studios: ["sound"],
       run: (a) => run(ui(a)),
       enabled: (a) => !!ui(a) && (!enabled || !!enabled(ui(a))),
       ...(checked && { checked: (a) => !!ui(a) && !!checked(ui(a)) }),

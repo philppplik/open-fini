@@ -31,7 +31,7 @@ test("agent: multi-step tool use, events and usage", async () => {
   assert.deepEqual(r.usage, { input: 10, output: 5 });
   assert.deepEqual(r.messages.map((m) => m.role), ["assistant", "user", "assistant"]);
   assert.deepEqual(r.messages[1].content[0], { type: "tool_result", toolUseId: "c1", content: '{"doubled":4}' });
-  assert.deepEqual(r.events.map((e) => e.type), ["step", "usage", "text", "tool_start", "tool_end", "step", "text", "done"]);
+  assert.deepEqual(r.events.map((e) => e.type), ["step", "usage", "text", "timing", "tool_start", "tool_end", "step", "text", "timing", "done"]);
   const end = r.events.find((e) => e.type === "tool_end");
   assert.equal(end.isError, false);
   assert.ok(end.ms >= 0);

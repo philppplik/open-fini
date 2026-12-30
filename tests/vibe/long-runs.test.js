@@ -367,6 +367,50 @@ test("a question waits with its choices; in “Work through” it is parked and 
   assert.match(d.provider.requests.at(-1).messages.at(-1).content, /Which size\?.*Square/);
 });
 
+test("going on without an answer never agrees to sending, buying, deleting or publishing", async () => {
+  const run = async (input) => {
+    const c = scriptedChat((n) => (n === 1 ? { calls: [{ name: "ask_user", input }] } : { text: "Done." }));
+    c.session.setOverrides({ autonomy: "through" });
+    let waited = 0;
+    c.session.on("ask", (q) => (waited++, q.resolve("No")));
+    await c.session.send("Go on");
+    assert.equal(waited, 0, "the work goes on");
+    assert.equal(c.provider.requests.length, 2, "no extra round");
+    return { assumed: c.session.parked[0].assumption, told: JSON.stringify(c.provider.requests[1].messages.at(-1)) };
+  };
+  const yes = ["Yes", "No"];
+  for (const input of [
+    { question: "Shall I send the invitation now?", options: yes },
+    { question: "Shall I send the invitation now?", options: yes, assumption: "Yes" },
+    { question: "Soll ich die Seite veröffentlichen?", assumption: "Ich veröffentliche sie" },
+    { question: "Soll ich den Bedingungen zustimmen?", assumption: "ja bitte" },
+    { question: "Shall I send it to everyone or only the team?", assumption: "Only the team" },
+    { question: "How shall I go on?", options: ["Send it now", "Show a draft"] },
+    { question: "How shall I go on?", options: ["Show a draft", "Send it now"], assumption: "I send it now" },
+    { question: "Buy the font?", assumption: "Don't wait, buy it" },
+    { question: "Delete the old pages?", options: yes },
+    { question: "Replace the headline?", options: yes },
+  ]) {
+    const r = await run(input);
+    assert.equal(r.assumed, "Not done without your answer", JSON.stringify(input));
+    assert.match(r.told, /Do not do what you asked about/);
+  }
+  for (const [input, goesOn] of [
+    [{ question: "Blue or green?", options: ["Blue", "Green"] }, "Blue"],
+    [{ question: "Which size?", options: ["A4", "Square"], assumption: "Square" }, "Square"],
+    [{ question: "How shall I go on?", options: ["Blue", "Send it now"] }, "Blue"],
+    [{ question: "How shall I go on?", options: ["Order by date", "Order by name"] }, "Order by date"],
+    [{ question: "How shall I go on?", options: ["Do not send it yet", "Send it now"] }, "Do not send it yet"],
+    [{ question: "In which order?", options: ["By date", "By name"] }, "By date"],
+    [{ question: "Shall I send it now?", options: yes, assumption: "I do not send it, a draft stays" }, "I do not send it, a draft stays"],
+    [{ question: "Replace the headline?", options: yes, assumption: "The new one is better" }, "The new one is better"],
+  ]) {
+    const r = await run(input);
+    assert.equal(r.assumed, goesOn);
+    assert.match(r.told, /Go on with it/);
+  }
+});
+
 test("a permission is never parked, nor any question while the computer is used", async () => {
   for (const [input, computer] of [[{ question: "Send it?", kind: "permission" }, ""], [{ question: "Send it?" }, "rules"]]) {
     const c = scriptedChat((n) => (n === 1 ? { calls: [{ name: "ask_user", input }] } : { text: "Done." }));

@@ -216,7 +216,7 @@ async function closeSecond(w, target) {
     const at = performance.now();
     const note = (x) => log.push(`${Math.round(performance.now() - at)} ${x}`);
     const button = document.querySelector('[data-wc="close"]');
-    for (const e of ["pointerdown", "pointerup", "click"]) document.addEventListener(e, (ev) => note(`${e} ${ev.target === button || button.contains(ev.target) ? "on the button" : ev.target.className || ev.target.tagName}`), { capture: true });
+    for (const e of ["pointerdown", "pointerup", "click"]) document.addEventListener(e, (ev) => note(`${e} ${ev.target === button || button.contains(ev.target) ? "on the button" : `${ev.target.closest?.("[data-wc]")?.dataset.wc || ""} ${ev.target.className || ev.target.tagName}`}`), { capture: true });
     const ask = window.openfini.confirmQuit;
     window.openfini.confirmQuit = async () => (note("asked"), await ask().then((r) => (note(`answer ${r}`), r), (e) => { note(`failed ${e}`); throw e; }));
     const warn = console.warn;
@@ -956,6 +956,47 @@ createServer((q, r) => r.end("hi")).listen(${SERVER_PORT}, "127.0.0.1", () => co
     return `${Math.round(wav.length / 1024)} KB, loudest sample ${Math.round((loud / 32767) * 100)} %${warning ? ` · note in the app: ${warning}` : ""}`;
   });
   else note("Sound Studio", "not in this version");
+
+  await step("Videos and music open: ofini open and Open with", async () => {
+    // an ordinary MP4 (H.264, AAC) and an MP3, under names as people have them
+    const fixture = (name) => readFile(new URL(`../tests/fixtures/media/${name}`, import.meta.url));
+    const film = join(work, "Urlaub ä.mp4");
+    await writeFile(film, await fixture("clip.mp4"));
+    const song = join(work, "Lied ö.mp3");
+    await writeFile(song, await fixture("tone.mp3"));
+
+    const opened = await terminal(`ofini open "${film}"`);
+    ok(opened.code === 0, `ofini open: exit code ${opened.code}: ${opened.text.slice(0, 300)}`);
+    await j.until(() => window.openfini.doc?.office?.kind === "scene" && !!window.openfini.sceneUI, "the film", 30000);
+    const facts = await j.eval(() => {
+      const m = window.openfini.doc.office.model;
+      const [file] = Object.values(m.media);
+      return { size: `${m.width}x${m.height}`, fps: m.fps, seconds: file.duration, path: file.path, clips: Object.values(m.clips).map((c) => c.type).sort().join() };
+    });
+    ok(facts.size === "640x360" && facts.clips === "audio,video" && Math.abs(facts.seconds - 2) < 0.2 && facts.path === film, JSON.stringify(facts));
+    await shot("video-opened");
+    const missing = await terminal("ofini open missing.mp4");
+    ok(missing.code === 3 && /no such file/.test(missing.text), `a missing file: ${missing.code} ${missing.text}`);
+
+    // "Open with": the command Windows runs for it, and OpenFini is only offered, never the default
+    const command = (await ps(`(Get-Item 'HKCU:\\Software\\Classes\\Applications\\openfini.exe\\shell\\open\\command').GetValue('')`)).trim();
+    ok(/openfini\.exe" "%1"$/i.test(command), `the command of Open with: ${command}`);
+    for (const type of [".mp4", ".mp3", ".wav"]) {
+      const own = (await ps(`$k = Get-Item 'HKCU:\\Software\\Classes\\${type}' -ErrorAction SilentlyContinue; if ($k) { $k.GetValue('') }`)).trim();
+      ok(!/openfini/i.test(own), `OpenFini made itself the default for ${type}: ${own}`);
+    }
+    await ps(`Start-Process -FilePath '${exe}' -ArgumentList '"${song}"'`);
+    if (await j.eval(() => !!window.openfini.prefs.labsSound)) {
+      await j.until(() => window.openfini.doc?.office?.kind === "sound" && !!window.openfini.soundUI, "the song", 30000);
+      ok((await j.eval(() => Object.values(window.openfini.doc.office.model.clips).map((c) => c.type).join())) === "audio", "no recording in the song");
+      await j.eval(() => window.openfini.soundUI.transport.start());
+      await j.until(() => window.openfini.soundUI.runtime.meters().master.peak[0] > -40, "the MP3 at the output", 20000);
+      await j.eval(() => window.openfini.soundUI.transport.stop());
+    } else await j.until(() => document.querySelector("sl-dialog[open]"), "the question about the Sound Studio", 30000);
+    await shot("music-opened");
+    await closeAll();
+    return `MP4 and MP3, ${facts.fps} frames per second, ${facts.seconds.toFixed(1)} s`;
+  });
 
   await step("Vibe: a scripted run with sub-agents", async () => {
     await j.eval(() => window.openfini.setStudio("vibe"));

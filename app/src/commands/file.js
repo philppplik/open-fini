@@ -3,9 +3,10 @@ import { confirmDialog, openDialog } from "../ui/dialogs.js";
 import { h, downloadName } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
+import { MEDIA_FILE } from "../platform/common.js";
 import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
 import { activity } from "../core/activity.js";
-import { OPEN_FILTERS, PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
+import { PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
 import { addRecent, getRecents, getRecentBytes, saveSession, loadSession } from "../core/storage.js";
 import { pick } from "../engine/hit.js";
 import { foreignFormatInfo } from "../core/foreign.js";
@@ -13,6 +14,7 @@ import { isTextDocumentName } from "../core/text-docs.js";
 import { markUntrusted } from "../core/security.js";
 import { log } from "../core/log.js";
 import { singleFlight } from "../core/single-flight.js";
+import { openEditsTaken, takeOpenEdits, watchOpenEdits } from "../core/open-edit.js";
 import { textOf } from "../core/text-encoding.js";
 import { describeSource, sourceSnapshot } from "../core/source-format.js";
 
@@ -23,6 +25,7 @@ const OFFICE_FILE = /\.(docx|docm|dotx|dotm|odt|ott|fodt|rtf|doc|dot|wps|wpd|pag
 export function registerFileCommands(app) {
   const def = (id, label, run, extra = {}) => app.registerCommand(id, { label, run, ...extra });
   const hasDoc = (a) => !!a.doc;
+  watchOpenEdits(app);
 
   def("file.new", "New…", (a) => a.emit("dialog", { id: "new" }), { shortcut: "Mod+N", icon: "file-earmark-plus" });
 
@@ -47,6 +50,8 @@ export function registerFileCommands(app) {
     if (await app.importWithExtension?.(file)) return null; // a file type an installed extension imports
     // extension packages (OpenFini .ofext, VS Code .vsix) dropped on the window or picked in File ▸ Open: install flow
     if (/\.(ofext|vsix)$/i.test(file.name) && typeof app.installExtensionFile === "function") return void (await app.installExtensionFile(file));
+    // videos become a film in the Scene Studio, music and recordings a song in the Sound Studio
+    if (MEDIA_FILE.test(file.name)) return (await import("../ui/open-media.js")).openMedia(app, file);
     // Office files (documents, spreadsheets, presentations, whiteboards, Google shortcuts, iWork, legacy binaries) go to
     // the Office Suite, whose registry picks the app (office/apps.js); in that studio HTML, Markdown, text, CSV and TSV
     // open there too (ui/office/open.js)
@@ -116,7 +121,8 @@ export function registerFileCommands(app) {
   app.on("doc", (d) => ((d?.office?.kind === "world" && !app.prefs.labsWorld) || (d?.office?.kind === "proto" && !app.prefs.labsProto) || (d?.office?.kind === "sound" && !app.prefs.labsSound)) && import("../ui/labs-card.js").then((m) => m.showLabsCard(app)));
 
   def("file.open", "Open…", async (a) => {
-    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true });
+    const { OPEN_FILTERS } = await import("../core/open-filters.js");
+    const files = await platform.openFiles({ accept: OPEN_FILTERS, multiple: true, limit: true });
     for (const f of files) {
       try {
         await openFile(f);
@@ -143,10 +149,17 @@ export function registerFileCommands(app) {
 
   // One save per document at a time: a second trigger while the first is still waiting for its file dialog
   // (key auto-repeat, shortcut plus click) joins it instead of opening another dialog.
-  const save = singleFlight(async (a, forceDialog) => a.doc?.saving(() => saveDoc(a, forceDialog)), (a) => a.doc);
-  async function saveDoc(a, forceDialog) {
-    const doc = a.doc;
-    if (!doc) return;
+  const save = singleFlight(async (a, forceDialog) => a.doc && savingAll(a.doc, (doc) => saveDoc(a, doc, forceDialog)), (a) => a.doc);
+  /** Saves with what is still being typed. Text that its field refused is not in the file: the document stays unsaved. */
+  async function savingAll(doc, write) {
+    const all = await openEditsTaken(doc); // before `saving`: a change made during it counts as not in the file
+    try {
+      return await doc.saving(() => write(doc));
+    } finally {
+      if (!all) doc.markTyped();
+    }
+  }
+  async function saveDoc(a, doc, forceDialog) {
     if (doc.formatNewer && !doc.formatNewerAck) {
       // the file came from a newer OpenFini: saving with this version can drop what it does not understand
       const ok = await confirmDialog({ title: "Saved by a newer version", message: t("“{name}” was saved by a newer version of OpenFini. Saving it here may remove features this version cannot show. Use Save As to keep the original untouched, or continue.", { name: doc.name }), ok: "Save anyway", cancel: "Cancel" });
@@ -190,11 +203,12 @@ export function registerFileCommands(app) {
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {
     const doc = a.doc;
-    if (doc) await (doc.web?.disk ? save(a, true) : writeOfini(a, doc, true));
+    if (doc) await (doc.web?.disk ? save(a, true) : savingAll(doc, () => writeOfini(a, doc, true)));
   }, { enabled: (a) => !!a.doc?.source });
   def("file.save", "Save", (a) => save(a, false), { shortcut: "Mod+S", enabled: hasDoc, icon: "save" });
   def("file.saveAll", "Save All", async (a) => {
     const keep = a.doc;
+    await openEditsTaken(keep);
     let n = 0;
     for (const d of [...a.docs]) {
       if (d.saved) continue;
@@ -284,6 +298,7 @@ export function registerFileCommands(app) {
   const closeDoc = singleFlight(async (a, doc) => {
     const d = doc && doc.pages ? doc : a.doc;
     if (!d) return;
+    await keepTyped(d);
     if (!d.saved && app.prefs.confirmClose !== false) {
       const r = await confirmDialog({ title: "Close document", message: t("“{name}” has unsaved changes.", { name: d.name }), ok: "Save", extra: "Don’t Save", cancel: "Cancel" });
       if (r === false) return;
@@ -298,7 +313,10 @@ export function registerFileCommands(app) {
   // Quitting (desktop window close, Alt+F4, Cmd+Q): every unsaved document goes through the same
   // "Save / Don't Save / Cancel" confirmation as closing its tab. Resolves false when the user cancels.
   app.confirmQuit = () => saveOrDiscard((names) => t("{name} has unsaved changes. Save it before quitting?", { name: names[0] }), (names, n) => t("{n} documents have unsaved changes: {names}. Save them before quitting?", { n, names }));
+  /** Before the question about unsaved changes: takes what is being typed; what cannot be taken counts as unsaved. */
+  const keepTyped = async (d) => (await openEditsTaken(d)) || d.markTyped();
   async function saveOrDiscard(one, many) {
+    for (const d of [...app.docs]) await keepTyped(d);
     if (app.prefs.confirmClose === false) return true;
     const unsaved = app.docs.filter((d) => !d.saved);
     if (!unsaved.length) return true;
@@ -319,6 +337,7 @@ export function registerFileCommands(app) {
   // Browser/PWA: the page cannot show its own dialog while unloading, so the browser's generic warning is armed.
   window.addEventListener("beforeunload", (e) => {
     if (platform.isDesktop || app.prefs.confirmClose === false || app.safeMode) return;
+    takeOpenEdits(app.doc);
     if (app.docs.some((d) => !d.saved)) {
       e.preventDefault();
       e.returnValue = "";
@@ -392,7 +411,11 @@ export function registerFileCommands(app) {
     }
   }
   const sessionEntry = async (d) => ({ id: d.id, name: d.name, studio: d.studio, tabStudio: d.tabStudio || null, saved: !!d.saved, path: d.path || null, source: sourceSnapshot(d.source), untrusted: !!d.untrusted && !d.scriptsOk, bytes: await saveOfini(d, { session: true }) });
-  app.autosaveNow = autosave;
+  // The timer leaves an open edit alone (the document counts as unsaved already); before a restart, a lock or an update it is taken.
+  app.autosaveNow = async () => {
+    for (const d of app.docs) await openEditsTaken(d);
+    return autosave();
+  };
   app.on("docchange", schedule);
   app.on("docs", () => ((hadDocs ||= app.docs.length > 0), schedule()));
   app.on("tabstudio", schedule); // a tab remembers another studio: keep it for session restore

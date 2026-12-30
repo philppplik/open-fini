@@ -33,6 +33,7 @@ export const NOT_INTERFACE = [
   [/^engine\/web\/(tpl\/|ssg)|^proto\/templates\//, "contents of project templates"],
   [/^office\/(templates-de|slides\/model|sheet\/model)\.js$|^world\/templates\//, "contents of document templates (office/template-language.js translates them)"],
   [/^scene\/templates\//, "contents of video templates: each text stands there in English and German, the video decides"],
+  [/^office\/board\/explain\/(samples|words|build)\.js$/, "explanations: each text stands there in English and German; errors go to the model and the terminal"],
   [/^platform\/format-verdicts\.js$/, "facts for the documentation and the assistant"],
   [/^core\/log-capture\.js$/, "the log is in English"],
   [/^bootguard(-de)?\.js$/, "runs before the catalogs load; has its own German texts"],

@@ -7,6 +7,7 @@ import { ta, tspan } from "../../i18n/dom.js";
 import { iconEl } from "../toolbox.js";
 import { renderMarkdown } from "./markdown.js";
 import { vibeStore } from "../../vibe/store.js";
+import { whereItGoes } from "./where-it-goes.js";
 import { platform } from "../../platform/index.js";
 import { showContextMenu } from "../menus.js";
 import { createToolCards } from "./tool-cards.js";
@@ -16,6 +17,7 @@ import { markContext } from "../context-menu/index.js";
 import { registerVibeContext } from "./context.js";
 import { createMentions, layerChip } from "./composer-mentions.js";
 import { parseContextBlocks } from "./mentions.js";
+import { sentAlong } from "./sent-along.js";
 import { messageToolbar } from "./message-actions.js";
 import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../../vibe/chat-ops.js";
 import { badgeText } from "./changes.js";
@@ -25,6 +27,8 @@ import { createNowLine } from "./now-line.js";
 import { createQueueList } from "./queue-list.js";
 import { createStream } from "./stream-text.js";
 import { endCard, resumeCard } from "./run-end.js";
+import { shortModel } from "./run-line.js";
+import { timingLine, otherModels } from "./run-timing.js";
 import { refusalCard } from "./native-help.js";
 
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
@@ -223,6 +227,7 @@ export function createChat(vs) {
         if (p.chips.length) body.append(h("div.of-mchips.of-mchips--sent", { role: "list", "aria-label": t("Targets sent with this message") }, p.chips.map((c) => h("span.of-mchip", { role: "listitem", class: `of-mchip--${c.kind}` }, iconEl(CHIP_ICON[c.kind] || "at"), h("span", c.kind === "tool" ? `!${c.label}` : c.kind === "skill" ? `/${c.label}` : `@${c.label}`)))));
       } else if (b.type === "image") body.append(h("img.of-vmsg__img", { src: `data:${b.mime};base64,${b.data}`, alt: t("Attached image") }));
     }
+    if (msg.open) body.append(sentAlong(msg.open, { off: stopSending }));
     const index = session.chat.messages.indexOf(msg);
     const uel = markContext(h("div.of-vmsg.of-vmsg--user", body), "vibe-message", { role: "user", index, el: body });
     if (msg.steer) body.prepend(h("small.of-vmsg__steer", t("said while Vibe was working")));
@@ -231,6 +236,11 @@ export function createChat(vs) {
     body.append(messageToolbar(vs, { role: "user", index: () => session.chat.messages.indexOf(msg), el: uel, getText: () => parseContextBlocks(textOfMessage(msg)).text, getMarkdown: () => messageMarkdown(msg), onEdit: () => editMessage(msg) }));
     thread.append(uel);
     follow();
+  }
+  /** What is open stays here from now on; the switch is in the settings of the tools. */
+  async function stopSending() {
+    await vibeStore.saveSettings({ sendOpen: false });
+    app.toast(t("What is open is no longer sent along. Vibe reads it with its tools when it needs it. You can change this under Settings ▸ Artificial intelligence ▸ Tools."), "primary", 6000);
   }
   /** Puts a sent message back into the composer; sending it continues the conversation from that turn. */
   function editMessage(msg) {
@@ -581,7 +591,8 @@ export function createChat(vs) {
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
   const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), laterBtn, stopBtn, sendBtn), mentions.popover, mentions.live);
-  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()) }), createQueueList(session, { note }), box, h("p.of-composer__hint", t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z. Keys and chats stay on this device."))));
+  const whereEl = h("p.of-composer__hint");
+  const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()), other: (b) => otherModels(app, vs, session, b) }), createQueueList(session, { note }), box, whereEl));
 
   // grows with the text up to 40% of the panel height (max 220 px), then scrolls inside
   const autosize = () => {
@@ -854,10 +865,16 @@ export function createChat(vs) {
           input.value = `${base} ${text}`.trim();
           autosize();
         },
-        onEnd: () => {
+        onEnd: async () => {
           mic.classList.remove("active");
           rec = null;
-          if (auto && voiceOn) heard.trim() ? send() : stopVoice();
+          if (!auto || !voiceOn) return;
+          // a bare yes can be misheard and can be the answer to a question: the person sends it by hand
+          if ((await import("../../vibe/grave.js")).isYes(heard)) {
+            stopVoice();
+            return app.toast(t("“{text}” was not sent by itself. Press Enter to send it.", { text: heard.trim() }), "info", 5000);
+          }
+          heard.trim() ? send() : stopVoice();
         },
         onError: (e) => ["no-speech", "aborted"].includes(e.code) || import("../../vibe/voice-input.js").then((m) => app.toast(t(m.PROBLEMS[m.problemOf(e)]), "warning", 6000)),
       });
@@ -898,7 +915,10 @@ export function createChat(vs) {
   // ------------------------------------------------------------ pills
   const MODES = { careful: N_("Ask for every change"), balanced: N_("Ask for risky steps"), auto: N_("Auto-apply") };
   const THINKING = { off: N_("Thinking off"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high") };
+  app.vibeWhere = () => whereItGoes(session);
   function paintPills() {
+    whereEl.textContent = `${t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z.")} ${whereItGoes(session)}`;
+    app.emit("vibestatus");
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
@@ -964,6 +984,12 @@ export function createChat(vs) {
     if (!session.running) runSummary(vs.hub.active?.runId), resume();
     paintPills();
     suggest();
+  });
+  session.on("open", (m) => {
+    const body = thread.querySelector(`.of-vmsg--user[data-index="${session.chat.messages.indexOf(m)}"] .of-vmsg__body`);
+    if (!body || body.querySelector(".of-vsent")) return;
+    body.insertBefore(sentAlong(m.open, { off: stopSending }), body.lastElementChild);
+    follow();
   });
   session.on("message", (m) => {
     if (thread.querySelector(".of-vempty")) empty(thread);
@@ -1057,12 +1083,28 @@ export function createChat(vs) {
   /** The end of a run: what came out, what is open, how to go on. */
   function ended() {
     const status = session.runStatus;
+    if (session.session.switching) {
+      note(t("Goes on with {model}. What is done stays.", { model: shortModel(session.session.switching) }), "info");
+      return true;
+    }
     const card = endCard(session, status, { fail: (err) => note(err.message, "error") });
     if (!card) return false;
     if (status.reason === "error") card.querySelector(".of-vend__acts")?.append(h("button.of-btn.of-btn--sm", { type: "button", onclick: () => (card.remove(), retryLast()) }, t("Start again")), h("button.of-btn.of-btn--sm", { type: "button", onclick: chooseModel }, t("Choose another model")));
     thread.append(card);
     follow();
     return true;
+  }
+  /** Where the time went; and when a service made us wait for long, a quicker way for the next request. */
+  function timing(usage) {
+    const status = session.runStatus;
+    const el = timingLine(status, usage);
+    if (!el) return;
+    thread.append(el);
+    const x = status.spent;
+    if (!x?.limited || x.wait < 10_000 || x.wait < x.total / 3) return;
+    const b = h("button.of-btn.of-btn--sm", { type: "button" }, t("Another model"));
+    b.addEventListener("click", () => otherModels(app, vs, session, b));
+    el.append(b);
   }
   session.on("error", (err) => {
     settleRun();
@@ -1076,8 +1118,7 @@ export function createChat(vs) {
     finishBubble(cur, true);
     cur = null;
     ended();
-    const u = res.usage;
-    if (u?.input || u?.output) thread.append(h("div.of-vusage", t("{input} tokens in · {output} out", { input: formatNumber(u.input || 0), output: formatNumber(u.output || 0) })));
+    timing(res.usage);
     runSummary(vs.hub.active?.runId);
     if (res.stopReason !== "aborted") speakReply();
     follow();

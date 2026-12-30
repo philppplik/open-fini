@@ -7,7 +7,7 @@
 //   readTldraw(json, report?) → model              writeTldraw(model) → { json, notes }
 //   parseJson(bytes, limit?) → object               throws a readable error for non-JSON or oversized files
 // `report` is a core/import-report.js ImportReport (kept / simplified / dropped); notes are the lossy parts of a write.
-import { makeElement, normalizeBoard, addElements, emptyModel, newId, isId, LINEAR, INK, SHAPES, STICKY_COLORS, sortedPages, pageElements, unionBounds, toBase64, fromBase64, center, rotate } from "./model.js";
+import { makeElement, normalizeBoard, addElements, emptyModel, newId, isId, LINEAR, INK, SHAPES, inkStrokes, STICKY_COLORS, sortedPages, pageElements, unionBounds, toBase64, fromBase64, center, rotate } from "./model.js";
 import { initialKey } from "../../collab/fractional.js";
 import { OBJECT_TYPES, objectText } from "./objects.js";
 
@@ -231,6 +231,15 @@ export function writeExcalidraw(model) {
       } else if (INK.includes(e.type)) {
         elements.push({ ...base, type: "freedraw", strokeWidth: Math.max(1, (e.width || 2) / 1.6), points: e.points.map(([x, y]) => [x, y]), pressures: e.points.map((q) => q[2] ?? 0.5), simulatePressure: false, lastCommittedPoint: null, roughness: 0, ...(e.type === "highlighter" ? { opacity: 40, strokeWidth: e.width || 18 } : {}) });
         if (e.type === "highlighter") notes.add("Highlighter strokes became semi-transparent freehand lines.");
+      } else if (e.type === "ink") {
+        // one line per stroke; Excalidraw keeps them together as a group
+        inkStrokes(e).forEach((s, k) => {
+          const abs = s.points.map(([x, y]) => rotate([e.x + x, e.y + y], center(e), e.angle || 0));
+          const [x0, y0] = [Math.min(...abs.map((p) => p[0])), Math.min(...abs.map((p) => p[1]))];
+          const part = { ...e, id: k ? `${e.id}-${k}` : e.id, x: x0, y: y0, w: Math.max(...abs.map((p) => p[0])) - x0, h: Math.max(...abs.map((p) => p[1])) - y0, angle: 0, group: e.group || "ink-".concat(e.id) };
+          elements.push({ ...common(part, dx, { frameId }), type: "freedraw", strokeWidth: Math.max(0.5, s.width / 4), points: abs.map(([x, y]) => [x - x0, y - y0]), pressures: s.points.map((p) => p[2]), simulatePressure: false, lastCommittedPoint: null, roughness: 0 });
+        });
+        notes.add("Handwriting became freehand lines; its text and the playback stay in OpenFini files.");
       } else if (e.type === "text") {
         elements.push(textEl(e.id, e, dx, e.text || "", null, { frameId, textAlign: e.align || "left", strokeColor: e.stroke || "#1e1e1e" }));
       } else if (e.type === "image") {
@@ -245,7 +254,7 @@ export function writeExcalidraw(model) {
         elements.push(textEl(labelId, { ...e, x: e.x + 8, y: e.y + 8, w: e.w - 16, h: e.h - 16, fontSize: 16, font: "sans" }, dx, objectText(e), e.id, { frameId }));
         notes.add("Tables, charts, graphs, formulas and sub-board cards became rectangles with their text.");
       }
-      if (e.text && e.type !== "text") {
+      if (e.text && e.type !== "text" && e.type !== "ink") {
         bound.push({ id: labelId, type: "text" });
         if (LINEAR.includes(e.type)) {
           const pts = e.points;
@@ -512,6 +521,15 @@ export function writeTldraw(model) {
           else shape("highlight", { segments, color, size: nearestSize((e.width || 18) / 4), isComplete: true, isPen: false, scale: 1 }, { x: e.x - fx, y: e.y - fy, rotation: 0 });
           break;
         }
+        case "ink":
+          inkStrokes(e).forEach((s, k) => {
+            const abs = s.points.map(([x, y, p]) => [...rotate([e.x + x, e.y + y], center(e), e.angle || 0), p]);
+            const [ox, oy] = abs[0];
+            const segments = [{ type: "free", points: abs.map(([x, y, p]) => ({ x: x - ox, y: y - oy, z: p })) }];
+            shape("draw", { segments, color, fill: "none", dash: "draw", size: nearestSize(s.width), isComplete: true, isClosed: false, isPen: true, scale: 1 }, { id: shapeId(k ? `${e.id}-${k}` : e.id), x: ox - fx, y: oy - fy, rotation: 0 });
+          });
+          notes.add("Handwriting became freehand lines; its text and the playback stay in OpenFini files.");
+          break;
         case "line":
         case "arrow": {
           const pts = e.points;

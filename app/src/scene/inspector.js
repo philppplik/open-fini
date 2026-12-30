@@ -125,7 +125,7 @@ export function createInspector(ui) {
   // keyframe controls of a property: stopwatch, previous, add / remove at the playhead, next
   function keyCtl(id, paths) {
     const path = Array.isArray(paths) ? paths[0] : paths;
-    const watch = h("button.of-scene-insp__watch", { type: "button", title: t("Animate this property (stopwatch)"), "aria-label": t("Animate") }, h("sl-icon", { library: "of", name: "stopwatch" }));
+    const watch = h("button.of-scene-insp__watch", { type: "button", "data-control": `scene.animate.${path}`, title: t("Animate this property (stopwatch)"), "aria-label": t("Animate") }, h("sl-icon", { library: "of", name: "stopwatch" }));
     const prev = h("button.of-scene-insp__nav", { type: "button", title: t("Previous keyframe"), "aria-label": t("Previous keyframe") }, h("sl-icon", { name: "chevron-left" }));
     const key = h("button.of-scene-insp__key", { type: "button", title: t("Add or remove a keyframe at the playhead"), "aria-label": t("Keyframe") }, h("span"));
     const next = h("button.of-scene-insp__nav", { type: "button", title: t("Next keyframe"), "aria-label": t("Next keyframe") }, h("sl-icon", { name: "chevron-right" }));

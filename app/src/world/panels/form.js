@@ -120,7 +120,7 @@ export function keyed(ws, rowEl, kind, entry, paths) {
   const state = ws.animation.keyState(kind, entry, paths);
   const name = (rowEl.querySelector("label, .of-world-form__label, .of-world-slot__label")?.textContent || "").replace(/ \([^)]*\)$/, "");
   const label = state === "key" ? t("Remove key: {name}", { name }) : t("Set key: {name}", { name });
-  const b = h("button.of-scene-insp__key", { type: "button", title: label, "aria-label": label, "aria-pressed": String(state === "key"), dataset: { state }, onclick: () => ws.animation.toggleKey(kind, entry.id, paths) }, h("span"));
+  const b = h("button.of-scene-insp__key", { type: "button", title: label, "aria-label": label, "aria-pressed": String(state === "key"), dataset: { state, control: `world.key.${paths[0]}` }, onclick: () => ws.animation.toggleKey(kind, entry.id, paths) }, h("span"));
   rowEl.classList.add("is-keyed");
   rowEl.append(b);
   return rowEl;

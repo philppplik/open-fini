@@ -5,8 +5,8 @@
 //   c.prepare(label, control)  the model writes a call: the pointer leaves for its control, before anything happens
 //   c.drop()                   that call never came, or it failed: back to waiting, without words
 //   c.call(label, control)     an action began; control: ai-anchors.js, or null when there is none on screen
-//   c.look({ stops, place, born, label, area, thinking, where })     what is true now, a few times a second: the points on the
-//                              objects ([]: not on screen), the number of the place and when it changed, its words, the work
+//   c.look({ stops, rects, place, born, label, area, thinking, where })     what is true now, a few times a second: the points on the
+//                              objects ([]: not on screen), where they are (for the frame), the number of the place and when it changed, its words, the work
 //                              area, and the canvas they are on (another one is not travelled to: it jumps)
 //   c.eta(i)                   ms until it is at stop i
 //   c.hide()
@@ -15,12 +15,19 @@
 //   - It never holds up the run. The object counts more than the control: a trip to a control ends when the change is there.
 //   - Not later than about LATE ms after a change: trips get shorter, stops are left out, far ways are a jump.
 //   - Travel is one animation on the compositor, so a busy app does not make it stutter. Nothing runs per frame here.
-//   - Reduced motion, energy saving and a hidden window: it stands at the place at once and stays still.
+//   - Reduced motion, energy saving and a hidden window: it stands at the place at once and stays still, with a second
+//     outline instead of the glow.
+//   - The frame stands around the thing it has reached and goes when it leaves for the next one. It lies outside of the thing,
+//     has no handles and glows outward only, so nobody takes it for a selection. No other mark is shown meanwhile.
+//   - The trail follows the real way, only while it moves; a jump has none.
+//   - The tip shows the exact point: at rest only the glow around the arrow moves, never the arrow.
 import { h } from "../../core/util.js";
 import { t } from "../../i18n/index.js";
-import { labelAt, path, pointAt, timing } from "./ai-motion.js";
+import { frameOf, labelAt, path, pointAt, timing, trail } from "./ai-motion.js";
 
-const SVG = '<svg viewBox="0 0 20 22" width="20" height="22"><path d="M2 1.6 17.4 11l-7 1.5-3.6 6.6z" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+/** Every corner is an arc. The outline of the tip, not its fill, ends at (0, 0): that is the point it shows. */
+const SHAPE = "M-0.4 3.56A2.7 2.7 0 0 1 3.54 0.5L18.28 8.92A2.9 2.9 0 0 1 17.48 14.27L12.83 15.31A2.4 2.4 0 0 0 11.2 16.61L9.44 20.25A2.9 2.9 0 0 1 4.03 19.75z";
+const SVG = `<svg viewBox="0 0 20 22" width="20" height="22">${["edge", "calm", "line", "fill"].map((c) => `<path class="of-aicursor__${c}" d="${SHAPE}"/>`).join("")}</svg>`;
 const LATE = 300; // ms
 const FRAMES = 160; // ms of it that a busy app needs until the first picture of a trip
 const QUICK = 600; // ms: steps that follow each other faster than this need no way over the control
@@ -37,8 +44,12 @@ export class AiCursor {
     this.words = h("span.of-aicursor__words");
     this.label = h("span.of-aicursor__label", this.words);
     this.ring = h("span.of-aicursor__ring");
-    this.el = h("div.of-aicursor", { "aria-hidden": "true" }, h("div.of-aicursor__float", this.ring, this.arrow, this.label));
-    if (color) this.el.style.setProperty("--of-ai-tint", color);
+    this.glow = h("span.of-aicursor__glow", h("i"));
+    this.el = h("div.of-aicursor", { "aria-hidden": "true" }, this.glow, this.ring, this.arrow, this.label);
+    this.box = h("i");
+    this.frame = h("div.of-aiframe", { "aria-hidden": "true" }, this.box);
+    this.tail = null;
+    if (color) for (const el of [this.el, this.frame]) el.style.setProperty("--of-ai-tint", color);
     this.size = [0, 0];
     this.#reset();
   }
@@ -52,7 +63,7 @@ export class AiCursor {
     this.seen = 0; // number of the place it goes to or has been to
     this.arrived = 0; // … and the last one it reached
     this.where = "";
-    this.now = { stops: [], place: 0, born: 0, label: "", area: null, thinking: false };
+    this.now = { stops: [], rects: [], place: 0, born: 0, label: "", area: null, thinking: false };
     this.wait = 0;
   }
 
@@ -82,6 +93,7 @@ export class AiCursor {
   look(now) {
     this.now = now;
     this.#go();
+    this.#surround();
   }
 
   eta(i = 0) {
@@ -96,9 +108,10 @@ export class AiCursor {
     this.#cut();
     clearTimeout(this.wait);
     this.el.classList.remove("is-in", "is-resting", "is-thinking");
+    this.frame.classList.remove("is-in", "is-thinking");
     this.#reset();
     clearTimeout(this.gone);
-    this.gone = setTimeout(() => this.el.remove(), 250);
+    this.gone = setTimeout(() => (this.el.remove(), this.frame.remove()), 250);
   }
 
   // ------------------------------------------------------------ what comes next
@@ -156,7 +169,39 @@ export class AiCursor {
     if (!this.trip) this.#press();
   }
 
+  /** The frame: styles are written only when the thing or the view has moved. */
+  #surround() {
+    const { rects = [], area, place, thinking } = this.now;
+    const f = this.shown && !this.at && place && this.arrived === place ? frameOf(rects, area) : null;
+    this.frame.classList.toggle("is-in", !!f);
+    this.frame.classList.toggle("is-thinking", !!f && thinking);
+    if (!f) return;
+    const key = [f.left, f.top, f.width, f.height, area.left, area.top, area.right, area.bottom, innerWidth, innerHeight].join();
+    if (key !== this.framed) {
+      this.framed = key;
+      this.box.style.cssText = `transform: translate(${f.left}px, ${f.top}px); width: ${f.width}px; height: ${f.height}px`;
+      this.frame.style.clipPath = `inset(${area.top}px ${Math.max(0, innerWidth - area.right)}px ${Math.max(0, innerHeight - area.bottom)}px ${area.left}px)`;
+    }
+    if (!this.frame.isConnected) document.body.append(this.frame);
+  }
+
   // ------------------------------------------------------------ movement
+
+  /** The way it leaves behind: a few still pieces, each fades in and out by itself. */
+  #trail(way) {
+    const tail = h("div.of-aitrail", { "aria-hidden": "true" });
+    tail.style.setProperty("--of-ai-tint", this.el.style.getPropertyValue("--of-ai-tint"));
+    if (!this.name) tail.removeAttribute("style");
+    const end = Math.max(0, ...trail(way).map((p) => {
+      const piece = tail.appendChild(h("i"));
+      const at = (thick) => `translate(${(p.at[0] + 7).toFixed(1)}px, ${(p.at[1] + 8).toFixed(1)}px) rotate(${p.angle.toFixed(3)}rad) scale(${(p.length / 10 + 0.2).toFixed(2)}, ${thick})`;
+      piece.animate([{ opacity: 0, transform: at(1), offset: 0 }, { opacity: 0, transform: at(1), offset: (p.start / p.end) * 0.98 }, { opacity: 0.75, transform: at(1), offset: p.start / p.end }, { opacity: 0, transform: at(0.2), offset: 1 }], { duration: p.end, fill: "both" });
+      return p.end;
+    }));
+    document.body.append(tail);
+    this.tail = tail;
+    setTimeout(() => tail.remove(), end + 30);
+  }
 
   #travel(stops, label, { to: kind, left = Infinity, still = false }) {
     const [first] = stops;
@@ -170,7 +215,9 @@ export class AiCursor {
     const far = !!this.where && this.where !== this.now.where;
     this.where = this.now.where;
     const reached = () => {
-      if (kind === "object") this.arrived = this.seen;
+      if (kind !== "object") return;
+      this.arrived = this.seen;
+      this.#surround();
     };
     const arrive = () => {
       clearTimeout(this.trip?.late);
@@ -193,6 +240,8 @@ export class AiCursor {
     for (let i = 1; i < stops.length; i++) frames.push({ transform: tr(stops[i]), offset: (ms + (sweep * i) / (stops.length - 1)) / (ms + sweep), ...(jump ? { opacity: 1 } : {}) });
     this.#stand(last, false); // where it is when the animation ends
     const anim = this.el.animate(frames, { duration: ms + sweep });
+    this.#surround(); // it leaves the thing before
+    if (!jump) this.#trail(way);
     const trip = (this.trip = { way, anim, jump, from, ms, sweep, to: kind, t0: performance.now() });
     const end = () => this.trip === trip && arrive();
     anim.finished.then(end, () => {});
@@ -208,6 +257,7 @@ export class AiCursor {
     this.trip = null;
     clearTimeout(trip.late);
     trip.anim.cancel();
+    this.tail?.remove();
     return trip.jump ? (at < trip.ms * 0.4 ? trip.from : trip.way.points.at(-1)) : pointAt(trip.way, at);
   }
 
@@ -220,6 +270,7 @@ export class AiCursor {
   #press() {
     if (calm()) return;
     this.arrow.animate([{ transform: "scale(1)" }, { transform: "scale(0.8)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
+    this.glow.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 1, transform: "scale(0.5)", offset: 0.25 }, { opacity: 1, transform: "scale(1)" }], { duration: 440, easing: "ease-out" });
     this.ring.animate([{ opacity: 0.9, transform: "scale(0.4)" }, { opacity: 0, transform: "scale(1.3)" }], { duration: 480, easing: "ease-out" });
   }
 

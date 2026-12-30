@@ -9,6 +9,8 @@
 ; The extension lists below must match app/src/platform/file-types.js (tests/packaging/os-integration.test.js
 ; checks it). The hook runs inside windows/installer.nsi (custom template). It is plain NSIS; it has only been exercised by the release workflow on windows-latest.
 
+!define OPENFINI_ROOT "${__FILEDIR__}\..\.."
+
 !macro OPENFINI_OPENWITH_ADD EXT
   WriteRegStr SHCTX "Software\Classes\.${EXT}\OpenWithProgids" "OpenFini.File" ""
   WriteRegStr SHCTX "Software\OpenFini\Capabilities\FileAssociations" ".${EXT}" "OpenFini.File"
@@ -42,7 +44,11 @@
 !macro NSIS_HOOK_POSTINSTALL
   ${If} ${FileExists} "$INSTDIR\ofini.exe"
     DetailPrint "Setting up the command line tool (ofini, openfini)"
-    nsExec::Exec '"$INSTDIR\ofini.exe" setup install --quiet'
+    ${If} $CliChoice = 1
+      nsExec::Exec '"$INSTDIR\ofini.exe" setup install --quiet'
+    ${Else}
+      nsExec::Exec '"$INSTDIR\ofini.exe" setup remove --quiet'
+    ${EndIf}
     Pop $R9 ; a failure must not stop the installation: Settings and "ofini doctor" show and repair it
   ${EndIf}
 
@@ -114,6 +120,20 @@
   !insertmacro OPENFINI_OPENWITH_ADD "json"
   !insertmacro OPENFINI_OPENWITH_ADD "txt"
   !insertmacro OPENFINI_OPENWITH_ADD "csv"
+  !insertmacro OPENFINI_OPENWITH_ADD "mp4"
+  !insertmacro OPENFINI_OPENWITH_ADD "m4v"
+  !insertmacro OPENFINI_OPENWITH_ADD "mov"
+  !insertmacro OPENFINI_OPENWITH_ADD "webm"
+  !insertmacro OPENFINI_OPENWITH_ADD "mkv"
+  !insertmacro OPENFINI_OPENWITH_ADD "ogv"
+  !insertmacro OPENFINI_OPENWITH_ADD "mp3"
+  !insertmacro OPENFINI_OPENWITH_ADD "wav"
+  !insertmacro OPENFINI_OPENWITH_ADD "m4a"
+  !insertmacro OPENFINI_OPENWITH_ADD "aac"
+  !insertmacro OPENFINI_OPENWITH_ADD "ogg"
+  !insertmacro OPENFINI_OPENWITH_ADD "oga"
+  !insertmacro OPENFINI_OPENWITH_ADD "opus"
+  !insertmacro OPENFINI_OPENWITH_ADD "flac"
   WriteRegStr SHCTX "Software\RegisteredApplications" "OpenFini" "Software\OpenFini\Capabilities"
   ${EndIf}
 
@@ -200,6 +220,20 @@
   !insertmacro OPENFINI_OPENWITH_REMOVE "json"
   !insertmacro OPENFINI_OPENWITH_REMOVE "txt"
   !insertmacro OPENFINI_OPENWITH_REMOVE "csv"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "mp4"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "m4v"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "mov"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "webm"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "mkv"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "ogv"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "mp3"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "wav"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "m4a"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "aac"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "ogg"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "oga"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "opus"
+  !insertmacro OPENFINI_OPENWITH_REMOVE "flac"
   DeleteRegKey SHCTX "Software\Classes\OpenFini.File"
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
   DeleteRegKey SHCTX "Software\OpenFini"

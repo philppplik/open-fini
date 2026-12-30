@@ -1,9 +1,8 @@
 // Vibe Studio side panel "Canvas": a live preview of the active document with zoom and pan, a page switcher, a layers
 // outline (select, show/hide, lock, drag onto the composer), rings around the layers the AI just touched, a before /
 // after slider for the chat's last run, "Open in studio" and "Export…" shortcuts and document info. Website projects
-// show their live preview frame with device presets. Office Suite documents (word processor, spreadsheet, presentation,
-// whiteboard) render through office/preview.js (each app's own render helpers, lazily); the page menu then lists their
-// pages, sheets, slides or board pages.
+// show their live preview frame with device presets. Office, Proto, Scene, World and Sound documents have a view each in
+// canvas-views.js: the page menu lists their pages, screens, cameras or patterns, and what moves can be played.
 //
 // Public API: createCanvasPanel(vs) → { el, show, compare(runId) } (vs.canvas is set to it)
 // Performance invariants: the page is rendered only when the panel is visible, debounced (350 ms) after a change,
@@ -14,6 +13,10 @@ import { iconEl } from "../toolbox.js";
 import { showContextMenu } from "../menus.js";
 import { scriptsBlocked } from "../../core/security.js";
 import { exportRaster } from "../../core/io.js";
+import { activity } from "../../core/activity.js";
+import { editableStudios, naturalStudio } from "../../core/tab-studio.js";
+import { getStudio, listStudios, studioIconSpec } from "../../studios/registry.js";
+import { canvasView } from "./canvas-views.js";
 import { layerIcon } from "./layer-icons.js";
 import { layerBounds } from "./composer-mentions.js";
 import { appMeta } from "../../appdata/module.js";
@@ -22,10 +25,11 @@ const MAX_RENDER = 1800;
 const MAX_OUTLINE = 600;
 const ZOOMS = [["fit", "Fit"], [0.5, "50%"], [1, "100%"], [2, "200%"]];
 const DEVICES = [["desktop", "Desktop", 1280, "display"], ["tablet", "Tablet", 768, "tablet"], ["phone", "Phone", 390, "phone"]];
-const STUDIOS = [["vector", "Vector", "vector-pen"], ["pixel", "Pixel", "brush"], ["layout", "Layout", "layout-text-window"], ["code", "Code", "code-slash"], ["office", "Office", "file-earmark-text"]];
 const LAYER_DRAG = "application/x-openfini-layer";
 
-const studioFor = (doc) => (doc?.web && !doc.pages?.[0]?.root?.children?.length ? "code" : doc?.office ? "office" : ["vector", "pixel", "layout"].includes(doc?.studio) ? doc.studio : "vector");
+/** The studios that can open the document, the one it belongs to first. From the registry, so a new studio is there by itself. */
+const studiosFor = (doc) => [...new Set([naturalStudio(doc), ...editableStudios(doc)])].map(getStudio).filter(Boolean);
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export function createCanvasPanel(vs) {
   const { app, session } = vs;
@@ -44,27 +48,36 @@ export function createCanvasPanel(vs) {
   const compareBtn = btn("layout-split", t("Before / after the last AI run"), () => (comparing ? stopCompare() : compare()), { "aria-pressed": "false" });
   const outlineBtn = btn("layers", t("Show the layers outline"), () => toggleOutline(), { "aria-pressed": "true" });
   const openMain = h("button.of-btn.of-btn--sm.of-vcv__open", { type: "button" });
-  const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("Open in another studio") }, iconEl("chevron-down"));
+  const openMore = h("button.of-btn.of-btn--sm.of-vcv__openmore", { type: "button", "aria-haspopup": "menu", "aria-label": t("More") }, iconEl("chevron-down"));
   const reloadBtn = btn("arrow-clockwise", N_("Reload the app"), () => { apps?.reload(); scheduleRender(); }, { hidden: "" });
-  const exportBtn = btn("download", "Export…", () => app.run("file.export"));
+  const exportBtn = btn("download", "Export…", () => app.run("file.export"), { class: "of-vcv__btn of-vcv__export" });
   const deviceBar = h("div.of-vcv__devices", { role: "group", "aria-label": t("Preview size") });
   const toolbar = h("div.of-vcv__bar", { role: "toolbar", "aria-label": t("Canvas") }, pageSel, h("span.of-vcv__group", zoomOut, zoomMenu, zoomIn), deviceBar, reloadBtn, compareBtn, outlineBtn, h("span.of-vcv__spacer"), h("span.of-vcv__split", openMain, openMore), exportBtn);
 
   // ---- stage
   const img = h("img.of-vcv__img", { alt: "", draggable: "false" });
+  const drawn = h("canvas.of-vcv__img.hidden", { "aria-hidden": "true" }); // pictures of the studios (canvas-views.js)
   const beforeImg = h("img.of-vcv__before", { alt: "", draggable: "false" });
   const rings = h("div.of-vcv__rings", { "aria-hidden": "true" });
-  const paper = h("div.of-vcv__paper", img, beforeImg, rings);
+  const playhead = h("div.of-vcv__playhead", { hidden: "", "aria-hidden": "true" });
+  const paper = h("div.of-vcv__paper", img, drawn, beforeImg, rings, playhead);
   const slider = h("input.of-vcv__slider.hidden", { type: "range", min: "0", max: "100", value: "50", "aria-label": t("Before / after position") });
   const site = h("iframe.of-vcv__site", { sandbox: "allow-scripts", title: t("Website preview"), referrerpolicy: "no-referrer" });
   const siteWrap = h("div.of-vcv__sitewrap.hidden", site);
-  const stage = h("div.of-vcv__stage", { tabindex: "0", role: "img", "aria-label": t("Page preview. Use + and − to zoom, arrow keys to pan, 0 to fit.") }, paper, siteWrap, slider);
+  const stage = h("div.of-vcv__stage", { tabindex: "0", role: "img", "aria-label": t("Page preview. Use + and − to zoom, arrow keys to pan, 0 to fit.") }, paper, siteWrap);
+  const message = h("div.of-vcv__message", { hidden: "", role: "status" });
+  stage.append(message);
+  // what moves: play, and a slider over its time
+  const playBtn = btn("of:anim-play", N_("Play"), () => (playing ? stopPlay() : play()));
+  const scrub = h("input.of-vcv__scrub", { type: "range", min: "0", max: "1000", value: "0", "aria-label": t("Time") });
+  const clockEl = h("span.of-vcv__clock");
+  const timeBar = h("div.of-vcv__time", { hidden: "" }, playBtn, scrub, clockEl);
   const touched = h("div.of-vcv__touched", { role: "list", "aria-label": t("Touched by AI") });
   const info = h("div.of-vcv__info");
   const outline = h("div.of-vcv__outline", { role: "tree", "aria-label": t("Layers") });
   const outlineWrap = h("section.of-vcv__outwrap", h("h3", t("Layers")), outline);
   const emptyEl = h("div.of-vcv__empty");
-  const el = h("div.of-vcv", toolbar, stage, touched, info, outlineWrap, emptyEl);
+  const el = h("div.of-vcv", toolbar, stage, slider, timeBar, touched, info, outlineWrap, emptyEl);
 
   let apps = null; // the app builder's part (app-stage.js), once an app was shown
   let url = null;
@@ -75,9 +88,12 @@ export function createCanvasPanel(vs) {
   let device = null; // chosen preview size
   let comparing = null; // runId
   let showOutline = true;
-  let office = null; // { w, h, labels } of the Office preview on screen
-  let officeIdx = 0;
-  const pg = () => (office && app.doc?.office ? office : app.page);
+  let shown = null; // { w, h, labels, … } of the studio's picture on screen (canvas-views.js)
+  let shownIdx = canvasView(app.doc)?.first ?? 0; // −1: the one the document itself puts first
+  let span = null; // { from, to } of what moves
+  let time = 0;
+  let playing = null; // { stop, frames }
+  const pg = () => (shown && app.doc?.office ? shown : app.page);
   const collapsed = new Set();
   const isApp = () => !!appMeta(app.doc?.web);
   const visible = () => el.isConnected && el.offsetParent !== null;
@@ -186,6 +202,7 @@ export function createCanvasPanel(vs) {
       again = true;
       return;
     }
+    if (playing?.frames) return; // every frame shows the newest state
     busy = true;
     try {
       const page = app.page;
@@ -225,18 +242,12 @@ export function createCanvasPanel(vs) {
       }
       apps?.leave();
       siteWrap.classList.add("hidden");
-      paper.classList.remove("hidden");
+      if (!doc.office) say(""), (timeBar.hidden = playhead.hidden = true);
       if (doc.office && !page.root.children.length) {
-        const { officePreview } = await import("../../office/preview.js");
-        const r = await officePreview(doc, { index: officeIdx, maxPx: MAX_RENDER });
-        if (!r || app.doc !== doc) return void (again = true);
-        office = { w: r.width, h: r.height, labels: r.labels };
-        officeIdx = r.index;
-        showImage(r.bytes);
-        paintPages();
+        await drawView(doc);
         return;
       }
-      office = null;
+      shown = null;
       const want = Math.min(2, scaleNow() * (devicePixelRatio || 1));
       const k = Math.min(want, MAX_RENDER / Math.max(page.w, page.h));
       const r = await exportRaster(app, { page, format: "png", scale: Math.max(0.02, k) });
@@ -253,7 +264,131 @@ export function createCanvasPanel(vs) {
     }
   }
   const scheduleRender = debounce(render, 350);
+  /** Draws the picture of the document's studio. `moving`: a frame while it plays, coarser and without the rest of the panel. */
+  async function drawView(doc, moving = false) {
+    const view = canvasView(doc);
+    const model = doc.office.model;
+    if (!view) return say(t("This studio has no picture for the canvas yet."));
+    const job = moving ? null : activity.begin({ label: t("Drawing the preview") });
+    try {
+      if (!moving) {
+        const s = (await view.span?.(app, doc, model)) || null;
+        if (s && !span) time = s.at;
+        span = s;
+        if (s) time = Math.max(s.from, Math.min(s.to, time));
+      }
+      const r = await view.picture(app, doc, model, { index: shownIdx, time, maxPx: MAX_RENDER, moving });
+      if (app.doc !== doc) return void (again = true);
+      if (!r) {
+        shown = null;
+        return say(t("There is nothing to see here yet."));
+      }
+      say("");
+      const first = !shown || shown.w !== r.width || shown.h !== r.height;
+      shown = { w: r.width, h: r.height, labels: r.labels || [], what: r.what, note: r.note, marks: r.marks, xOf: r.xOf };
+      shownIdx = r.index;
+      if (r.source instanceof Uint8Array) showImage(r.source);
+      else {
+        // the studio may draw into the same canvas again: keep a copy
+        drawn.width = r.source.width;
+        drawn.height = r.source.height;
+        drawn.getContext("2d").drawImage(r.source, 0, 0);
+        img.classList.add("hidden");
+        drawn.classList.remove("hidden");
+        if (!moving || first) applyView();
+      }
+      if (moving) return paintTime();
+      paintPages();
+      paintInfo();
+      paintTime();
+      paintRings();
+    } catch (err) {
+      console.warn("Canvas preview:", err);
+      say(t("The preview could not be drawn. Open the document in its studio to see it."));
+    } finally {
+      job?.end();
+    }
+  }
+  function say(text) {
+    message.textContent = text;
+    message.hidden = !text;
+    paper.classList.toggle("hidden", !!text);
+  }
+
+  // ---- what moves
+  function paintTime() {
+    const view = canvasView(app.doc);
+    timeBar.hidden = !(view && shown && (span || view.play));
+    if (timeBar.hidden) return;
+    const label = playing ? t("Stop") : t(view.playTip || "Play");
+    // only when it changes: a new icon under the pointer between press and release would swallow the click
+    if (playBtn.dataset.tip !== label) {
+      playBtn.replaceChildren(iconEl(playing ? "stop-fill" : "of:anim-play"));
+      playBtn.setAttribute("aria-label", label);
+      playBtn.dataset.tip = label;
+    }
+    scrub.hidden = clockEl.hidden = !span;
+    playhead.hidden = !(span && shown.xOf);
+    if (!span) return;
+    scrub.value = String(Math.round(((time - span.from) / Math.max(0.001, span.to - span.from)) * 1000));
+    clockEl.textContent = `${clock(time - span.from)} / ${clock(span.to - span.from)}`;
+    scrub.setAttribute("aria-valuetext", clockEl.textContent);
+    if (shown.xOf) playhead.style.transform = `translateX(${shown.xOf(time)}px)`;
+  }
+  async function play() {
+    const doc = app.doc;
+    const view = canvasView(doc);
+    if (!view || !shown) return;
+    stopCompare();
+    const me = (playing = { stop() {}, frames: !view.play });
+    if (span && time >= span.to - 0.05) time = span.from;
+    paintTime();
+    try {
+      if (view.play) {
+        const r = await view.play(app, doc, {
+          at: time, index: shownIdx,
+          onTime: (s) => (visible() && app.doc === doc ? ((time = s), paintTime()) : stopPlay()),
+          onEnd: () => ((time = span?.from ?? 0), playing === me && stopPlay()),
+        });
+        if (playing !== me) return void r?.stop();
+        if (!r) return stopPlay(); // it has a player of its own
+        me.stop = r.stop;
+        return;
+      }
+      while (busy) await new Promise(requestAnimationFrame);
+      const from = time;
+      const t0 = performance.now();
+      while (playing === me && visible() && app.doc === doc) {
+        time = Math.min(span.to, from + (performance.now() - t0) / 1000);
+        await drawView(doc, true);
+        if (time >= span.to) break;
+        await new Promise(requestAnimationFrame);
+      }
+    } catch (err) {
+      app.toast(err.message, "danger", 5000);
+    }
+    if (playing === me) stopPlay();
+  }
+  function stopPlay() {
+    const p = playing;
+    if (!p) return;
+    playing = null;
+    p.stop();
+    paintTime();
+    if (p.frames) scheduleRender(); // the sharp picture of where it stopped
+  }
+  scrub.addEventListener("input", () => {
+    if (!span) return;
+    vs.hub.live?.release();
+    stopPlay();
+    time = span.from + (Number(scrub.value) / 1000) * (span.to - span.from);
+    paintTime();
+    if (!shown?.xOf) scheduleRender(); // a song shows its place with the line
+  });
+
   function showImage(bytes) {
+    img.classList.remove("hidden");
+    drawn.classList.add("hidden");
     const next = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
     img.src = next;
     if (url) URL.revokeObjectURL(url);
@@ -272,42 +407,60 @@ export function createCanvasPanel(vs) {
   function paintChrome() {
     const doc = app.doc;
     el.classList.toggle("is-empty", !doc);
+    outlineBtn.hidden = !!doc?.office; // their layers are in their studio
     el.classList.toggle("is-web", !!(doc?.web && !app.page?.root.children.length));
     if (!doc) return paintEmpty();
     const page = app.page;
     paintPages();
-    const main = studioFor(doc);
-    const m = STUDIOS.find((s) => s[0] === main);
-    openMain.replaceChildren(iconEl(m[2]), h("span", t("Open in {studio}", { studio: t(m[1]) })));
-    openMain.onclick = () => app.setStudio(main, { user: true });
+    const [main, ...others] = studiosFor(doc);
+    openMain.hidden = !main; // its studio is switched off in Settings ▸ Labs
+    // in a narrow panel this menu has Export, too
+    openMore.classList.toggle("only-export", !others.length);
+    if (main) {
+      openMain.replaceChildren(iconEl(studioIconSpec(main)), h("span", t("Open in {studio}", { studio: t(main.label) })));
+      openMain.onclick = () => app.setStudio(main.id, { user: true });
+    }
     empty(deviceBar);
     const kind = appMeta(doc.web)?.kind;
     el.classList.toggle("is-app", !!kind);
     reloadBtn.hidden = kind !== "simple";
     if (el.classList.contains("is-web") && kind !== "node") for (const [id, label, , icon] of DEVICES) deviceBar.append(btn(icon, label, () => { device = device === id ? null : id; paintChrome(); sizeSite(); }, { "aria-pressed": String(device === id || (!device && !kind && id === "desktop")) }));
-    let layers = 0;
-    for (const p of doc.pages) (function count(n) { for (const c of n.children || []) { layers++; count(c); } })(p.root);
-    if (doc.office && !page.root.children.length) info.replaceChildren(...[h("strong", doc.name), office ? h("span", t("{n} page(s)", { n: String(office.labels.length) })) : null].filter(Boolean));
-    else info.replaceChildren(...[h("strong", doc.name), h("span", `${Math.round(page.w)} × ${Math.round(page.h)} px`), h("span", t("{n} page(s)", { n: String(doc.pages.length) })), h("span", t("{n} layer(s)", { n: String(layers) })), doc.web ? h("span", t("{n} website file(s)", { n: String(doc.web.files.size) })) : null].filter(Boolean));
+    paintInfo();
     paintOutline();
     paintTouched();
+  }
+  function paintInfo() {
+    const doc = app.doc;
+    const page = app.page;
+    let layers = 0;
+    for (const p of doc.pages) (function count(n) { for (const c of n.children || []) { layers++; count(c); } })(p.root);
+    if (doc.office && !page.root.children.length)
+      info.replaceChildren(...[h("strong", doc.name),
+        shown && doc.office.kind !== "sound" ? h("span", `${Math.round(shown.w)} × ${Math.round(shown.h)} px`) : null,
+        shown?.labels.length > 1 && !shown.what ? h("span", t("{n} page(s)", { n: String(shown.labels.length) })) : null,
+        span ? h("span", clock(span.to - span.from)) : null, shown?.note ? h("span", shown.note) : null].filter(Boolean));
+    else info.replaceChildren(...[h("strong", doc.name), h("span", `${Math.round(page.w)} × ${Math.round(page.h)} px`), h("span", t("{n} page(s)", { n: String(doc.pages.length) })), h("span", t("{n} layer(s)", { n: String(layers) })), doc.web ? h("span", t("{n} website file(s)", { n: String(doc.web.files.size) })) : null].filter(Boolean));
   }
   function paintPages() {
     const doc = app.doc;
     if (!doc) return;
     empty(pageSel);
-    if (doc.office && office) {
-      office.labels.forEach((label, i) => pageSel.append(h("option", { value: String(i), selected: i === officeIdx }, `${i + 1}. ${label}`)));
-      pageSel.classList.toggle("hidden", office.labels.length < 2);
+    if (doc.office) {
+      const { labels = [], what } = shown || {};
+      labels.forEach((label, i) => pageSel.append(h("option", { value: String(i), selected: i === shownIdx }, `${i + 1}. ${label}`)));
+      pageSel.setAttribute("aria-label", what || t("Page"));
+      pageSel.classList.toggle("hidden", labels.length < 2);
       return;
     }
+    pageSel.setAttribute("aria-label", t("Page"));
     doc.pages.forEach((p, i) => pageSel.append(h("option", { value: String(i), selected: p === app.page }, `${i + 1}. ${p.name || t("Page")}`)));
     pageSel.classList.toggle("hidden", doc.pages.length < 2);
   }
   pageSel.addEventListener("change", () => {
     vs.hub.live?.release(); // the person chose where to look
-    if (app.doc?.office && office) {
-      officeIdx = Number(pageSel.value);
+    if (app.doc?.office && shown) {
+      stopCompare();
+      shownIdx = Number(pageSel.value);
       return scheduleRender();
     }
     const p = app.doc?.pages[Number(pageSel.value)];
@@ -316,7 +469,7 @@ export function createCanvasPanel(vs) {
   openMore.addEventListener("click", () => {
     const r = openMore.getBoundingClientRect();
     const doc = app.doc;
-    showContextMenu(app, r.left, r.bottom + 4, STUDIOS.filter(([id]) => (id !== "office" || doc?.office) && (id !== "code" || doc?.web)).map(([id, label, icon]) => ({ label: t("Open in {studio}", { studio: t(label) }), icon, run: () => app.setStudio(id, { user: true }) })));
+    showContextMenu(app, r.left, r.bottom + 4, studiosFor(doc).map((x) => ({ label: t("Open in {studio}", { studio: t(x.label) }), icon: studioIconSpec(x), run: () => app.setStudio(x.id, { user: true }) })).concat("-", { label: t("Export…"), icon: "download", run: () => app.run("file.export") }));
   });
 
   function paintEmpty() {
@@ -330,7 +483,8 @@ export function createCanvasPanel(vs) {
       iconEl("easel"),
       h("p", t("Open or create a document: Vibe's changes appear here live.")),
       h("div.of-vcv__ideas", ideas.map(([label, prompt]) => h("button.of-btn.of-btn--sm", { type: "button", onclick: () => vs.chat?.setInput(prompt) }, t(label)))),
-      h("button.of-btn.of-btn--sm", { type: "button", onclick: () => app.emit("dialog", { id: "new", studio: "vector" }) }, iconEl("file-earmark-plus"), t("New document…")),
+      h("p.of-vcv__newhead", t("Or start with an empty one:")),
+      h("div.of-vcv__new", listStudios().filter((s) => s.document || s.newDocument).map((s) => h("button.of-btn.of-btn--sm", { type: "button", title: t(s.blurb), "aria-label": t("New in {studio}", { studio: t(s.label) }), onclick: () => app.emit("dialog", { id: "new", studio: s.id }) }, iconEl(studioIconSpec(s)), t(s.label)))),
     );
   }
 
@@ -428,9 +582,23 @@ export function createCanvasPanel(vs) {
     if (!r || r.doc !== app.doc) return [];
     return r.set.layers.filter((c) => c.kind !== "removed");
   }
+  /** The document of a studio as it was before the chat's last run that changed it. */
+  function lastModel(runId = null) {
+    const r = vs.changes?.modelRun?.(vs.hub.active?.id, runId);
+    return r?.doc === app.doc ? r : null;
+  }
   let ringsFresh = false;
   function paintRings() {
     empty(rings);
+    const box = (b, title = "") => rings.append(h("div.of-vcv__ring", { class: ringsFresh ? "fresh" : "", title, style: { left: `${b.x}px`, top: `${b.y}px`, width: `${Math.max(1, b.w)}px`, height: `${Math.max(1, b.h)}px` } }));
+    if (app.doc?.office) {
+      const r = lastModel();
+      const view = canvasView(app.doc);
+      const ids = r && shown?.marks && view?.changed ? view.changed(r.model, app.doc.office.model) : [];
+      for (const b of ids.length ? shown.marks(ids).slice(0, 80) : []) box(b);
+      compareBtn.disabled = !r;
+      return;
+    }
     const list = lastTouched().slice(0, 80);
     for (const c of list) {
       const n = app.doc?.find(c.id);
@@ -462,11 +630,40 @@ export function createCanvasPanel(vs) {
 
   // ---- before / after slider
   async function compare(runId) {
+    const view = canvasView(app.doc);
+    if (view) {
+      const m = lastModel(runId) || (runId ? null : lastModel());
+      const doc = app.doc;
+      if (!m || !shown) return app.toast(t("Vibe has not changed this document in this chat."), "warning", 2600);
+      stopPlay();
+      while (busy) await new Promise(requestAnimationFrame);
+      busy = true;
+      let was = null;
+      try {
+        was = await view.picture(app, doc, m.model, { index: shownIdx, time, maxPx: MAX_RENDER });
+        if (was && !(was.source instanceof Uint8Array)) {
+          const copy = Object.assign(document.createElement("canvas"), { width: was.source.width, height: was.source.height });
+          copy.getContext("2d").drawImage(was.source, 0, 0);
+          was.url = copy.toDataURL();
+        } else if (was) was.url = URL.createObjectURL(new Blob([was.source], { type: "image/png" }));
+      } catch {
+        /* said below */
+      }
+      busy = false;
+      if (again) (again = false), scheduleRender();
+      if (app.doc !== doc) return;
+      if (!was) return app.toast(t("There was nothing here before the last run."), "warning", 2600);
+      startCompare(m.id, was.url);
+      return;
+    }
     const r = runId ? vs.changes?.run(runId) : vs.changes?.lastRun(vs.hub.active?.id);
     if (!r?.beforeThumb) return app.toast(t("No before picture for this run (it did not change a design page)."), "warning", 2600);
     if (r.doc !== app.doc) app.activateDoc(r.doc);
-    comparing = r.id;
-    beforeImg.src = r.beforeThumb;
+    startCompare(r.id, r.beforeThumb);
+  }
+  function startCompare(id, src) {
+    comparing = id;
+    beforeImg.src = src;
     paper.classList.add("comparing");
     slider.classList.remove("hidden");
     compareBtn.setAttribute("aria-pressed", "true");
@@ -484,7 +681,7 @@ export function createCanvasPanel(vs) {
 
   // ---- wiring
   for (const ev of ["docchange", "doc", "page"]) app.on(ev, () => (visible() ? scheduleRender() : (stale = true)));
-  app.on("studio", () => visible() && scheduleRender());
+  app.on("studio", () => (visible() ? scheduleRender() : stopPlay()));
   app.on("selection", () => {
     if (!visible()) return;
     paintRings();
@@ -493,8 +690,15 @@ export function createCanvasPanel(vs) {
   const paintOutlineSoon = debounce(() => visible() && paintChrome(), 200);
   app.on("doc", () => {
     stopCompare();
-    office = null;
-    officeIdx = 0;
+    stopPlay();
+    shown = span = null;
+    time = 0;
+    drawn.width = 0; // never the picture of another document
+    if (app.doc?.office) img.removeAttribute("src");
+    empty(rings);
+    paintTime();
+    playhead.hidden = true;
+    shownIdx = canvasView(app.doc)?.first ?? 0;
   });
   app.on("officestatus", () => visible() && app.doc?.office && scheduleRender());
   vs.changes?.on("change", () => {
@@ -518,17 +722,26 @@ export function createCanvasPanel(vs) {
       visible,
       /** Shows page `i` of an Office document or design. */
       showIndex(i) {
-        if (i < 0 || i === officeIdx) return;
-        officeIdx = i;
+        if (i < 0 || i === shownIdx) return;
+        shownIdx = i;
         scheduleRender();
       },
+      /** The page, screen or moment that shows these objects. */
+      async showObjects(ids) {
+        const doc = app.doc;
+        const to = (await canvasView(doc)?.find?.(doc.office.model, ids)) || {};
+        if (app.doc !== doc || playing) return;
+        if (to.time !== undefined && Math.abs(to.time - time) > 0.01) (time = to.time), scheduleRender();
+        if (to.index !== undefined) api.live.showIndex(to.index);
+      },
+      /** Where they are on the picture, in its own pixels. */
+      marks: (ids) => (app.doc?.office && !stale && shown?.marks ? shown.marks(ids) : []),
       /** A rectangle of the shown page in window coordinates. */
       toWindow(b) {
         const r = paper.getBoundingClientRect();
         const k = scaleNow();
         return { left: r.left + b.x * k, top: r.top + b.y * k, width: b.w * k, height: b.h * k };
       },
-      index: () => (office && !stale ? officeIdx : -1),
     },
   };
   vs.canvas = api;

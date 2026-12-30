@@ -17,6 +17,8 @@ import { visible } from "../coach.js";
 export const AREAS = {
   canvas: { label: N_("Canvas"), sel: ".of-sheet__grid, .of-board__stage, .of-canvasarea" },
   timeline: { label: N_("Timeline"), sel: ".of-scene-tl__canvas" },
+  objects: { label: N_("3D view"), sel: ".of-world__view, .of-world canvas" },
+  keys: { label: N_("Timeline"), sel: ".of-world__timeline" },
   formula: { label: N_("Formula or value"), sel: ".of-tk-formula__input" },
 };
 const esc = (s) => String(s).replace(/["\\\n]/g, "\\$&");

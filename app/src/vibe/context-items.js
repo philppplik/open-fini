@@ -20,13 +20,15 @@ const short = (s, n = 70) => {
  * @returns {{items:object[], total:number, byKind:Record<string,number>}}
  *   item: { id, kind: "system"|"tools"|"memory"|"message"|"attachment"|"tool_call"|"tool_result", label, tokens, index?, block?, droppable }
  */
-export function contextItems({ system = "", tools = [], memory = [], messages = [] } = {}) {
+export function contextItems({ system = "", tools = [], memory = [], messages = [], open = "" } = {}) {
   const items = [];
   if (system) items.push({ id: "system", kind: "system", label: "Instructions (system prompt, skill catalog, document summary)", tokens: tok(system.length), droppable: false });
   if (tools.length) items.push({ id: "tools", kind: "tools", label: `${tools.length} tool definitions`, tokens: tok(JSON.stringify(tools).length), droppable: false });
   for (const m of memory) items.push({ id: `mem:${m.id}`, kind: "memory", label: short(m.text, 90), tokens: tok(m.text.length + 4), memoryId: m.id, droppable: true });
+  if (open) items.push({ id: "open", kind: "system", label: "What is open now: page, selection, comments", tokens: tok(open.length), droppable: false });
   const names = new Map();
   messages.forEach((m, i) => {
+    if (m.open) items.push({ id: `open:${i}`, kind: "message", role: m.role, label: short(m.open), tokens: tok(m.open.length), index: i, droppable: false });
     if (typeof m.content === "string") {
       items.push({ id: `msg:${i}`, kind: "message", role: m.role, label: short(m.content), tokens: tok(m.content.length + 4), index: i, droppable: m.role === "user" });
       return;

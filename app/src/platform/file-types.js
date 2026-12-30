@@ -16,12 +16,12 @@
  * @property {string} mime          MIME type registered on Linux/macOS and in the PWA manifest.
  * @property {'Editor' | 'Viewer'} role  macOS CFBundleTypeRole.
  * @property {boolean} own          A type OpenFini owns (becomes the default handler on install).
- * @property {'document' | 'image' | 'import' | 'office' | 'code' | 'foreign' | 'extension'} kind
+ * @property {'document' | 'image' | 'import' | 'office' | 'code' | 'foreign' | 'video' | 'audio' | 'extension'} kind
  *   document: opens as an OpenFini document; image: opens as a pixel/vector document;
  *   import: converted on open; office: documents, spreadsheets, presentations and whiteboards opened by the Office
  *   Suite (an app registered for the extension opens it; otherwise a guidance dialog explains the state);
  *   code: text opened in the Code studio; foreign: other tools' files the app only
- *   explains how to convert; extension: a zip package.
+ *   explains how to convert; video, audio: a film or a song with the file in it (ui/open-media.js); extension: a zip package.
  */
 
 /** @type {FileType[]} */
@@ -69,6 +69,18 @@ export const FILE_TYPES = [
   { id: "json", name: "JSON File", ext: ["json"], mime: "application/json", role: "Editor", own: false, kind: "code" },
   { id: "txt", name: "Text File", ext: ["txt"], mime: "text/plain", role: "Viewer", own: false, kind: "code" },
   { id: "csv", name: "CSV File", ext: ["csv"], mime: "text/csv", role: "Viewer", own: false, kind: "code" },
+  { id: "mp4", name: "MP4 Video", ext: ["mp4", "m4v"], mime: "video/mp4", role: "Viewer", own: false, kind: "video" },
+  { id: "mov", name: "QuickTime Movie", ext: ["mov"], mime: "video/quicktime", role: "Viewer", own: false, kind: "video" },
+  { id: "webm", name: "WebM Video", ext: ["webm"], mime: "video/webm", role: "Viewer", own: false, kind: "video" },
+  { id: "mkv", name: "Matroska Video", ext: ["mkv"], mime: "video/x-matroska", role: "Viewer", own: false, kind: "video" },
+  { id: "ogv", name: "Ogg Video", ext: ["ogv"], mime: "video/ogg", role: "Viewer", own: false, kind: "video" },
+  { id: "mp3", name: "MP3 Audio", ext: ["mp3"], mime: "audio/mpeg", role: "Viewer", own: false, kind: "audio" },
+  { id: "wav", name: "WAV Audio", ext: ["wav"], mime: "audio/wav", role: "Viewer", own: false, kind: "audio" },
+  { id: "m4a", name: "MPEG-4 Audio", ext: ["m4a"], mime: "audio/mp4", role: "Viewer", own: false, kind: "audio" },
+  { id: "aac", name: "AAC Audio", ext: ["aac"], mime: "audio/aac", role: "Viewer", own: false, kind: "audio" },
+  { id: "ogg", name: "Ogg Audio", ext: ["ogg", "oga"], mime: "audio/ogg", role: "Viewer", own: false, kind: "audio" },
+  { id: "opus", name: "Opus Audio", ext: ["opus"], mime: "audio/x-opus+ogg", role: "Viewer", own: false, kind: "audio" },
+  { id: "flac", name: "FLAC Audio", ext: ["flac"], mime: "audio/flac", role: "Viewer", own: false, kind: "audio" },
 ];
 
 /** Every extension OpenFini registers, in table order (lower case, no dot). */
@@ -124,6 +136,8 @@ export function describeSupportedTypes() {
     code: t("Opens in the Code studio."),
     office: t("Opens in the Office studio (the Office Suite app for its kind)."),
     foreign: t("Explains how to export the file into an open format first."),
+    video: t("Opens as a film in the Scene Studio."),
+    audio: t("Opens as a song in the Sound Studio."),
     extension: "Extension package.",
   };
   return FILE_TYPES.map((t) => ({ id: t.id, name: t.name, extensions: t.ext.map((e) => `.${e}`), opens: OPENS[t.kind], owned: t.own }));

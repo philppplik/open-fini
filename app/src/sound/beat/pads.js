@@ -4,7 +4,8 @@
 //
 // How loud a pad sounds comes from where it is struck: near the top edge is loud, near the bottom edge is soft. A pen or
 // a screen that measures pressure decides by pressure. The rows follow the notes of drum controllers: pad 1 is note 36
-// at the bottom left. A track without a drum kit gets the notes of the song's key on its pads.
+// at the bottom left. A kit with fewer sounds shows only those, close together, and a low panel gets more columns, so every
+// pad is always whole. A track without a drum kit gets the notes of the song's key on its pads.
 import { h } from "../../core/util.js";
 import { t, N_ } from "../../i18n/index.js";
 import { button, iconButton, selectField, sliderField } from "../../ui/controls.js";
@@ -25,6 +26,8 @@ export function mountPads(ws) {
   let names = {};
   let midi = null;
   let tuning = false;
+  let written = 0; // hits of the recording that just ended
+  let said = 0;
   const touch = globalThis.matchMedia?.("(pointer: coarse)").matches;
 
   const grid = h("div.of-pads__grid", { role: "group", "aria-label": t("Pads") });
@@ -32,8 +35,27 @@ export function mountPads(ws) {
     const el = h("button.of-pad", { type: "button", dataset: { pad: i } }, h("span.of-pad__name"), h("kbd.of-pad__key", { "aria-hidden": "true" }));
     return { el, name: el.firstChild, key: el.lastChild, note: 36 + i, timer: 0 };
   });
-  // the first pad is at the bottom left; the tab order follows the picture
-  for (const row of [3, 2, 1, 0]) grid.append(...pads.slice(row * 4, row * 4 + 4).map((p) => p.el));
+  let columns = 0;
+  let order = []; // the pads as they are seen, row by row; the tab order follows
+  function arrange() {
+    if (!main.clientHeight) return; // hidden
+    const used = pads.filter((p) => !p.el.disabled);
+    const [w, height] = [tuning ? Math.max(224, main.clientWidth / 2) : main.clientWidth - 16, main.clientHeight - 4];
+    const most = Math.max(4, Math.min(used.length, Math.floor((w + 6) / 70)));
+    const rows = (cols) => Math.ceil(used.length / cols);
+    let cols = Math.min(4, Math.max(1, used.length));
+    while (cols < most && rows(cols) * 54 - 6 > height) cols++;
+    // all sixteen in four rows: as on a drum controller, the first one at the bottom left
+    const next = used.length === 16 && cols === 4 ? [3, 2, 1, 0].flatMap((row) => pads.slice(row * 4, row * 4 + 4)) : used;
+    grid.style.setProperty("--cols", cols);
+    grid.style.setProperty("--rows", Math.max(1, rows(cols)));
+    columns = cols;
+    if (next.length === order.length && next.every((p, i) => p === order[i])) return;
+    order = next;
+    const focus = document.activeElement;
+    grid.append(...order.map((p) => p.el), ...pads.filter((p) => !order.includes(p)).map((p) => p.el));
+    if (grid.contains(focus)) focus.focus({ preventScroll: true });
+  }
 
   const record = h("button.of-beat-record", { type: "button", "data-tip": t("Record what you play (Shift+R)"), onclick: () => beat.record() }, h("span.of-beat-record__dot", { "aria-hidden": "true" }), t("Record"));
   const repeat = selectField({ label: N_("Repeat while held"), value: 0, options: REPEATS.map(([value, label]) => ({ value, label })), onChange: (v) => beat.set({ repeat: Number(v) }), cls: "of-pads__repeat" });
@@ -91,11 +113,11 @@ export function mountPads(ws) {
     padMenu(e.clientX, e.clientY);
   });
   grid.addEventListener("keydown", (e) => {
-    const i = pads.findIndex((p) => p.el === e.target);
-    const next = { ArrowLeft: i % 4 ? i - 1 : -1, ArrowRight: i % 4 < 3 ? i + 1 : -1, ArrowUp: i + 4, ArrowDown: i - 4 }[e.key];
+    const i = order.findIndex((p) => p.el === e.target);
+    const next = { ArrowLeft: i % columns ? i - 1 : -1, ArrowRight: (i + 1) % columns ? i + 1 : -1, ArrowUp: i - columns, ArrowDown: i + columns }[e.key];
     if (next === undefined) return;
     e.preventDefault();
-    pads[next]?.el.focus();
+    order[next]?.el.focus();
   });
 
   const inside = () => el.contains(document.activeElement);
@@ -223,7 +245,7 @@ export function mountPads(ws) {
       p.name.textContent = name;
       p.key.textContent = names[PAD_KEYS[i]] || "";
       p.el.dataset.role = kit ? (pad ? roleOf(pad, p.note) : "none") : "bass";
-      p.el.disabled = !!kit && !pad;
+      p.el.disabled = p.el.hidden = !!kit && !pad;
       p.el.classList.toggle("is-muted", muted);
       p.el.classList.toggle("is-chosen", p.note === beat.view.note);
       p.el.setAttribute("aria-label", name ? (muted ? t("{name}, muted", { name }) : name) : t("Empty pad"));
@@ -236,11 +258,19 @@ export function mountPads(ws) {
     bank.set(beat.view.bank);
     tune.setAttribute("aria-pressed", String(tuning));
     tune.classList.toggle("active", tuning);
-    hint.textContent = beat.recording ? t("Recording. Everything you play is written into the pattern.") : midi?.names().length ? t("Playing from {names}", { names: midi.names().join(", ") }) : keys && !touch ? t("Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.") : touch ? t("Tap a pad. Near the top it is louder. Press Record and it is written down.") : t("Tap a pad. Near the top it is louder. K lets the typing keys play.");
+    hint.textContent = written ? t("{n, plural, one {# hit} other {# hits}} recorded. One undo takes them back.", { n: written }) : beat.recording ? t("Recording. Everything you play is written into the pattern.") : midi?.names().length ? t("Playing from {names}", { names: midi.names().join(", ") }) : keys && !touch ? t("Tap a pad or use the keys shown on it. Press Record and it is written down. Esc frees the keys.") : touch ? t("Tap a pad. Near the top it is louder. Press Record and it is written down.") : t("Tap a pad. Near the top it is louder. K lets the typing keys play.");
     renderSound();
+    arrange();
   }
+  const sized = new ResizeObserver(arrange);
+  sized.observe(main);
   const offs = [
-    ws.on("model", render), ws.on("session", render), beat.on("view", render), beat.on("record", render),
+    ws.on("model", render), ws.on("session", render), beat.on("view", render), beat.on("record", (e) => {
+      written = e?.count || 0;
+      render();
+      clearTimeout(said);
+      if (written) said = setTimeout(() => ((written = 0), render()), 5000);
+    }),
     beat.on("hit", ({ note, velocity }) => {
       const p = pads.find((x) => x.note === note);
       if (p) flash(p, velocity);
@@ -253,6 +283,8 @@ export function mountPads(ws) {
     el,
     destroy() {
       offs.forEach((off) => off());
+      sized.disconnect();
+      clearTimeout(said);
       quiet();
       midi?.close();
       for (const type of ["pointerup", "pointercancel"]) window.removeEventListener(type, up);

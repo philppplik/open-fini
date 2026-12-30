@@ -111,13 +111,32 @@ the first 5000.
 A live preview of the active document: zoom (Fit, 50, 100, 200 %, wheel, `+`/`−`/`0`), pan by dragging or the arrow
 keys, a page switcher, a **layers outline** (click to select, eye and lock toggles, `H`/`L` keys, `A` adds the layer to
 the composer, drag onto the composer), rings around the layers the AI touched in the last run plus **Touched by AI**
-chips, the before/after slider, **Open in …** (split button: Vector, Pixel, Layout, Code, Office), **Export…** and the
+chips, the before/after slider, **Open in …** (the studios that can edit the document), **Export…** and the
 document size, pages and layer count. Website projects show the live preview with Desktop / Tablet / Phone widths;
 apps fill the panel in their real size and have **Reload**.
 Office Suite documents render with each app's own helpers (`office/preview.js`, loaded on first use): word-processor
 pages, the grid of a spreadsheet sheet, presentation slides and whiteboard pages; the page menu then lists pages,
 sheets, slides or board pages, and the preview follows edits live. The preview renders only while the panel is visible
 (a render skipped while it was hidden runs when it becomes visible), debounced and at most 1800 px on the long side.
+
+Every other studio has a view, too (`canvas-views.js`):
+
+| Document | Picture | Page menu | Play |
+|---|---|---|---|
+| World | through a camera; still while nothing moves | cameras | the animation, coarser while it runs |
+| Scene | the frame at the slider | – | the pictures, without sound |
+| Proto | one screen | screens of all pages | the prototype, in its player |
+| Sound | tracks, or the pads of a pattern | tracks and patterns | the song, with sound |
+
+A World scene that its studio has open is drawn by that studio's renderer (`studios/mounted.js`), any other one by the app's one offline
+renderer, which is released after a minute without work. Rings mark what the last run changed in Proto, Sound and slides; Scene and World have none.
+In a panel narrower than 420 px, Export is in the menu beside **Open in**. Before / after draws the document as it was before the run at the same screen, camera and moment. With no document open, the panel offers
+a new one for each studio.
+
+A new studio needs a view there: `tests/ui/vibe-canvas-views.test.js` fails until it has one.
+
+**Where your words go.** The line under the message box and the status bar name the service of the chosen model and its fallbacks ("What you
+send goes to OpenRouter."). They say "stays on this device" only for the demo and the models built into OpenFini.
 
 ## Watching the assistant work
 
@@ -129,7 +148,9 @@ it stands above the message box, in the other studios in the small pill at the b
 | *Thinking about…*, *Writing an answer*, the name of a step | the assistant works | wait, or write to it |
 | *Checking the result* | OpenFini compares the result with the task | wait |
 | *Waiting for your answer*, *Waiting for your OK* (highlighted) | nothing goes on without you | answer; **Show** jumps there when it is out of view |
-| *Waiting for the AI service*, with a countdown | the service is busy or the network is away | **Try now**; nothing is lost |
+| *Waiting for (model) to answer: 0:12* | the request is sent, the model has not begun to answer | wait, or stop |
+| *(Model) is being loaded into the memory of this computer* | a local program such as Ollama gets the model ready; that can take minutes the first time | wait; later answers begin sooner |
+| *Waiting for the AI service*, with the reason and a countdown | the service is busy, limits the requests, or the network is away | **Try now**, or **Another model** when it has refused twice or the pause is long; nothing is lost |
 
 Beside it are the working time and, when there is a plan, a counter such as *2/5* that opens the plan and the points that must be true at the
 end. When nothing has been heard for 20 seconds (30 for a tool), the line says so and what you can do.
@@ -141,10 +162,12 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
 - **Pointer**: a second pointer with a few words travels to the control that belongs to an action (a tool, a panel, a layer row, a menu, a
   file, a clip on the timeline), presses it, and goes on to the object on the canvas. It leaves as soon as the assistant begins to write the step, and a new object
   comes in together with it. Far ways are a short jump, and when several helpers work at the same time, each has a pointer with its own
-  color and name. At rest it floats a little, and a soft light runs
-  over its words while the assistant thinks. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
+  color and name. Its tip stands still on the exact
+  point. A soft light around it breathes while the assistant thinks and tightens when it presses something. While it moves it leaves a short trail. A soft
+  round frame lies around the area it works on, outside of the thing and without handles, so that it is not mistaken for
+  a selection; it goes when the pointer leaves, and replaces the "AI" mark while the pointer is on. It is a display, not a hand: it clicks nothing, opens nothing, and your own mouse, focus and
   selection stay with you. It shows real actions only. When they come fast it goes straight to the objects and leaves some out; the work never waits for it. With
-  reduced motion or in energy saving mode it stands at the object at once. Switch it off with the eye in the pill.
+  reduced motion or in energy saving mode it stands at the object at once, with a second outline instead of the light, a still frame and no trail. Switch it off with the eye in the pill.
 
 - **Mark**: a frame labeled *AI* shows where the assistant has just worked: a layer, a paragraph, cells, a slide object, a board
   element, a clip, a frame, a 3D object or lines of code. It goes away after a few seconds. In the Canvas panel, layers keep
@@ -156,6 +179,21 @@ end. When nothing has been heard for 20 seconds (30 for a tool), the line says s
   screen belongs to it; give the control a `data-control` when it has no stable attribute yet. Screen readers hear the line, but not
   every change of it.
 - In the Code studio the frame needs the code editor on screen; the pure design view has none.
+
+### Where the time goes
+
+Under each answer one line says how long the request took and what took longest: *3 steps, 41 s: 26 s waiting, because the AI service limits
+the requests*. Open it for the other parts and the tokens: until the model began to answer, while it wrote, and the work in OpenFini itself.
+Waiting for you does not count.
+
+- **Another model** proposes up to four models that can take over: free ones of the same service (first those that have answered on this
+  device, with their usual time) and the same model at another service you have set up. The menu says which are free and which may cost
+  money. OpenFini never switches by itself, unless you have set up a fallback chain. What is done stays, and the job goes on with the new
+  model.
+- When a limit per minute or per day is reached, other free models of that service do not help, so they are not proposed. When today's
+  requests are used up, the run ends at once and says when new ones come, instead of waiting for hours.
+- With a free model, helpers work one after the other: such services refuse requests that come at the same time.
+- The times per model stay in this browser: names, times and counts, no content.
 
 ### Writing while it works
 
@@ -211,7 +249,8 @@ Vibe works until the job is finished, not until a number of steps is used up. A 
 - **Finished and checked.** For larger jobs Vibe writes down what must be true at the end (the task list with its points). When it says
   "done", OpenFini compares the points with the document; open points go back to work.
 - **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
-  on with, and shown at the end. Answer it later and Vibe adjusts.
+  on with, and shown at the end. Answer it later and Vibe adjusts. Without your answer Vibe never assumes a yes to sending, buying,
+  publishing or accepting terms: it leaves that out, goes on with the rest and tells you. While it uses the computer, every question waits.
 - **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
 - **It goes in circles.** The same call failed or repeated again and again.
 - **You pressed Stop.** This works at once, also while Vibe waits for the network.
@@ -228,6 +267,48 @@ never changes what needs your approval: costs, deleting, messages, publishing an
 When the service is busy or the network is away, the run waits and goes on by itself. After closing the app, an unfinished job can be
 continued from its chat; what was done stays. Write while Vibe works: *now* reaches it at the next step, *afterwards* waits in a queue you
 can change. For developers: [vibe-run-events.md](vibe-run-events.md).
+
+## Small jobs
+
+A free or local model reads the whole request again before each answer, so the length of the request decides how long you wait. For a
+small job ("change this headline", "make the box blue") Vibe therefore sends little:
+
+* **Few tools:** six that every job needs and up to ten for the studio that is open. The assistant finds the others with `find_tools`.
+* **Short instructions,** without the list of skills and studios.
+* **What is open,** as `[Open now]`: the page of a website (whole when it is short, otherwise its headings with line numbers), the
+  selected element, the layers of a page with up to 24 of them, and, when your message is about comments, up to four open comments with
+  the lines they point at. The context panel counts it.
+
+So the first answer can already be the change. `edit_file` with `resolves` changes the text and answers and resolves the comment in one
+call; in a shared room it asks first, like every answer that others can read. The comment stays open when the edit did not happen. The result says what stands in the file now.
+
+**What counts as small** (`vibe/small-job.js`): one short sentence in English or German that names one plain change (change, delete,
+move, add, make it blue or bigger), or a short question about what is there. Everything else is a large job, above all "everywhere", "all", "nicer",
+"translate", "create" and anything for another studio.
+
+A wrong guess costs one request. The full instructions and the longer list come with the next request as soon as the assistant looks
+for a tool or a skill, calls one that is not listed, a call fails, the work moves to another studio, you send a message in between, or
+six steps were not enough.
+
+**What is sent along.** Only when the request is about the document ("What is the capital of France?" takes nothing along): the open page,
+the selection, up to 24 layers, and the open comments when you mention them. The chat shows it under your message ("Sent along: index.html, 1 comment"), word for
+word when you open it. Files that usually hold keys or passwords are never sent this way, not even a line that a comment points at. If you switched a reading
+tool off, what it would read is not sent along either. *Settings ▸ Artificial intelligence ▸ Tools ▸ Send along what is open* turns all of it off.
+
+The safety rules are the same in the short and in the long instructions (`tests/ai/safety-rules.test.js`).
+
+*Settings ▸ Artificial intelligence ▸ Tools* shows the groups. **When needed** is the normal choice, **Always** sends a group with every
+request, **Off** takes it away from the assistant.
+
+`node scripts/vibe-cost.mjs` measures one such job (change a headline, resolve its comment) with a scripted model:
+
+| Version | Requests | First request | All requests |
+| --- | --- | --- | --- |
+| 1.4.0-beta.3 | 7 | 106,000 tokens | 748,000 tokens |
+| 1.4.0-beta.4 | 7 | 11,900 | 89,300 |
+| now | 2 | 3,700 | 7,500 |
+
+Tokens are estimated as characters / 4. The scripted model takes the shortest way; a real one may need more steps.
 
 ## Which studio for what
 
@@ -864,7 +945,7 @@ developer** (also in the Troubleshooting dialog). Format: [ai-logging.md](ai-log
 | Studio UI | `app/src/ui/vibe/` (chat list `chat-list.js`, skills `panel-skills.js`, settings host `settings-ai.js`), `app/styles/vibe.css`, `app/styles/vibe-engine.css`, `app/styles/vibe-ui.css` |
 | Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, toolbars `message-actions.js` |
 | Change sets and diffs | pure `changes.js` (snapshots, layer/file/paragraph diffs, per-hunk revert), recorder `change-recorder.js` (hooked via `hub.changeProbe` in `VibeSession#wrap`), drawer `diff-view.js` |
-| Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after) |
+| Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after, time), one view per studio in `canvas-views.js` |
 | Single steps | `app/src/vibe/checkpoints.js` with `step-ops.js` (pages, layers) and `merge.js` (other content, files), list `ui/vibe/step-list.js` ([ADR 0043](adr/0043-vibe-steps-and-live-view.md)) |
 | Live view | `ui/vibe/live-view.js` (line, marks, *Follow*), `now-text.js` (wording), `places.js`, one adapter per studio in `live-adapters.js`; lines `now-line.js` and `app/src/ui/ai-pill.js` |
 | Model routing | pure `app/src/ai/routing.js`; glue `vibe/routing-glue.js`, presets `vibe/route-presets.js`, tools `vibe/tools/routing.js`, editor `ui/vibe/panel-routes.js` ([ADR 0014](adr/0014-model-routing-fallback.md)) |

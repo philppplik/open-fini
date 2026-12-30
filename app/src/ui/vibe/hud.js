@@ -164,7 +164,7 @@ export function installHud(app, hub, live) {
   function place() {
     const w = el.offsetWidth;
     const he = el.offsetHeight;
-    const above = [...document.querySelectorAll(".of-aipill, .of-voicebar, .of-toolpill.is-in")].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
+    const above = [...document.querySelectorAll(".of-aipill, .of-voicebar, .of-toolpill.is-in, .of-xplay__panel")].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
     const floor = Math.min(innerHeight - 40, ...above.map((r) => r.top)) - GAP;
     const stage = live.adapter && (() => {
       try {

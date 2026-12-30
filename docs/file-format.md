@@ -137,6 +137,9 @@ is that app's model (documented by the app), its media live under `office/<kind>
 an app for a kind keeps the object unchanged and saves it back as it was.
 
 
+**Whiteboards** can hold `ink` elements and frames with `explain` ([office-board.md](office-board.md#model)). Both are
+additive.
+
 **Scenes.** A Scene Studio document uses the same container with `"kind": "scene"` (its `studio` is `"scene"`):
 the model (version 2: keyframe tangents and nested compositions; version 3: anchor points, nested keyframes, time
 remapping of video; version 4: referenced media; every addition optional, so older files load unchanged) is
@@ -233,7 +236,8 @@ A Sound Studio song (Labs) is an Office project of the kind `sound`: the model i
 stored under `office/sound/media/`. The model has a `schema` number (1), song settings (`tempo`, `meter`, `key`, `chords`,
 `swing`, `seed`, `rate`, `start`) and flat maps by id: `sections`, `tracks`, `clips`, `patterns`, `instruments`, `effects`,
 `curves`, `designs`, `markers`, `sources`, `media`, `frozen`. Times are ticks, 960 per beat; offsets into sound files are
-samples. `app/src/engine/sound/model.js` lists every field with its limits. A song with a higher schema or with an error
+samples. `app/src/engine/sound/model.js` lists every field with its limits. The optional `loop` says what is repeated while
+playing: `{ mode: "off" | "song" | "part", at, len }`. A song with a higher schema or with an error
 opens locked and is saved unchanged.
 
 ### World scenes

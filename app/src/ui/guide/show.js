@@ -61,7 +61,7 @@ export function startGuide(app, guide) {
   active?.("ended");
   endTour();
   return new Promise((resolve) => {
-    const steps = guide.steps.map((s) => (s.done || typeof s.control === "function" ? s : { ...s, done: signOf(s.control) || undefined }));
+    const steps = guide.steps.map((s) => (s.look || s.done || typeof s.control === "function" ? s : { ...s, done: signOf(s.control) || undefined }));
     const marks = [];
     const ran = new Set();
     let i = 0;
@@ -82,14 +82,15 @@ export function startGuide(app, guide) {
     const go = h("button.of-coach__link", { type: "button" }, t("Take me there"));
     const doIt = guide.task !== false && app.prefs.aiEnabled ? h("button.of-coach__link", { type: "button" }, t("Do it for me")) : null;
     const next = h("button.of-btn", { type: "button" }, t("Skip"));
+    const back = h("button.of-btn", { type: "button", hidden: true }, t("Back"));
     const end = h("button.of-btn", { type: "button" }, t("End"));
     coach.el.classList.add("is-guide");
-    coach.el.append(h("div.of-coach__head", title, count), body, h("div.of-coach__foot", h("div.of-coach__links", go, doIt), h("div.of-coach__nav", next, end)));
+    coach.el.append(h("div.of-coach__head", title, count), body, h("div.of-coach__foot", h("div.of-coach__links", go, doIt), h("div.of-coach__nav", back, next, end)));
 
     const offs = [
       app.on("ran", (id, work) => {
         const s = steps[i];
-        if (s && of(s.control, app) === `cmd:${id}`) {
+        if (s && !s.look && of(s.control, app) === `cmd:${id}`) {
           ran.add(i);
           if (typeof work?.then === "function") {
             const mine = (busy = { step: i });
@@ -105,26 +106,31 @@ export function startGuide(app, guide) {
     // a control without a sign of its own (a button that a model chose): the person has pressed it
     const pressed = (e) => {
       const s = steps[i];
-      if (s && !s.done && target && e.target instanceof Node && target.contains(e.target) && locate(app, of(s.control, app), s.in).way === null) ran.add(i);
+      if (s && !s.done && !s.look && target && e.target instanceof Node && target.contains(e.target) && locate(app, of(s.control, app), s.in).way === null) ran.add(i);
     };
     document.addEventListener("click", pressed, true);
 
-    function say(words, el, step, id) {
+    function say(words, el, step, id, looking = false) {
       const key = `${step}|${words}`;
       if (key !== shown) {
         shown = key;
         body.textContent = words;
         next.hidden = !step;
+        next.textContent = looking ? t("Next") : t("Skip");
+        next.classList.toggle("of-btn--primary", looking);
+        back.hidden = !(looking && steps[step - 2]?.look);
         count.textContent = step && steps.length > 1 ? t("{n} of {total}", { n: step, total: steps.length }) : "";
         coach.live.textContent = step && steps.length > 1 ? `${t("Step {n} of {total}.", { n: step, total: steps.length })} ${words}` : words;
         trips++;
       }
-      go.hidden = !el;
+      go.hidden = !el || looking;
       target = el;
       const area = id.startsWith("area:");
       const inside = area && !id.startsWith("area:formula");
       const settle = () => {
-        coach.place(el, inside ? "center" : "bottom");
+        // beside a column of tools the others stay in view
+        const bar = el?.closest('[role="toolbar"]')?.getBoundingClientRect();
+        coach.place(el, inside ? "center" : bar && bar.height > bar.width ? (bar.left < innerWidth / 2 ? "right" : "left") : "bottom");
         if (inside && el) coach.rest(el.getBoundingClientRect(), [pill(), pageBox(app)]);
       };
       settle();
@@ -148,7 +154,11 @@ export function startGuide(app, guide) {
       const now = nextStep(steps, i, app, marks, ran);
       if (now !== i) for (const k of [...ran]) if (k >= now) ran.delete(k);
       i = now;
-      if (i >= steps.length) return finished();
+      if (i >= steps.length) {
+        if (!guide.tour) return finished();
+        close("done");
+        return void import("../tour.js").then((m) => m.startTour(app, guide.tour));
+      }
       if (entered !== i) {
         entered = i;
         try {
@@ -163,6 +173,8 @@ export function startGuide(app, guide) {
       // a menu closes a moment before its command starts: do not point at the menu again right away
       if (inMenu && !x.el?.closest("sl-menu") && Date.now() - inMenu < 700) return;
       inMenu = x.el?.closest("sl-menu") ? Date.now() : 0;
+      // a comparison shows one after another and says what each is for; how to open it comes last
+      if (steps[i].look && !(x.way && steps[i].in)) return say([`${labelOf(app, id)}: ${tm(of(steps[i].say, app))}`, x.way].filter(Boolean).join(" "), x.el, i + 1, id, true);
       // on the way there is only the way; what the step is about comes with the control itself
       say(x.way || [pick(id), tm(of(steps[i].say, app))].filter(Boolean).join(" "), x.el, i + 1, id);
     }
@@ -186,6 +198,7 @@ export function startGuide(app, guide) {
       go.remove();
       doIt?.remove();
       next.remove();
+      back.remove();
       end.textContent = t("Close");
       const last = target?.isConnected ? target.getBoundingClientRect() : null;
       coach.ring.style.cssText = "display:none";
@@ -244,7 +257,12 @@ export function startGuide(app, guide) {
     });
     next.addEventListener("click", () => {
       if (guide.here && !guide.here(app)) return;
-      steps[i] = { ...steps[i], done: () => true, keep: false }; // the person says that it is done
+      if (steps[i].look) ran.add(i);
+      else steps[i] = { ...steps[i], done: () => true, keep: false }; // the person goes on without it
+      tick();
+    });
+    back.addEventListener("click", () => {
+      ran.delete(--i);
       tick();
     });
     end.addEventListener("click", () => close());

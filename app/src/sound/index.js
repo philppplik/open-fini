@@ -4,6 +4,7 @@
 //
 //   syncSound(app, area)                   newSound(app, { start, title }) → doc      isSound(doc)
 //   chooseSound(app)                       New ▸ Sound: the start screen as a dialog
+//   openSoundModel(app, model, { title })  a finished model as a new document (sound/import.js)
 //       start: "song" | "beat" | "speech" | "effect" (engine/sound/model.js ▸ starterModel) or "empty"
 //
 // App state it owns: app.soundUI (the workspace of the active document, or null). Emits "soundstatus".
@@ -16,6 +17,7 @@
 //   beat/      pads, steps, sounds panel (SO-A3)                                   export/   import and export (SO-A4)
 // A package adds commands by filling its COMMANDS list (commands/sound.js describes an entry); they appear in the
 // menus and in the palette by themselves.
+import { mounted } from "../studios/mounted.js";
 import { h } from "../core/util.js";
 import { t, N_ } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
@@ -58,8 +60,13 @@ let ready = false;
 export function newSound(app, { start = "song", title = "" } = {}) {
   const name = title || t("Untitled sound");
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const doc = new Doc({ name, studio: KIND, width: 1920, height: 1080, pages: 1 });
-  doc.office = new OfficeProject(protectMaster(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed })), KIND);
+  return openSoundModel(app, protectMaster(start === "empty" ? emptyModel({ title: name, seed }) : starter(start, { title: name, seed })), { title: name, start });
+}
+
+/** Opens a finished model as a new, unsaved document. */
+export function openSoundModel(app, model, { title, start = "song" }) {
+  const doc = new Doc({ name: title, studio: KIND, width: 1920, height: 1080, pages: 1 });
+  doc.office = new OfficeProject(model, KIND);
   doc.history.clear();
   doc.saved = false;
   app.setStudio(KIND);
@@ -85,6 +92,7 @@ export async function syncSound(app, into = area) {
   for (const [doc, m] of mounts) {
     if (app.docs.includes(doc)) continue;
     mounts.delete(doc);
+    mounted.delete(doc);
     if (app.soundUI === m.ui) app.soundUI = null;
     m.ui.destroy();
   }
@@ -103,6 +111,7 @@ export async function syncSound(app, into = area) {
     const el = h("div.of-sound-host");
     m = { el, ui: mountSound(el, app.doc, app) };
     mounts.set(app.doc, m);
+    mounted.set(app.doc, m.ui);
   }
   if (app.soundUI !== m.ui) app.soundUI?.deactivate();
   if (area.firstChild !== m.el) area.replaceChildren(m.el);

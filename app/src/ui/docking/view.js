@@ -29,6 +29,9 @@ export function createDocking(app, hosts) {
   let L = M.emptyLayout();
   let suppressClick = false;
   let flyout = null;
+  let held = null; // what had the focus in the bottom dock when it folded
+  let sizing = false; // the edge of a dock is being dragged
+  let folded = false; // the bottom dock is a strip only because the window is too low (the stored layout does not change)
   let busy = null; // an ongoing drag or keyboard move: { cancel() }
   const wins = new Map(); // "<layout key>|<group id>" -> open panel window (windows.js handle)
   const blocked = new Set(); // torn-off groups whose window could not open: shown floating in the app until reopened
@@ -93,12 +96,13 @@ export function createDocking(app, hosts) {
 
   function draw() {
     const max = L.maximized && M.findGroup(L, L.maximized);
+    folded = folds();
     for (const r of M.REGIONS) {
       const host = hosts[r];
       const R = L.regions[r];
       const kids = [];
       let px = 0;
-      const collapsed = R.collapsed && !(drawers.narrow && r !== "bottom"); // a drawer always shows its panels
+      const collapsed = r === "bottom" ? R.collapsed || folded : R.collapsed && !drawers.narrow; // a drawer always shows its panels
       if (R.root && collapsed) {
         kids.push(strip(r));
         px = r === "bottom" ? STRIP.bottom : STRIP.side;
@@ -334,7 +338,37 @@ export function createDocking(app, hosts) {
   const focusSash = (region, path, i) => hosts.layout.querySelector(`[data-sash="${region}:${path.join(".")}:${i}"]`)?.focus();
 
   /** The size a region has on screen; the stored size stays when the window has no room for it now. */
-  const drawnSize = (r) => (r === "bottom" ? M.bottomHeight(L, window.innerHeight) : L.regions[r].size);
+  const drawnSize = (r) => (r === "bottom" ? M.bottomHeight(L, window.innerHeight, undefined, rest()) : L.regions[r].size);
+
+  /** The height the bars and the main area need. Code Studio knows its own: editor and page can stand on top of each other. */
+  function rest() {
+    const need = app.studio === "code" && app.codeUI?.minHeight?.();
+    if (!need) return undefined;
+    const top = hosts.layout.querySelector(".of-canvasarea").getBoundingClientRect().top;
+    return Math.ceil(top + need + window.innerHeight - hosts.layout.querySelector(".of-status").getBoundingClientRect().top);
+  }
+  const folds = () => !!L.regions.bottom.root && M.bottomFolds(window.innerHeight, rest());
+
+  /** The window or what the main area needs has changed: gives the bottom dock its height again, or folds it. */
+  function fit() {
+    const { root, collapsed } = L.regions.bottom;
+    if (!root || collapsed || busy || sizing) return;
+    if (folds() !== folded) {
+      const at = document.activeElement;
+      closeFlyout();
+      if (hosts.bottom.contains(at)) held = at;
+      draw();
+      // the focus goes back to the terminal when the dock opens again, unless the person went somewhere else
+      if (!folded && held?.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
+      if (!folded) held = null;
+    } else if (!folded) hosts.layout.style.setProperty(VARS.bottom, `${drawnSize("bottom")}px`);
+  }
+
+  /** A folded dock cannot open in its place: shows the panel over the main area instead. */
+  function peek(pid) {
+    const btn = folded && hosts.bottom.querySelector(`[data-panel="${CSS.escape(pid)}"]`);
+    if (btn) openFlyout(pid, btn, "bottom");
+  }
 
   // the inner edge of a dock region resizes the whole region
   function regionSash(r) {
@@ -344,7 +378,7 @@ export function createDocking(app, hosts) {
     let px = drawnSize(r);
     const setPx = (n) => {
       const lim = M.LIMITS.side;
-      px = v ? M.bottomHeight(L, window.innerHeight, n) : Math.round(Math.min(lim.max, Math.max(lim.min, n)));
+      px = v ? M.bottomHeight(L, window.innerHeight, n, rest()) : Math.round(Math.min(lim.max, Math.max(lim.min, n)));
       hosts.layout.style.setProperty(VARS[r], `${px}px`);
       s.setAttribute("aria-valuenow", String(px));
     };
@@ -355,8 +389,10 @@ export function createDocking(app, hosts) {
       const x0 = e.clientX;
       const y0 = e.clientY;
       const from = px;
+      sizing = true;
       const mv = (ev) => setPx(from + (r === "left" ? ev.clientX - x0 : r === "right" ? x0 - ev.clientX : y0 - ev.clientY));
       const up = () => {
+        sizing = false;
         s.removeEventListener("pointermove", mv);
         s.removeEventListener("pointerup", up);
         s.removeEventListener("pointercancel", up);
@@ -383,7 +419,13 @@ export function createDocking(app, hosts) {
   function strip(r) {
     const el = h(`div.of-dkstrip.of-dkstrip--${r}`, { role: "toolbar", "aria-label": t("Collapsed panels"), "aria-orientation": r === "bottom" ? "horizontal" : "vertical", "data-region": r });
     const expand = h("button.of-dkstrip__btn.of-dkstrip__expand", { type: "button", "aria-label": t("Expand panels"), "data-tip": t("Expand panels") }, iconEl(r === "left" ? "chevron-double-right" : r === "right" ? "chevron-double-left" : "chevron-bar-contract"));
-    expand.addEventListener("click", () => commit(M.setCollapsed(L, r, false)));
+    expand.addEventListener("click", () => {
+      if (L.regions[r].collapsed) commit(M.setCollapsed(L, r, false));
+      if (r !== "bottom") return;
+      const open = [];
+      M.eachGroup(L, (g, info) => info.region === r && open.push(g.active));
+      peek(open[0]);
+    });
     el.append(expand);
     M.eachGroup(L, (g, info) => {
       if (info.region !== r) return;
@@ -708,6 +750,7 @@ export function createDocking(app, hosts) {
     commit(next, { hidden });
     // in a narrow window the panel sits in a closed drawer: open it for a click or key, never on its own
     if (hit?.region && hit.region !== "bottom" && navigator.userActivation?.isActive !== false) drawers.set(hit.region);
+    if (hit?.region === "bottom" && navigator.userActivation?.isActive !== false) peek(pid);
     if (hit?.win) wins.get(wkey(hit.group.id))?.focus();
   }
 
@@ -845,8 +888,7 @@ export function createDocking(app, hosts) {
   // ------------------------------------------------------------------ wiring
 
   const onResize = () => {
-    const bottom = L.regions.bottom;
-    if (bottom.root && !bottom.collapsed) hosts.layout.style.setProperty(VARS.bottom, `${drawnSize("bottom")}px`);
+    fit();
     if (!L.floating.length) return;
     const next = M.normalize(L, { viewport: viewport() });
     if (next && !M.sameLayout(next, L)) {
@@ -855,6 +897,7 @@ export function createDocking(app, hosts) {
     }
   };
   window.addEventListener("resize", onResize);
+  document.addEventListener("pointerdown", () => (held = null), true);
   app.on("studio", () => (busy?.cancel(), render()));
   app.on("officekind", () => (busy?.cancel(), render()));
   app.on("layout", render);
@@ -869,7 +912,7 @@ export function createDocking(app, hosts) {
     if (R?.root) commit(M.setCollapsed(L, r, collapsed ?? !R.collapsed));
   }
 
-  return { forget: (pid) => instances.delete(pid), render, reveal, close, isOpen, toggleRegion, toggleDrawer: drawers.toggleAny, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
+  return { forget: (pid) => instances.delete(pid), render, fit, reveal, close, isOpen, toggleRegion, toggleDrawer: drawers.toggleAny, reset, panelMenu, panelItems, workspaceItems, keyMove: (pid) => keyMove({ pid }), get layout() { return L; } };
 }
 
 /**

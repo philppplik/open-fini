@@ -2,6 +2,7 @@
 // name of this program (route.rs) and by the app's own program on Linux and macOS (src-tauri/src/cli.rs includes this
 // file). tests/packaging/ofini-installed.test.js compares it with the command table of cli/lib/main.mjs.
 pub const COMMANDS: &[&str] = &[
+    "board",
     "info",
     "layout",
     "validate",
@@ -13,6 +14,7 @@ pub const COMMANDS: &[&str] = &[
     "extract",
     "ls",
     "new",
+    "open",
     "pack",
     "unpack",
     "diff",

@@ -408,6 +408,14 @@ export function retryAfterMs(headers) {
   return isNaN(t) ? undefined : Math.max(0, t - Date.now());
 }
 
+/** The moment a limit ends, as OpenRouter gives it (X-RateLimit-Reset, ms or s since 1970), as a delay. */
+function resetMs(get) {
+  const v = Number(get("X-RateLimit-Reset"));
+  if (!(v > 1e9)) return undefined;
+  const ms = (v > 1e12 ? v : v * 1000) - Date.now();
+  return ms > 0 && ms < 48 * 3_600_000 ? Math.round(ms) : undefined;
+}
+
 /**
  * Builds a ProviderError from a failed HTTP response (OpenAI / OpenRouter / DeepSeek / Anthropic bodies).
  * @param {Response} res
@@ -427,7 +435,7 @@ export async function errorFromResponse(res, provider) {
   } catch {
     body = undefined;
   }
-  return errorFromBody(body, raw, res.status, retryAfterMs(res.headers), provider);
+  return errorFromBody(body, raw, res.status, retryAfterMs(res.headers) ?? (res.status === 429 ? resetMs((k) => res.headers?.get?.(k)) : undefined), provider);
 }
 
 /**
@@ -459,6 +467,9 @@ export function errorFromBody(body, raw, status, retryAfter, provider) {
   if (code == null) code = status ? String(status) : "error";
   let st = status;
   if ((!st || st === 200) && typeof code === "number") st = code; // OpenRouter mid-stream errors
+  // OpenRouter repeats what the service behind it said about waiting inside the body
+  const meta = st === 429 && retryAfter == null && e && typeof e === "object" ? e.metadata : null;
+  if (meta && typeof meta === "object") retryAfter = Number(meta.retry_after_seconds) > 0 ? Math.round(meta.retry_after_seconds * 1000) : resetMs((k) => meta.headers?.[k]);
   const hint = errorHint(st, `${code} ${message}`);
   message = message ? (hint ? `${message} ${hint}` : message) : `HTTP ${st || status}${hint ? `: ${hint}` : ""}`;
   const c = String(code);

@@ -169,7 +169,14 @@
 .of-vnote__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .of-vnote .of-btn { flex: none; }
 .of-vnote.error { background: color-mix(in srgb, var(--of-danger) 14%, transparent); color: var(--of-text); }
-.of-vusage { text-align: center; color: var(--of-text-faint); font-size: var(--of-fs-xs); }
+.of-vusage { text-align: center; color: var(--of-text-dim); font-size: var(--of-fs-xs); }
+.of-vusage summary { display: inline-block; padding: 4px 8px; border-radius: 6px; cursor: pointer; list-style: none; }
+.of-vusage summary::-webkit-details-marker { display: none; }
+.of-vusage summary::after { content: "▾"; margin-left: 5px; }
+.of-vusage [open] > summary::after { content: "▴"; }
+.of-vusage summary:hover { background: var(--of-hover); color: var(--of-text); }
+.of-vusage ul { margin: 2px 0 6px; padding: 0; list-style: none; line-height: 1.6; }
+.of-vusage > .of-btn { margin-top: 4px; }
 
 /* narrow panel: the argument summary moves to its own line */
 @container vthread (max-width: 460px) {
@@ -211,7 +218,7 @@
 .of-composer__send { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--of-accent); color: var(--of-on-accent); font-size: 16px; }
 .of-composer__send.running { background: var(--of-text); color: var(--of-bg-app); }
 .of-composer__hint { margin: 8px 0 0; text-align: center; color: var(--of-text-faint); font-size: var(--of-fs-xs); }
-.of-ibtn.active { color: var(--of-danger); }
+.of-composer .of-ibtn.active { color: var(--of-danger); } /* the microphone while it listens */
 
 /* model picker popover */
 .of-modelpop { position: fixed; z-index: 5000; width: 360px; max-height: 60vh; display: flex; flex-direction: column; background: var(--of-bg-raised); border: 1px solid var(--of-border); border-radius: var(--of-radius-panel); box-shadow: var(--of-shadow); overflow: hidden; }
@@ -269,6 +276,9 @@ textarea.of-vfield__in { height: auto; padding: 8px 9px; resize: vertical; }
 .of-vstatus.ok { color: #3dd68c; }
 .of-vstatus.bad { color: var(--of-danger); }
 .of-vlink { font-size: var(--of-fs-sm); color: var(--of-accent); }
+.of-vgrouprow { display: flex; align-items: flex-start; gap: 8px; }
+.of-vgrouprow > .of-vgroup { flex: 1; min-width: 0; }
+.of-vgrouprow > select { flex: none; width: auto; }
 .of-vgroup > summary { cursor: pointer; padding: 6px 0; font: 600 12px var(--of-font); color: var(--of-text-dim); }
 .of-vhow pre { background: var(--of-bg-input); padding: 8px; border-radius: 8px; font: 11.5px var(--of-mono); overflow: auto; }
 .of-vhow p { font-size: var(--of-fs-sm); color: var(--of-text-dim); }

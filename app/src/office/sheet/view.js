@@ -21,6 +21,7 @@ import { cellLook, cfStatsFor, chartItems, sparkItems, FONT } from "./render.js"
 import { validationAt, sparklineAt, collapsedIndexes, checkInput, invalidWrites } from "./depth.js";
 import { outlineLevels } from "./depth-io.js";
 import { calcFor } from "./app.js";
+import { registerEditor } from "../../core/open-edit.js";
 
 const HEAD_H = 22; // column header height (the outline gutter adds to it)
 const CLIP_MIME = "application/x-openfini-sheet";
@@ -172,11 +173,11 @@ export class SheetView {
       { id: "insert", label: "Insert", items: [button({ icon: "bar-chart", label: "Insert chart", onClick: doCmd("sheet.insertChart") }), button({ icon: "graph-up", label: "Sparkline", onClick: doCmd("sheet.sparkline") }), button({ icon: "droplet-half", label: "Conditional formatting", onClick: doCmd("sheet.conditional") })] },
       { id: "zoom", label: "Zoom", items: [this.zoomCtl.el] },
     ]);
-    this.bar = formulaBar({ onCommit: (text, { move }) => this.commitInput(text, move), onRefCommit: (ref) => this.goTo(ref) });
+    this.bar = formulaBar({ onCommit: (text, { move }) => this.commitInput(text, move), onCancel: () => this.cancelBar(), onRefCommit: (ref) => this.goTo(ref) });
     this.canvas = h("canvas.of-sheet__canvas", { "aria-hidden": "true" });
     this.sizer = h("div.of-sheet__sizer");
     this.scroller = h("div.of-sheet__scroller", { tabindex: "0", role: "grid", "aria-label": t("Spreadsheet grid"), "aria-roledescription": t("spreadsheet") }, this.sizer);
-    this.editor = h("textarea.of-sheet__editor", { spellcheck: "false", "aria-label": t("Cell editor"), rows: "1" });
+    this.editor = h("textarea.of-sheet__editor", { "data-open-edit": "", spellcheck: "false", "aria-label": t("Cell editor"), rows: "1" });
     this.live = h("div.of-sheet__live", { "aria-live": "polite", role: "status" });
     this.gridEl = h("div.of-sheet__grid", this.canvas, this.scroller, this.editor, this.live);
     this.tabs = h("div.of-sheet__tabs", { role: "tablist", "aria-label": t("Sheets") });
@@ -830,6 +831,7 @@ export class SheetView {
   startEdit(initial = null) {
     this.editing = { r: this.sel.r, c: this.sel.c, sid: this.sid };
     this.editor.value = initial ?? this.editText();
+    if (initial) this.doc.markTyped();
     this.editor.classList.add("is-on");
     this.placeEditor();
     this.editor.focus();
@@ -848,22 +850,52 @@ export class SheetView {
   stopEdit(commit, move = null) {
     if (!this.editing) return;
     const ed = this.editing;
+    const shown = this.editor.value;
+    const ok = !commit || this.takeCell();
     this.editing = null;
     this.editor.classList.remove("is-on");
-    if (commit && ed.sid === this.sid) {
-      const shown = this.editor.value;
-      const a1 = rcKey(ed.r, ed.c);
-      if (shown !== this.editText(a1)) {
-        const text = N.inputToCanonical(shown, this.loc);
-        if (!this.validInput(ed.r, ed.c, text)) {
-          this.select(ed.r, ed.c);
-          return this.startEdit(shown);
-        }
-        this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
-      }
+    if (!ok) {
+      this.select(ed.r, ed.c);
+      return this.startEdit(shown);
     }
+    this.doc.unmarkTyped(); // nothing changed
     this.focus();
     if (move) this.move(move);
+  }
+
+  /** Puts what is typed in the cell into the model; the editor stays open. False when the cell's rule rejects it. */
+  takeCell() {
+    const ed = this.editing;
+    if (!ed || ed.sid !== this.sid) return true;
+    const shown = this.editor.value;
+    const a1 = rcKey(ed.r, ed.c);
+    if (shown === ed.taken || shown === this.editText(a1)) return true;
+    const text = N.inputToCanonical(shown, this.loc);
+    if (!this.validInput(ed.r, ed.c, text)) return false;
+    this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
+    ed.taken = shown; // the model may write it differently (=SUM instead of =sum)
+    return true;
+  }
+
+  /** The same for the formula bar: the text belongs to the cell that was selected when typing began. */
+  takeBar() {
+    const b = this.barEdit;
+    if (!b) return true;
+    const a1 = rcKey(b.r, b.c);
+    const shown = this.bar.input.value;
+    if (b.sid === this.sid && shown !== this.editText(a1)) {
+      const text = N.inputToCanonical(shown, this.loc);
+      if (!this.validInput(b.r, b.c, text)) return false;
+      this.commit("Edit Cell", M.inputCell(this.model, this.sid, a1, text));
+    }
+    this.barEdit = null;
+    return true;
+  }
+
+  cancelBar() {
+    this.barEdit = null;
+    this.bar.setValue(this.editText());
+    this.doc.unmarkTyped();
   }
 
   /** Data validation of typed input: a warning toast and false when the cell's rule rejects it. */
@@ -878,8 +910,10 @@ export class SheetView {
     if (input !== this.editText()) {
       const text = N.inputToCanonical(input, this.loc);
       if (!this.validInput(this.sel.r, this.sel.c, text)) return;
+      this.barEdit = null;
       this.commit("Edit Cell", M.inputCell(this.model, this.sid, this.a1, text));
     }
+    this.barEdit = null;
     this.focus();
     this.move(move);
   }
@@ -964,6 +998,15 @@ export class SheetView {
       else if (e.key === "Escape") (e.preventDefault(), this.stopEdit(false));
     });
     ed.addEventListener("input", () => this.bar.setValue(ed.value));
+    const bar = this.bar.input;
+    bar.dataset.openEdit = "";
+    bar.addEventListener("input", () => (this.barEdit ??= { r: this.sel.r, c: this.sel.c, sid: this.sid }));
+    bar.addEventListener("blur", () => {
+      this.takeBar();
+      this.barEdit = null;
+      this.syncBar();
+    });
+    this.offEdit = registerEditor(this.doc, () => this.takeCell() && this.takeBar());
     ed.addEventListener("blur", () => setTimeout(() => this.editing && document.activeElement !== ed && !this.pointing && this.stopEdit(true), 0));
   }
 
@@ -1665,6 +1708,7 @@ export class SheetView {
 
   destroy() {
     this.off?.();
+    this.offEdit?.();
     this.ro?.disconnect();
     this.ribbon.destroy?.();
     cancelAnimationFrame(this.frame);
