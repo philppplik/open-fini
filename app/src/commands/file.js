@@ -8,6 +8,7 @@ import { saveOfini, loadOfini, OFINI_MIME } from "../core/ofini.js";
 import { activity } from "../core/activity.js";
 import { PLACE_FILTERS, sniffMime, placeFile, placeSvg, openImageAsDocument } from "../core/io.js";
 import { addRecent, getRecents, getRecentBytes, saveSession, loadSession } from "../core/storage.js";
+import { noteRecent } from "../core/note-recent.js";
 import { pick } from "../engine/hit.js";
 import { foreignFormatInfo } from "../core/foreign.js";
 import { isTextDocumentName } from "../core/text-docs.js";
@@ -106,7 +107,7 @@ export function registerFileCommands(app) {
       app.setStudio(["pixel", "layout", "code", "office", "scene", "proto", "world", "sound"].includes(doc.studio) ? doc.studio : "vector");
       app.openDoc(doc);
       requestAnimationFrame(() => app.cv?.fitPage());
-      addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r));
+      noteRecent(app, doc, { name: file.name, bytes: file.bytes, path: file.path });
       return doc;
     }
     if (mime === "image/svg+xml") {
@@ -132,13 +133,25 @@ export function registerFileCommands(app) {
     }
   }, { shortcut: "Mod+O", icon: "folder2-open" });
 
+  // opened by hand; at start boot.js decides (ui/welcome/when.js)
+  def("file.welcome", "Welcome Window", async (a, o) => (await import("../ui/welcome/index.js")).openWelcome(a, o || {}), { shortcut: "Mod+Alt+Home", icon: "house-door" });
+
   def("file.openRecent", "Open Recent", async (a, rec) => {
     if (!rec) return;
     try {
       // A recent folder is read again by path (it falls back to the folder dialog when access was not kept).
       if (rec.isDir && rec.path) return (await import("../ui/open-folder.js")).openFolderPath(a, rec.path);
-      // Desktop recents keep only the path (the OS file dialog is the way to read it again).
-      if (rec.path) return a.run("file.open");
+      if (rec.path) {
+        // read again by its path; a place the app may not read without being asked opens the file dialog instead
+        let file = null;
+        try {
+          file = { name: rec.name, path: rec.path, bytes: await platform.readFile(rec.path) };
+        } catch {
+          if ((await platform.fileExists?.(rec.path)) === false) return a.toast(t("“{name}” is not in its folder any more. It was moved, renamed or deleted.", { name: rec.name }), "warning", 8000, { label: t("Find…"), run: () => a.run("file.open") });
+          return a.run("file.open");
+        }
+        return await openFile(file);
+      }
       const bytes = await getRecentBytes(rec.id);
       if (!bytes) return a.toast("That recent file is no longer stored on this device.", "warning");
       await openFile({ name: rec.name, bytes, mime: OFINI_MIME });
@@ -198,7 +211,7 @@ export function registerFileCommands(app) {
     if (doc.source && doc.source.kind !== "image" && doc.source.kind !== "foreign") doc.source = null; // it is an .ofini document now
     a.emit("saved");
     a.emit("docchange", {});
-    addRecent({ name: res.name, bytes, path: res.path }).then((r) => a.emit("recents", r));
+    noteRecent(a, doc, { name: res.name, bytes, path: res.path });
     a.toast(t("Saved as {name}", { name: res.name }), "success", 1800);
   }
   def("file.saveAsOfini", "Save as .ofini…", async (a) => {

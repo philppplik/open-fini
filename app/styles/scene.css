@@ -10,7 +10,6 @@
 .of-layout[data-studio="scene"] .of-officearea,
 .of-layout[data-studio="scene"] .of-vibearea { display: none !important; }
 .of-layout[data-studio="scene"] .of-scenearea { display: block; position: absolute; inset: 0; }
-.of-layout[data-studio="scene"] .of-welcome { display: none; }
 .of-layout[data-studio="scene"] .of-status__range,
 .of-layout[data-studio="scene"] .of-status__right .of-ibtn,
 .of-layout[data-studio="scene"] .of-status__zoom { display: none; }

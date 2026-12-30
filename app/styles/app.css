@@ -644,43 +644,6 @@ sl-dropdown[open] > .of-menubtn {
 }
 .cv__overlay { pointer-events: none; }
 
-.of-welcome {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--of-bg-canvas);
-  z-index: 5;
-  padding: 24px;
-  overflow: auto;
-}
-.of-welcome__inner { text-align: center; max-width: 780px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.of-welcome .of-logo { font-size: 72px; margin-bottom: 4px; }
-.of-welcome h1 { font-size: 32px; letter-spacing: -0.01em; font-weight: 600; }
-.of-welcome p { color: var(--of-text-dim); margin: 0; font-size: 14px; }
-.of-welcome__cards { display: flex; gap: 12px; margin: 20px 0 8px; flex-wrap: wrap; justify-content: center; }
-.of-welcome__card {
-  width: 176px;
-  padding: var(--of-card-pad);
-  border-radius: var(--of-radius-card);
-  background: var(--of-bg-panel);
-  border: 1px solid var(--of-border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  transition: background-color 0.12s, border-color 0.12s;
-}
-.of-welcome__card:hover { background: var(--of-bg-raised); border-color: var(--of-text-faint); }
-.of-welcome__card:hover .of-welcome__icon { color: var(--of-accent); }
-.of-welcome__card span:last-child { color: var(--of-text-dim); font-size: var(--of-fs-sm); }
-.of-welcome__icon { font-size: 28px; color: var(--of-text-dim); transition: color 0.12s; }
-.of-welcome__actions { display: flex; gap: 8px; margin-top: 8px; }
-.of-welcome__recent { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 420px; margin-top: 16px; text-align: left; }
-.of-welcome__recent h3 { font-size: var(--of-fs-sm); font-weight: 600; color: var(--of-text-dim); margin-bottom: 4px; }
-.of-welcome__recent-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; }
-.of-welcome__recent-item:hover { background: var(--of-hover); }
-.of-welcome__recent-item small { margin-left: auto; color: var(--of-text-faint); }
 
 /* ------------------------------------------------------------------ dock */
 

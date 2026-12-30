@@ -4,7 +4,9 @@
 //   clampRecentLimit(v)            -> integer 0..50 (default 12 for junk input)
 //   pushRecent(list, entry, limit) -> new list: entry first, same file de-duplicated, capped at `limit`
 //   dropRecent(list, id)           -> new list without `id`
-//   visibleRecents(list, show, n)  -> what the start page shows ([] when the pref is off)
+//   pinRecent(list, id, pin)      -> new list with the pin of one entry changed; pinned files are never pushed out
+//   recentKind(doc)                -> "drawing", "document", "scene" …
+//   visibleRecents(list, show, n)  -> what the welcome window shows ([] when the pref is off)
 // Invariants: inputs are never mutated; a limit of 0 always yields an empty list.
 
 export const DEFAULT_RECENT_LIMIT = 12;
@@ -22,10 +24,20 @@ const sameFile = (a, b) => a.id === b.id || (b.path ? a.path === b.path : !a.pat
 export function pushRecent(list, entry, limit = DEFAULT_RECENT_LIMIT) {
   const max = clampRecentLimit(limit);
   if (max === 0) return [];
-  return [entry, ...list.filter((r) => !sameFile(r, entry))].slice(0, max);
+  const kept = list.find((r) => sameFile(r, entry))?.pin ? { ...entry, pin: true } : entry;
+  let n = 0;
+  return [kept, ...list.filter((r) => !sameFile(r, entry))].filter((r) => r.pin || n++ < max); // a pinned file is never pushed out
 }
 
 export const dropRecent = (list, id) => list.filter((r) => r.id !== id);
+
+export const pinRecent = (list, id, pin) => list.map((r) => (r.id === id ? { ...r, pin: pin ? true : undefined } : r));
+
+/** What a document is, for the list: a kind of catalog/kinds.js. */
+export function recentKind(doc) {
+  if (!doc) return "";
+  return doc.office?.kind || (doc.web && doc.studio === "code" ? "code" : { vector: "drawing", pixel: "photo", layout: "page", code: "code" }[doc.studio] || "");
+}
 
 export function visibleRecents(list, show = true, count = 6) {
   return show === false ? [] : (list || []).slice(0, count);

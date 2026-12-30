@@ -11,7 +11,7 @@
 import { Doc } from "../../core/doc.js";
 import { OfficeProject } from "../../core/office.js";
 import { ImportReport, attachReport } from "../../core/import-report.js";
-import { addRecent } from "../../core/storage.js";
+import { noteRecent } from "../../core/note-recent.js";
 import { h } from "../../core/util.js";
 import { t, locale, tm } from "../../i18n/index.js";
 import { openDialog } from "../dialogs.js";
@@ -83,7 +83,7 @@ export async function openOfficeFile(app, file) {
     const ext = (/\.([^./\\]+)$/.exec(file.name)?.[1] || "").toLowerCase();
     if (hit.format.write) doc.source = { name: file.name, ...(file.path ? { path: file.path } : {}), ...(file.handle ? { handle: file.handle } : {}), format: ext, kind: "office", officeKind: hit.app.kind, officeId: hit.format.id, lossy: !!hit.format.lossy, ...(res.traits ? { traits: res.traits } : {}) };
   }
-  if (!asNew) addRecent({ name: file.name, bytes: file.bytes, path: file.path }).then((r) => app.emit("recents", r)).catch(() => {});
+  if (!asNew) noteRecent(app, doc, { name: file.name, bytes: file.bytes, path: file.path });
   if (report.attention) app.toast(t("Opened {name}: {summary}.", { name: file.name, summary: report.localSummary() }), "primary", 6000, { label: t("Details"), run: () => import("../import-dialogs.js").then((m) => m.showImportReport(report, app)) });
   return doc;
 }

@@ -9,7 +9,6 @@
 .of-layout[data-studio="office"] .of-codeside-host,
 .of-layout[data-studio="office"] .of-vibearea { display: none !important; }
 .of-layout[data-studio="office"] .of-officearea { display: block; position: absolute; inset: 0; }
-.of-layout[data-studio="office"]:not(.no-doc) .of-welcome { display: none; }
 .of-layout[data-studio="office"] .of-status__range,
 .of-layout[data-studio="office"] .of-status__right .of-ibtn,
 .of-layout[data-studio="office"] .of-status__zoom { display: none; }

@@ -2,7 +2,7 @@
    Assets panels. The scene itself is drawn by the GPU canvas and the overlay canvas (world/view.js). */
 
 .of-layout[data-studio="world"] { --of-tools-w: 0px; --of-context-row: 0px; }
-.of-layout[data-studio="world"] :is(.of-toolbox, .of-contextbar, .cv, .of-codearea, .of-codeside-host, .of-officearea, .of-scenearea, .of-vibearea, .of-welcome) { display: none !important; }
+.of-layout[data-studio="world"] :is(.of-toolbox, .of-contextbar, .cv, .of-codearea, .of-codeside-host, .of-officearea, .of-scenearea, .of-vibearea) { display: none !important; }
 .of-layout[data-studio="world"] .of-worldarea { display: block; position: absolute; inset: 0; }
 .of-layout[data-studio="world"] :is(.of-status__range, .of-status__zoom, .of-status__right .of-ibtn) { display: none; }
 

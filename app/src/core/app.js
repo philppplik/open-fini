@@ -51,7 +51,13 @@ const defaultPrefs = () => ({
   studioFollowsTab: true, // activating a document tab switches to the studio that tab was last used in (core/tab-studio.js)
   autosave: true,
   autosaveSeconds: 4,
-  showRecent: true, // recent files on the start page
+  showWelcome: true, // the welcome window at start when nothing is open (ui/welcome/)
+  emptyStart: "", // with the window off: "" = the empty workspace, or a kind of catalog/kinds.js to open empty
+  kindUse: {}, // how often each kind was made: the order of "Start empty"
+  kindSize: {}, // the size used last per kind (catalog/start.js)
+  mySizes: [], // own sizes [{ id, kind, name, w, h, unit, dpi, pages, bleed, facing }]
+  showRecent: true, // recent files in the welcome window and the Office start page
+  recentPictures: true, // small pictures of recent files, made and kept on this device
   recentLimit: 12, // recent files remembered (0-50)
   confirmClose: true,
   saveOriginalFormat: true, // File ▸ Save writes an opened .txt / .md / .docx / .svg again in that format while it fits (core/source-format.js)

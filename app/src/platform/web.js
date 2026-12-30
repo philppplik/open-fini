@@ -78,18 +78,21 @@ function downloadBlob(blob, name) {
 const launchBuffer = createOpenBuffer();
 let launchConsumerInstalled = false;
 
+let launchKnown = () => {};
+const launched = new Promise((r) => (launchKnown = r));
 function installLaunchConsumer() {
   if (launchConsumerInstalled || typeof window === "undefined") return;
   launchConsumerInstalled = true;
   if ("launchQueue" in window) {
     window.launchQueue.setConsumer(async (params) => {
       const handles = params.files ?? [];
-      if (handles.length === 0) return;
+      if (handles.length === 0) return launchKnown();
       try {
         launchBuffer.deliver(await Promise.all(handles.map(async (handle) => readFile(await handle.getFile()))));
       } catch (err) {
         console.warn("OpenFini: could not read launched files", err);
       }
+      launchKnown();
     });
   }
   const shareId = new URLSearchParams(window.location.search).get("share");
@@ -184,6 +187,8 @@ export const platform = {
   async onOpenFiles(callback) {
     const unsubscribe = launchBuffer.subscribe(callback);
     installLaunchConsumer();
+    // the installed app is told about its launch a moment later: files must not find the welcome window
+    if (typeof matchMedia === "function" && matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches) await Promise.race([launched, new Promise((r) => setTimeout(r, 400))]);
     return unsubscribe;
   },
 

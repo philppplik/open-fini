@@ -12,7 +12,6 @@
 .of-layout[data-studio="proto"] .of-vibearea { display: none !important; }
 .of-layout[data-studio="proto"] { --of-context-row: 0px; }
 .of-layout[data-studio="proto"] .of-protoarea { display: block; position: absolute; inset: 0; }
-.of-layout[data-studio="proto"] .of-welcome { display: none; }
 .of-layout[data-studio="proto"] .of-status__range,
 .of-layout[data-studio="proto"] .of-status__right .of-ibtn,
 .of-layout[data-studio="proto"] .of-status__zoom { display: none; }

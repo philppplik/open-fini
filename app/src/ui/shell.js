@@ -2,7 +2,6 @@
 import { h } from "../core/util.js";
 import { t } from "../i18n/index.js";
 import { ta, tspan } from "../i18n/dom.js";
-import { formatDate } from "../i18n/index.js";
 import { CanvasView } from "./canvas-view.js";
 import { createMenubar, buildMenu } from "./menus.js";
 import { initContextMenus, markContext } from "./context-menu/index.js";
@@ -11,15 +10,14 @@ import { createContextBar } from "./contextbar.js";
 import { createDock } from "./dock.js";
 import { createStatusBar } from "./statusbar.js";
 import { createDocTabs } from "./tabs.js";
-import { visibleRecents } from "../core/recents.js";
 import { iconButton } from "./controls.js";
 import { activity } from "../core/activity.js";
-import { STUDIOS, listStudios, onStudioRegistered, studioIconSpec } from "../studios/registry.js";
+import { STUDIOS } from "../studios/registry.js";
 import { createStudioBar } from "./studio-bar.js";
 import { installTitleBar } from "./titlebar.js";
 import { applyAppearance } from "./appearance.js";
 import { mountQuickActions } from "./customize/quick-actions.js";
-import { newDocumentDialog, preferencesDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
+import { preferencesDialog, shortcutsDialog, colorDialog } from "./dialogs.js";
 
 export function applyTheme(app) {
   applyAppearance(app); // theme, accent, density, scale and the accessibility preferences
@@ -36,7 +34,7 @@ export function createShell(app, root) {
   brand.addEventListener("sl-show", (e) => {
     if (e.target !== brand) return;
     for (const c of [...brand.children]) if (c.tagName === "SL-MENU") c.remove();
-    brand.append(buildMenu(app, ["help.about", "-", "edit.preferences", "file.saveAll", "file.closeAll", "file.openFolder", "-", "collab.open", "file.lock", "-", "help.palette", "help.shortcuts", "help.tour", "help.docs", "help.issues", "help.troubleshoot"]));
+    brand.append(buildMenu(app, ["file.welcome", "-", "help.about", "-", "edit.preferences", "file.saveAll", "file.closeAll", "file.openFolder", "-", "collab.open", "file.lock", "-", "help.palette", "help.shortcuts", "help.tour", "help.docs", "help.issues", "help.troubleshoot"]));
   });
   const studioBar = createStudioBar(app); // max five studios + a More menu (ui/studio-bar.js)
   const undo = iconButton({ icon: "arrow-counterclockwise", label: "Undo", shortcut: "Mod+Z", onClick: () => app.run("edit.undo") });
@@ -67,7 +65,7 @@ export function createShell(app, root) {
   markContext(status.el, "status-bar");
   markContext(cv.hRuler, "ruler", { cv, axis: "h" });
   markContext(cv.vRuler, "ruler", { cv, axis: "v" });
-  const welcome = createWelcome(app);
+  const bare = createBare(app);
 
   // the first visit to a studio loads it: say so when that takes a moment
   const opening = (id, work) => {
@@ -77,7 +75,7 @@ export function createShell(app, root) {
 
   // Code studio: its sidebar and workbench are mounted lazily (the module is loaded the first time it is needed)
   const codeMain = h("div.of-codearea");
-  const canvasArea = h("main.of-canvasarea", cv.el, codeMain, welcome.el);
+  const canvasArea = h("main.of-canvasarea", cv.el, codeMain, bare);
   const layout = h("div.of-layout", header, tabs.el, context.el, dock.hosts[0], toolbox.el, canvasArea, dock.hosts[1], dock.el, status.el);
   root.append(layout);
   app.dock = dock;
@@ -222,7 +220,7 @@ export function createShell(app, root) {
     undo.disabled = !app.isEnabled("edit.undo");
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
-    welcome.el.classList.toggle("hidden", !!app.doc || app.studio === "vibe" || app.studio === "scene" || app.studio === "proto" || app.studio === "world" || app.studio === "sound");
+    bare.classList.toggle("hidden", app.docs.length > 0 || app.studio === "vibe"); // with documents of another kind a studio shows its own start
     layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;
@@ -257,12 +255,9 @@ export function createShell(app, root) {
     switch (d.id) {
       case "new":
       {
-        // each studio decides what "New" means: a canvas dialog (default), its own start dialog (Code: website
-        // templates), or just opening the studio (workspace studios such as Vibe)
-        const target = STUDIOS[d.studio || app.studio];
-        if (target?.newDocument) return target.newDocument(app, d);
-        if (d.studio && target?.workspace) return app.setStudio(d.studio);
-        return newDocumentDialog(app, d);
+        // the welcome window at New, with the sizes of the studio you are in (Office: of the document you are in)
+        const own = d.studio ? null : app.doc?.office?.kind;
+        return app.run("file.welcome", { page: "new", kind: own || undefined, of: d.studio || app.studio });
       }
       case "preferences":
         return preferencesDialog(app, d.section, { tab: d.tab, find: d.find });
@@ -280,56 +275,11 @@ export function createShell(app, root) {
   // right-click menus: one service decides the menu from the target (ui/context-menu/, docs/context-menus.md)
   initContextMenus(app);
 
-  return { cv, toolbox, dock, context, status, welcome, sync };
+  return { cv, toolbox, dock, context, status, sync };
 }
 
-function createWelcome(app) {
-  const recent = h("div.of-welcome__recent");
-  // one card per registered studio (a studio registered later adds its card)
-  const card = (s) => {
-    const b = h("button.of-welcome__card", { type: "button" }, h("span.of-welcome__icon", iconEl(studioIconSpec(s))), h("strong", t("{studio} Studio", { studio: t(s.label) })), h("span", t(s.blurb)));
-    b.addEventListener("click", () => app.emit("dialog", { id: "new", studio: s.id }));
-    return b;
-  };
-  const cards = h("div.of-welcome__cards", listStudios().map(card));
-  onStudioRegistered(() => cards.replaceChildren(...listStudios().map(card)));
-  app.on("locale", () => {
-    cards.replaceChildren(...listStudios().map(card));
-    renderRecent();
-  });
-  const el = h(
-    "div.of-welcome",
-    h("div.of-welcome__inner",
-      h("span.of-logo", { "aria-hidden": "true" }),
-      h("h1", "OpenFini"),
-      h("p", { "data-i18n": "Design, code and publish — in one lightweight app." }, t("Design, code and publish — in one lightweight app.")),
-      cards,
-      h("div.of-welcome__actions",
-        h("sl-button", { variant: "primary", onclick: () => app.run("file.new") }, h("sl-icon", { slot: "prefix", name: "plus-lg" }), tspan("New Document")),
-        h("sl-button", { onclick: () => app.run("file.open") }, h("sl-icon", { slot: "prefix", name: "folder2-open" }), tspan("Open…"))),
-      recent,
-      h("p.of-hint", { "data-i18n": "Tip: drop an image or SVG anywhere to start. Everything stays on your device." }, t("Tip: drop an image or SVG anywhere to start. Everything stays on your device.")),
-    ),
-  );
-  // recent files: Clear recent (with Undo, command file.clearRecent) and a remove button per entry
-  let recents = [];
-  const renderRecent = () => {
-    recent.replaceChildren();
-    const list = visibleRecents(recents, app.prefs.showRecent);
-    if (!list.length) return;
-    const clear = h("button.of-welcome__clear", { type: "button", onclick: () => app.run("file.clearRecent") }, t("Clear recent"));
-    const row = (r) => {
-      const open = h("button.of-welcome__recent-item", { type: "button", onclick: () => app.run("file.openRecent", r) }, h("sl-icon", { name: r.isDir ? "folder2-open" : "file-earmark-image" }), h("span", r.name), h("small", formatDate(r.time)));
-      const x = h("button.of-welcome__recent-x", { type: "button", "aria-label": t("Remove {name} from recent files", { name: r.name }), title: t("Remove from recent files") }, h("sl-icon", { name: "x-lg" }));
-      x.addEventListener("click", async () => app.emit("recents", await (await import("../core/storage.js")).removeRecent(r.id)));
-      return markContext(h("div.of-welcome__recent-row", open, x), "welcome-recent", { recent: r });
-    };
-    recent.append(h("div.of-welcome__recent-head", h("h3", { "data-i18n": "Recent" }, t("Recent")), clear), ...list.map(row));
-  };
-  app.on("recents", (list) => {
-    recents = list || [];
-    renderRecent();
-  });
-  app.on("prefs", (k) => (k === "showRecent" || k === "*") && renderRecent());
-  return { el };
+/** What stands in the workspace while nothing is open: one quiet line. The welcome window is ui/welcome/. */
+function createBare(app) {
+  const button = (label, cmd) => h("button.of-btn", { type: "button", onclick: () => app.run(cmd) }, tspan(label));
+  return h("div.of-bare.hidden", h("p", tspan("Nothing is open. Drop a file here, or")), h("div", button("Open welcome window", "file.welcome"), button("Open file…", "file.open")));
 }

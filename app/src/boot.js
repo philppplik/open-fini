@@ -5,6 +5,7 @@ import { registerServiceWorker } from "./platform/pwa.js";
 import { log } from "./core/log.js";
 import { parsePopoutParams } from "./platform/popout.js";
 import { hasStudio } from "./studios/registry.js";
+import { atStart } from "./ui/welcome/when.js";
 
 export async function boot(app) {
   const params = new URLSearchParams(location.search);
@@ -69,7 +70,7 @@ export async function boot(app) {
   import("./ui/open-folder.js").then((m) => m.installDropToOpen(app));
 
   // open files handed over by the OS (file association, "Open with", launch arguments, PWA file handler, share target)
-  import("./platform/open-router.js").then((m) => m.installOpenWith(app)).catch((err) => console.warn("OpenFini: open-with is unavailable", err));
+  const handed = import("./platform/open-router.js").then((m) => m.installOpenWith(app)).catch((err) => console.warn("OpenFini: open-with is unavailable", err));
 
   // user-supplied fonts saved on this device
   try {
@@ -86,6 +87,7 @@ export async function boot(app) {
 
   if (!app.docs.length && !params.has("fresh") && app.prefs.restoreSession !== false && !app.safeMode) await app.restoreSession?.();
   if (!popout) windowing.recoverPopouts(app).catch(() => {});
+  welcomeAtStart(app, handed, params, !!popout);
 
   if (!popout) platform.setTitle?.("OpenFini"); // a second window has a number (ui/popout.js)
   if (!platform.isDesktop && "serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "localhost" && !app.safeMode && app.network.allowed("update")) {
@@ -105,4 +107,16 @@ export async function boot(app) {
       },
     });
   }
+}
+
+/** The welcome window, or what the settings say instead, once it is certain that no file is on its way. */
+async function welcomeAtStart(app, handed, params, popout) {
+  let opened = false; // also a file that is closed again at once
+  const off = app.on("docs", () => (opened = true));
+  await handed;
+  if (await app.openingFiles?.()) opened = true;
+  off();
+  const answer = opened || app.openedByLink ? "empty" : atStart({ prefs: app.prefs, docs: app.docs.length, params, automated: navigator.webdriver === true, popout: popout || !!app.popout, safeMode: app.safeMode });
+  if (answer === "window") app.run("file.welcome", { first: !app.prefs.toursSeen?.welcome && !Object.keys(app.prefs.kindUse || {}).length });
+  else if (answer === "document") import("./catalog/start.js").then((m) => m.startEmpty(app, app.prefs.emptyStart)).catch((err) => app.toast(err.message, "danger"));
 }

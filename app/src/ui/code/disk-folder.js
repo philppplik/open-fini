@@ -59,7 +59,7 @@ export async function openPath(app, path, { allowPrompt = true } = {}) {
   if (!disk) return false;
   disk.all = !!app.prefs.codeShowAllFiles;
   const doc = await openDisk(app, disk);
-  if (doc) addRecent({ name: disk.name, path: disk.root, isDir: true }).then((r) => app.emit("recents", r)).catch(() => {});
+  if (doc) addRecent({ name: disk.name, path: disk.root, isDir: true, kind: "code" }).then((r) => app.emit("recents", r)).catch(() => {});
   return !!doc;
 }
 

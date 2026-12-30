@@ -1,5 +1,5 @@
 // IndexedDB storage for autosave sessions and recent documents. Everything stays on the device.
-import { pushRecent, dropRecent, clampRecentLimit } from "./recents.js";
+import { pushRecent, dropRecent, pinRecent, clampRecentLimit } from "./recents.js";
 const DB = "openfini";
 const STORE = "kv";
 
@@ -36,7 +36,7 @@ export const kvDelete = (key) => tx("readwrite", (s) => s.delete(key)).catch(() 
 /** Keys the app lock encrypts: the autosaved session, recent files, AI keys and chats. */
 export function isProtectedKey(key) {
   const k = String(key);
-  return k === "session" || k.startsWith("popout:") || k.startsWith("popout-session:") || k === "recents" || k.startsWith("recent:") || k === "vibe.secrets" || k === "publish.secrets" || k === "vibe.chats" || k.startsWith("vibe.chat.") || k.startsWith("versions.");
+  return k === "session" || k.startsWith("popout:") || k.startsWith("popout-session:") || k === "recents" || k.startsWith("recent:") || k.startsWith("recent-pic:") || k === "vibe.secrets" || k === "publish.secrets" || k === "vibe.chats" || k.startsWith("vibe.chat.") || k.startsWith("versions.");
 }
 /** True for values written by the app lock. */
 export const isSealed = (v) => !!v && typeof v === "object" && v.__ofl === 1 && v.iv instanceof Uint8Array && v.data instanceof Uint8Array;
@@ -121,13 +121,29 @@ export function setRecentLimit(n) {
   recentLimit = clampRecentLimit(n);
 }
 
-export async function addRecent({ name, bytes, path, isDir }) {
+export async function addRecent({ name, bytes, path, isDir, kind }) {
   const list = await getRecents();
   const id = path || `${name}:${Date.now()}`;
   // `isDir`: a project folder opened by path (desktop); it has no stored bytes and reopens through the folder reader.
-  const next = pushRecent(list, { id, name, path, ...(isDir ? { isDir: true } : {}), time: Date.now(), size: bytes?.length || 0 }, recentLimit);
+  const next = pushRecent(list, { id, name, path, ...(isDir ? { isDir: true } : {}), ...(kind ? { kind } : {}), time: Date.now(), size: bytes?.length || 0 }, recentLimit);
   if (recentLimit > 0 && bytes && bytes.length <= MAX_RECENT_BYTES && !path) await kvSet(`recent:${id}`, bytes);
-  for (const gone of list.filter((r) => !next.some((n) => n.id === r.id))) await kvDelete(`recent:${gone.id}`);
+  for (const gone of list.filter((r) => !next.some((n) => n.id === r.id))) await forget(gone.id);
+  await kvSet("recents", next);
+  return next;
+}
+
+const forget = (id) => Promise.all([kvDelete(`recent:${id}`), kvDelete(`recent-pic:${id}`)]);
+
+/** The small picture of a recent file (core/recent-pictures.js makes it). Kept only while the file is in the list. */
+export const getRecentPicture = (id) => kvGet(`recent-pic:${id}`);
+export async function setRecentPicture(id, bytes) {
+  if ((await getRecents()).some((r) => r.id === id)) await kvSet(`recent-pic:${id}`, bytes);
+}
+export async function dropRecentPictures() {
+  for (const r of await getRecents()) await kvDelete(`recent-pic:${r.id}`);
+}
+export async function setRecentPin(id, pin) {
+  const next = pinRecent(await getRecents(), id, pin);
   await kvSet("recents", next);
   return next;
 }
@@ -135,8 +151,9 @@ export async function addRecent({ name, bytes, path, isDir }) {
 /** Applies a smaller limit to the stored list right away. */
 export async function trimRecents() {
   const list = await getRecents();
-  const next = list.slice(0, recentLimit);
-  for (const gone of list.slice(recentLimit)) await kvDelete(`recent:${gone.id}`);
+  let n = 0;
+  const next = recentLimit ? list.filter((r) => r.pin || n++ < recentLimit) : [];
+  for (const gone of list.filter((r) => !next.includes(r))) await forget(gone.id);
   if (next.length !== list.length) await kvSet("recents", next);
   return next;
 }
@@ -145,16 +162,20 @@ export async function trimRecents() {
 export async function clearRecents() {
   const list = await getRecents();
   const bytes = new Map();
+  const pictures = new Map();
   for (const r of list) {
     const b = await kvGet(`recent:${r.id}`);
     if (b) bytes.set(r.id, b);
-    await kvDelete(`recent:${r.id}`);
+    const p = await getRecentPicture(r.id);
+    if (p) pictures.set(r.id, p);
+    await forget(r.id);
   }
   await kvSet("recents", []);
-  return { list, bytes };
+  return { list, bytes, pictures };
 }
 
-export async function restoreRecents({ list, bytes }) {
+export async function restoreRecents({ list, bytes, pictures = new Map() }) {
+  for (const [id, p] of pictures) await kvSet(`recent-pic:${id}`, p);
   for (const [id, b] of bytes) await kvSet(`recent:${id}`, b);
   await kvSet("recents", list);
   return list;
@@ -163,7 +184,7 @@ export async function restoreRecents({ list, bytes }) {
 /** Removes one entry (and its stored copy) from the recent list; returns the new list. */
 export async function removeRecent(id) {
   const next = dropRecent(await getRecents(), id);
-  await kvDelete(`recent:${id}`);
+  await forget(id);
   await kvSet("recents", next);
   return next;
 }
