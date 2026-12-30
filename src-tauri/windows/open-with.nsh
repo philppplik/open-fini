@@ -9,6 +9,8 @@
 ; The extension lists below must match app/src/platform/file-types.js (tests/packaging/os-integration.test.js
 ; checks it). The hook runs inside windows/installer.nsi (custom template). It is plain NSIS; it has only been exercised by the release workflow on windows-latest.
 
+!define OPENFINI_ROOT "${__FILEDIR__}\..\.."
+
 !macro OPENFINI_OPENWITH_ADD EXT
   WriteRegStr SHCTX "Software\Classes\.${EXT}\OpenWithProgids" "OpenFini.File" ""
   WriteRegStr SHCTX "Software\OpenFini\Capabilities\FileAssociations" ".${EXT}" "OpenFini.File"
@@ -42,7 +44,11 @@
 !macro NSIS_HOOK_POSTINSTALL
   ${If} ${FileExists} "$INSTDIR\ofini.exe"
     DetailPrint "Setting up the command line tool (ofini, openfini)"
-    nsExec::Exec '"$INSTDIR\ofini.exe" setup install --quiet'
+    ${If} $CliChoice = 1
+      nsExec::Exec '"$INSTDIR\ofini.exe" setup install --quiet'
+    ${Else}
+      nsExec::Exec '"$INSTDIR\ofini.exe" setup remove --quiet'
+    ${EndIf}
     Pop $R9 ; a failure must not stop the installation: Settings and "ofini doctor" show and repair it
   ${EndIf}
 

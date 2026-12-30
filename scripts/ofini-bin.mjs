@@ -1,11 +1,12 @@
 // Builds the standalone `ofini` program (docs/adr/0038-installed-cli.md): bundles the command line, compiles
-// cli/native with it inside, and puts the result where the desktop bundler expects it.
+// cli/native with it inside, and puts the result where the desktop bundler expects it. For Windows it builds the window of
+// the setup (setup/, docs/installer.md) too, because every build of an installer comes through here.
 //
 //   npm run ofini:bin                                     this computer → src-tauri/binaries/ofini-<target>[.exe]
 //   node scripts/ofini-bin.mjs --target aarch64-pc-windows-msvc
 //   node scripts/ofini-bin.mjs --bundle-only              only cli/native/gen/bundle.bin
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, bundleCli, packArchive } from "./lib/cli-bundle.mjs";
 
@@ -31,3 +32,20 @@ const out = resolve(ROOT, "src-tauri/binaries", `ofini-${target}${ext}`);
 mkdirSync(resolve(out, ".."), { recursive: true });
 copyFileSync(built, out);
 console.log(`${out} (${kb(statSync(out).size)})`);
+
+if (target.includes("windows")) {
+  const to = resolve(ROOT, "src-tauri/binaries", `openfini-setup-${target.startsWith("aarch64") ? "arm64" : "x64"}.exe`);
+  rmSync(to, { force: true });
+  // the way out when the window makes trouble in a release: the NSIS pages, chosen on purpose (docs/release-process.md)
+  if (process.env.OPENFINI_PLAIN_SETUP === "true") {
+    console.log("OPENFINI_PLAIN_SETUP: no window for the setup");
+    process.exit(0);
+  }
+  const setup = resolve(ROOT, "setup");
+  // crt-static: the setup must open on a computer without the Visual C++ runtime
+  const RUSTFLAGS = `${process.env.RUSTFLAGS || ""} -C target-feature=+crt-static`.trim();
+  execFileSync("cargo", ["build", "--release", "--locked", "--target", target], { cwd: setup, stdio: "inherit", env: { ...process.env, RUSTFLAGS } });
+  const program = resolve(process.env.CARGO_TARGET_DIR || resolve(setup, "target"), target, "release/openfini-setup.exe");
+  copyFileSync(program, to);
+  console.log(`${to} (${kb(statSync(to).size)})`);
+}
