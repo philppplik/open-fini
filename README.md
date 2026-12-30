@@ -160,7 +160,7 @@ Open <http://localhost:4173>. There is no build step: edit a file in `app/` and 
 ```sh
 npm test                                # unit tests
 npm run build && npm run check:size     # production build and size limits
-npm run journeys -- undo                # the real app in a headless browser; needs Chrome, Edge or Chromium
+npm run journeys -- undo-vector         # the real app in a headless browser; needs Chrome, Edge or Chromium
 ```
 
 **Write an extension:** `npm run ext:create -- acme.hello` creates one that you can load at once.
