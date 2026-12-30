@@ -277,7 +277,8 @@ export function createCanvasPanel(vs) {
         span = s;
         if (s) time = Math.max(s.from, Math.min(s.to, time));
       }
-      const r = await view.picture(app, doc, model, { index: shownIdx, time, maxPx: MAX_RENDER, moving });
+      const asked = shownIdx;
+      const r = await view.picture(app, doc, model, { index: asked, time, maxPx: MAX_RENDER, moving });
       if (app.doc !== doc) return void (again = true);
       if (!r) {
         shown = null;
@@ -286,7 +287,8 @@ export function createCanvasPanel(vs) {
       say("");
       const first = !shown || shown.w !== r.width || shown.h !== r.height;
       shown = { w: r.width, h: r.height, labels: r.labels || [], what: r.what, note: r.note, marks: r.marks, xOf: r.xOf };
-      shownIdx = r.index;
+      // while it was drawn the person or the assistant may have gone on to another page: that one is drawn next
+      if (shownIdx === asked) shownIdx = r.index;
       if (r.source instanceof Uint8Array) showImage(r.source);
       else {
         // the studio may draw into the same canvas again: keep a copy
