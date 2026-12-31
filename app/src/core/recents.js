@@ -5,6 +5,7 @@
 //   pushRecent(list, entry, limit) -> new list: entry first, same file de-duplicated, capped at `limit`
 //   dropRecent(list, id)           -> new list without `id`
 //   pinRecent(list, id, pin)      -> new list with the pin of one entry changed; pinned files are never pushed out
+//   cleanRecent(entry)             -> the entry with text as text, or null; names come from files of other people
 //   recentKind(doc)                -> "drawing", "document", "scene" …
 //   visibleRecents(list, show, n)  -> what the welcome window shows ([] when the pref is off)
 // Invariants: inputs are never mutated; a limit of 0 always yields an empty list.
@@ -32,6 +33,15 @@ export function pushRecent(list, entry, limit = DEFAULT_RECENT_LIMIT) {
 export const dropRecent = (list, id) => list.filter((r) => r.id !== id);
 
 export const pinRecent = (list, id, pin) => list.map((r) => (r.id === id ? { ...r, pin: pin ? true : undefined } : r));
+
+const text = (v, max = 1000) => (typeof v === "string" ? v.slice(0, max) : "");
+
+/** Nothing but plain values reaches the list and what draws it, whatever a file or an older list says. */
+export function cleanRecent(r) {
+  if (!r || typeof r !== "object" || typeof r.id !== "string") return null;
+  const { id, path, isDir, kind, pin, time, size } = r;
+  return { id, name: text(r.name) || "Untitled", ...(text(path) ? { path } : {}), ...(isDir === true ? { isDir } : {}), ...(text(kind) ? { kind } : {}), ...(pin === true ? { pin } : {}), time: Number.isFinite(time) ? time : 0, size: Number.isFinite(size) ? size : 0 };
+}
 
 /** What a document is, for the list: a kind of catalog/kinds.js. */
 export function recentKind(doc) {

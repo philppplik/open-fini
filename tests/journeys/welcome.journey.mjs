@@ -225,6 +225,16 @@ export const journeys = [
       j.equal(await j.eval(async () => (await (await import("/src/core/storage.js")).kvKeys()).filter((k) => k.startsWith("recent:") && !k.includes("Red square"))), [], "no other file");
       const left = await j.eval(async () => { const s = await import("/src/core/storage.js"); const ids = (await s.getRecents()).map((r) => r.id); return (await s.kvKeys()).filter((k) => /^recent(-pic)?:/.test(k) && !ids.includes(k.replace(/^recent(-pic)?:/, ""))); });
       j.equal(left, [], "nothing is left of a file that is not in the list");
+      // names are text, whatever a file or a stored list says
+      await j.eval(async () => {
+        const s = await import("/src/core/storage.js");
+        const mark = '<img class="from-a-name">';
+        await s.kvSet("recents", [{ id: "x1", name: { innerHTML: mark }, time: 5 }, { id: "x2", name: `${mark}.ofini`, kind: "drawing", time: 5 }, null, "x"]);
+      });
+      await j.run("file.welcome");
+      await j.click(".of-wl__nav [data-page=recent]");
+      await j.until(() => document.querySelectorAll(".of-wl__file").length === 2, "both files");
+      j.equal(await j.eval(() => [document.querySelectorAll(".from-a-name").length, [...document.querySelectorAll(".of-wl__file b")].map((b) => b.textContent)]), [0, ["Untitled", '<img class="from-a-name">.ofini']], "names as text");
       // the installed app starts with a file: the window does not appear, not even for a moment
       await j.s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
         const mm = window.matchMedia.bind(window);

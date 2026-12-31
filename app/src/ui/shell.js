@@ -215,12 +215,17 @@ export function createShell(app, root) {
     }
   });
 
+  // a studio with a start screen of its own shows it when it is chosen while nothing is open; closing the last document
+  // leaves the quiet line
+  let chosen = "";
+  app.on("studio", () => (chosen = app.docs.length ? "" : app.studio));
+  app.on("docs", () => app.docs.length && (chosen = ""));
   function sync() {
     studioBar.sync();
     undo.disabled = !app.isEnabled("edit.undo");
     redo.disabled = !app.isEnabled("edit.redo");
     exportBtn.disabled = !app.isEnabled("file.export");
-    bare.classList.toggle("hidden", app.docs.length > 0 || app.studio === "vibe"); // with documents of another kind a studio shows its own start
+    bare.classList.toggle("hidden", app.docs.length > 0 || app.studio === "vibe" || (chosen === app.studio && ["scene", "proto", "world", "sound"].includes(chosen)));
     layout.classList.toggle("no-doc", !app.doc && app.studio !== "vibe"); // Vibe works without a document, its panels too
     layout.dataset.studio = app.studio;
     const d = app.doc;

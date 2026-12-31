@@ -1,5 +1,5 @@
 // IndexedDB storage for autosave sessions and recent documents. Everything stays on the device.
-import { pushRecent, dropRecent, pinRecent, clampRecentLimit } from "./recents.js";
+import { pushRecent, dropRecent, pinRecent, cleanRecent, clampRecentLimit } from "./recents.js";
 const DB = "openfini";
 const STORE = "kv";
 
@@ -112,7 +112,8 @@ const MAX_RECENT_BYTES = 40 * 1024 * 1024;
 
 /** Recent list: [{id, name, time, size, path?}] with bytes kept under `recent:<id>` (web only, size-capped). */
 export async function getRecents() {
-  return (await kvGet("recents")) || [];
+  const list = await kvGet("recents");
+  return Array.isArray(list) ? list.map(cleanRecent).filter(Boolean) : [];
 }
 
 // Changes of the list wait for each other: a save that is still writing its copy must not leave it behind "Clear recent".
@@ -127,9 +128,10 @@ export function setRecentLimit(n) {
 
 export const addRecent = inTurn(async ({ name, bytes, path, isDir, kind }) => {
   const list = await getRecents();
-  const id = path || `${name}:${Date.now()}`;
+  if (typeof path !== "string") path = undefined;
+  const id = path || `${typeof name === "string" ? name : ""}:${Date.now()}`;
   // `isDir`: a project folder opened by path (desktop); it has no stored bytes and reopens through the folder reader.
-  const next = pushRecent(list, { id, name, path, ...(isDir ? { isDir: true } : {}), ...(kind ? { kind } : {}), time: Date.now(), size: bytes?.length || 0 }, recentLimit);
+  const next = pushRecent(list, cleanRecent({ id, name, path, isDir: !!isDir, kind, time: Date.now(), size: bytes?.length || 0 }), recentLimit);
   if (recentLimit > 0 && bytes && bytes.length <= MAX_RECENT_BYTES && !path) await kvSet(`recent:${id}`, bytes);
   for (const gone of list.filter((r) => !next.some((n) => n.id === r.id))) await forget(gone.id);
   await kvSet("recents", next);
