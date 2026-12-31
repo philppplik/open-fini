@@ -26,7 +26,7 @@ export const PURPOSES = Object.freeze([
   { id: "job", label: N_("Portfolio and job") },
   { id: "promote", label: N_("Promotion") },
   { id: "brand", label: N_("Logos and drawings") },
-  { id: "print", label: N_("Magazines and cards") },
+  { id: "print", label: N_("Magazines, cards") },
   { id: "photos", label: N_("Photos and collages") },
   { id: "teach", label: N_("Teaching") },
   { id: "websites", label: N_("Websites") },

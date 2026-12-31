@@ -44,7 +44,7 @@ Websites, sounds and 3D scenes show the sign of their kind instead.
 
 ## Keyboard and screen readers
 
-It is a modal dialog: focus starts in the field, stays inside and returns to where it was. Each group of cards is one Tab stop; arrow keys move in
+It is a dialog that does not block the menus: focus starts in the field and returns to where it was. Each group of cards is one Tab stop; arrow keys move in
 it. `Mod+K` goes to the field. `Esc` stops a start, then clears the words, then closes.
 
 ## Tests
