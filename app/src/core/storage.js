@@ -115,13 +115,17 @@ export async function getRecents() {
   return (await kvGet("recents")) || [];
 }
 
+// Changes of the list wait for each other: a save that is still writing its copy must not leave it behind "Clear recent".
+let turn = Promise.resolve();
+const inTurn = (fn) => (...a) => (turn = turn.catch(() => {}).then(() => fn(...a)));
+
 let recentLimit = 12;
 /** How many recent files are remembered (Settings > General; 0 turns the list off). */
 export function setRecentLimit(n) {
   recentLimit = clampRecentLimit(n);
 }
 
-export async function addRecent({ name, bytes, path, isDir, kind }) {
+export const addRecent = inTurn(async ({ name, bytes, path, isDir, kind }) => {
   const list = await getRecents();
   const id = path || `${name}:${Date.now()}`;
   // `isDir`: a project folder opened by path (desktop); it has no stored bytes and reopens through the folder reader.
@@ -130,36 +134,36 @@ export async function addRecent({ name, bytes, path, isDir, kind }) {
   for (const gone of list.filter((r) => !next.some((n) => n.id === r.id))) await forget(gone.id);
   await kvSet("recents", next);
   return next;
-}
+});
 
 const forget = (id) => Promise.all([kvDelete(`recent:${id}`), kvDelete(`recent-pic:${id}`)]);
 
 /** The small picture of a recent file (core/recent-pictures.js makes it). Kept only while the file is in the list. */
 export const getRecentPicture = (id) => kvGet(`recent-pic:${id}`);
-export async function setRecentPicture(id, bytes) {
+export const setRecentPicture = inTurn(async (id, bytes) => {
   if ((await getRecents()).some((r) => r.id === id)) await kvSet(`recent-pic:${id}`, bytes);
-}
-export async function dropRecentPictures() {
+});
+export const dropRecentPictures = inTurn(async () => {
   for (const r of await getRecents()) await kvDelete(`recent-pic:${r.id}`);
-}
-export async function setRecentPin(id, pin) {
+});
+export const setRecentPin = inTurn(async (id, pin) => {
   const next = pinRecent(await getRecents(), id, pin);
   await kvSet("recents", next);
   return next;
-}
+});
 
 /** Applies a smaller limit to the stored list right away. */
-export async function trimRecents() {
+export const trimRecents = inTurn(async () => {
   const list = await getRecents();
   let n = 0;
   const next = recentLimit ? list.filter((r) => r.pin || n++ < recentLimit) : [];
   for (const gone of list.filter((r) => !next.includes(r))) await forget(gone.id);
   if (next.length !== list.length) await kvSet("recents", next);
   return next;
-}
+});
 
 /** Empties the list and the stored copies. Returns a snapshot for `restoreRecents` (the Undo of "Clear recent"). */
-export async function clearRecents() {
+export const clearRecents = inTurn(async () => {
   const list = await getRecents();
   const bytes = new Map();
   const pictures = new Map();
@@ -172,22 +176,22 @@ export async function clearRecents() {
   }
   await kvSet("recents", []);
   return { list, bytes, pictures };
-}
+});
 
-export async function restoreRecents({ list, bytes, pictures = new Map() }) {
+export const restoreRecents = inTurn(async ({ list, bytes, pictures = new Map() }) => {
   for (const [id, p] of pictures) await kvSet(`recent-pic:${id}`, p);
   for (const [id, b] of bytes) await kvSet(`recent:${id}`, b);
   await kvSet("recents", list);
   return list;
-}
+});
 
 /** Removes one entry (and its stored copy) from the recent list; returns the new list. */
-export async function removeRecent(id) {
+export const removeRecent = inTurn(async (id) => {
   const next = dropRecent(await getRecents(), id);
   await forget(id);
   await kvSet("recents", next);
   return next;
-}
+});
 
 export const getRecentBytes = (id) => kvGet(`recent:${id}`);
 

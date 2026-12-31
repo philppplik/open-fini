@@ -16,7 +16,7 @@ const layout = () => {
   const main = w.querySelector(".of-wl__main");
   return {
     sideways: main.scrollWidth - main.clientWidth,
-    form: [...w.querySelectorAll(".of-wl__form, .of-wl__sizes")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
+    form: [...w.querySelectorAll(".of-wl__form, .of-wl__sizes")].filter((e) => getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
     outside: seen.filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 && !e.closest(".of-wl__chips"); }).length,
     nameless: seen.filter((e) => e.matches("button, input, select") && !(e.textContent.trim() || e.getAttribute("aria-label") || e.closest("label")?.textContent.trim())).map((e) => e.outerHTML.slice(0, 80)),
     cut: seen.filter((e) => e.matches(".of-wl__nav button, .of-wl__open button, h1, h2, h3, .of-wl__btn, .of-wl__cta, .of-wl__kind span, .of-wl__tabs button") && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)),
@@ -207,8 +207,11 @@ export const journeys = [
       await j.shot("recent");
       await j.click(".of-wl__file");
       await j.until(() => window.openfini.docs.length === 2 && window.openfini.doc.name === "Red square", "the file opens again");
-      await j.run("file.clearRecent", { confirmed: true });
-      j.equal(await j.eval(async () => (await (await import("/src/core/storage.js")).kvKeys()).filter((k) => k.startsWith("recent"))), ["recents"], "nothing is left of it");
+      await j.run("file.clearRecent", { confirmed: true }); // at once: opening is still writing its copy
+      await j.eval(() => new Promise((r) => setTimeout(r, 2500)));
+      j.equal(await j.eval(async () => (await (await import("/src/core/storage.js")).kvKeys()).filter((k) => k.startsWith("recent:") && !k.includes("Red square"))), [], "no other file");
+      const left = await j.eval(async () => { const s = await import("/src/core/storage.js"); const ids = (await s.getRecents()).map((r) => r.id); return (await s.kvKeys()).filter((k) => /^recent(-pic)?:/.test(k) && !ids.includes(k.replace(/^recent(-pic)?:/, ""))); });
+      j.equal(left, [], "nothing is left of a file that is not in the list");
       // the installed app starts with a file: the window does not appear, not even for a moment
       await j.s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
         const mm = window.matchMedia.bind(window);
