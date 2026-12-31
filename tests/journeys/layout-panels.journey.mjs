@@ -35,7 +35,7 @@ async function panels(j) {
   await j.shot("merge");
   bad.push(...(await faults(j)));
   for (const add of ["addTableNode", "addChartNode"]) {
-    await j.eval(async (f) => (await import("/src/core/data-nodes.js"))[f](window.openfini, { preset: "column" }), add);
+    await j.eval(async (f) => void (await import("/src/core/data-nodes.js"))[f](window.openfini, { preset: "column" }), add);
     await openTab(j, "data");
     await j.shot(add);
     bad.push(...(await faults(j)));
