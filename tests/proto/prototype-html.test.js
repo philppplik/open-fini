@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { exportPrototype, scriptJson, scriptText, PROTOTYPE_FILE } from "../../app/src/engine/proto/prototype-html.js";
 import { exportCode, EXPORT_FORMATS, FORMATS } from "../../app/src/engine/proto/codegen/index.js";
 import { RUNTIME_JS } from "../../app/src/engine/proto/prototype-runtime.gen.js";
+import { parseHtml } from "../../app/src/engine/web/html.js";
 import { validateMessage } from "../../app/src/collab/protocol.js";
 import { flowModel } from "./flow-fixture.js";
 
@@ -15,7 +16,8 @@ const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 const EVIL = '</script><img src=x onerror="alert(1)"><!-- & \u2028\u2029';
 
 /** The scripts of a file: [{ attrs, body }]. */
-const scripts = (html) => [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => ({ attrs: m[1], body: m[2] }));
+const scripts = (html) =>
+  parseHtml(html).elements.filter((e) => e.tag === "script").map((e) => ({ attrs: html.slice(e.open.start + "<script".length, e.open.end - 1), body: html.slice(e.open.end, e.close.start) }));
 const dataOf = (html) => JSON.parse(scripts(html).find((s) => s.attrs.includes("application/json")).body);
 
 test("golden structure: one document, the design as JSON, one hashed inline player, a strict policy", async () => {
