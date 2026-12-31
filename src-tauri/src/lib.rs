@@ -193,7 +193,7 @@ fn reveal_main_window(app: &AppHandle) {
     }
 }
 
-/// Called by the main window when the app is ready (or right away when the launch screen is turned off, or when a
+/// Called by the main window when the app is ready (or earlier when it starts in safe mode, or when a
 /// prompt such as the app lock must be visible). Idempotent. Second windows load the same page and call it too: they
 /// say nothing about the main window, which may have been closed and be starting again.
 #[tauri::command]

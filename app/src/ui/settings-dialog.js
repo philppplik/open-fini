@@ -43,7 +43,6 @@ export function settingsSections(app) {
           title: "Start-up",
           items: [
             sw("restoreSession", "Restore my last session", "Reopen the documents you had open when you quit, from the copy autosaved on this device."),
-            sw("launchScreen", "Show launch screen", "Shows the OpenFini card with a progress bar while the app starts. Off: the window appears right away and fills in as it loads. Takes effect at the next start."),
             sw("showWelcome", "Show the welcome window at start", "It appears when nothing is restored and no file was opened. You can always open it from the OpenFini menu."),
             { type: "select", key: "emptyStart", label: "When nothing is open", hint: "What you see at start instead of the welcome window.", when: () => app.prefs.showWelcome === false, options: () => [{ value: "", label: t("Empty workspace") }, ...usableKinds(app.prefs).filter((k) => k.id !== "vibe").map((k) => ({ value: k.id, label: t("Empty {kind}", { kind: t(k.short) }) }))] },
             sw("showRecent", "Show recent files", "Lists the files you opened or saved lately. They are only a shortcut list; nothing leaves this device."),

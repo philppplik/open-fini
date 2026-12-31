@@ -81,7 +81,7 @@
   } catch (e) {
     prefs = {};
   }
-  var enabled = prefs.launchScreen !== false && !/[?&](safe|popout)=/.test(location.search);
+  var enabled = !/[?&](safe|popout)=/.test(location.search);
   var invoke = function (cmd) {
     try {
       var p = tauri && tauri.core && tauri.core.invoke(cmd);
@@ -139,10 +139,6 @@
 
   // ------------------------------------------------------------ desktop splash window (splash.html)
   if (splashWindow) {
-    if (!enabled) {
-      invoke("launch_ready"); // turned off: show the main window right away, as before the launch screen existed
-      return;
-    }
     if (root) {
       applyTheme(root);
       fillVersion();
@@ -172,8 +168,9 @@
   // ------------------------------------------------------------ main window
   var model = createBootProgress();
   var finished = false;
-  // The launch screen stays up for at least this long, so it never just flashes by while the app keeps preloading behind it.
-  var MIN_SHOWN_MS = 3000;
+  // It goes away when the app is ready, and "ready" means that what is behind it looks finished (boot.js, ui/settled.js).
+  // This short minimum only keeps it from flickering on a fast computer.
+  var MIN_SHOWN_MS = 800;
   var shownAt = Date.now();
   var holding = null;
   // Desktop: the card lives in the splash window (the main window is hidden until done()). Browser: the card is here.

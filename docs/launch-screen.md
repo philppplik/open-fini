@@ -4,8 +4,8 @@ While OpenFini starts it shows a launch card: the release artwork, a thin progre
 with the OpenFini mark and wordmark on the left and the version on the right, plus a short status line ("Loading
 studios…"). Design and trade-offs: [ADR 0031](adr/0031-launch-screen.md).
 
-Turn it off in *Settings ▸ General ▸ Show launch screen* (preference `launchScreen`, default on). It takes effect at the
-next start: the window then appears right away and fills in as it loads, as before.
+It is always shown; only safe mode and second windows start without it. Up to 1.4.0-beta.5 there was a switch (preference
+`launchScreen`). A stored value of it, or one in an imported customization file, is ignored.
 
 ## How it works
 
@@ -28,7 +28,7 @@ The model is `createBootProgress()` in `launch.js` (tests: `tests/ui/launch-scre
 ### Browser and PWA
 
 The card is plain HTML and inline CSS in `index.html`, so it paints with the first frame without any module. `launch.js`
-themes it (the saved theme, else the system's), removes it at once when the launch screen is off, and fades it out
+themes it (the saved theme, else the system's), removes it at once in safe mode and second windows, and fades it out
 (about 0.3 s, none with reduced motion) when the app is ready. A 15-second safety timer removes it when start-up fails,
 so the error panels stay reachable. The artwork loads lazily with low priority; a gradient in the artwork's colors
 fills its place until it arrives. The service worker precaches it like every other file of the build.
@@ -42,7 +42,7 @@ side shows and focuses the main window and destroys the splash window, once. It 
 
 - a timer in `lib.rs` shows the main window after 10 seconds whatever happens;
 - the app lock prompt and the crash-loop panel show the main window first (`__ofLaunch.reveal()`);
-- with the launch screen turned off, `launch_ready` is called right away (by the splash window and the main window);
+- in safe mode the main window calls `launch_ready` right away;
 - files opened from the OS during start-up are delivered as usual; the main window comes to the front when ready;
 - every failure of the splash window is ignored.
 
@@ -68,11 +68,9 @@ user-chosen image is not supported yet; it would replace the `src` of the card's
 
 ## Minimum time on screen
 
-The launch screen stays up for at least three seconds (`MIN_SHOWN_MS` in `app/src/launch.js`), counted from the moment the
-page starts. When the app is ready earlier it keeps preloading behind the card and the bar fills smoothly over the
-remaining time; then the card fades out (browser) or the splash window closes and the main window shows (desktop).
+The launch screen goes away as soon as the app is ready. A minimum of 0.8 seconds (`MIN_SHOWN_MS` in `app/src/launch.js`),
+counted from the moment the page starts, only keeps it from flickering. Then the card fades out (browser) or the splash
+window closes and the main window shows (desktop).
 `reveal()` (start-up errors, the app lock, the crash-loop panel) is never delayed, and the safety timers stay as they are.
-With the launch screen turned off there is no wait.
-
-It also waits until what is behind it looks finished (`app/src/ui/settled.js`): components and icons of the panels, and the
+It waits until what is behind it looks finished (`app/src/ui/settled.js`): components and icons of the panels, and the
 [welcome window](welcome-window.md) with its first pictures. After 6 seconds it goes away whatever is missing.

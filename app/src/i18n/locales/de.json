@@ -4338,13 +4338,10 @@
   "Loading studios…": "Studios werden geladen …",
   "Opening your documents…": "Deine Dokumente werden geöffnet …",
   "Preparing the workspace…": "Arbeitsbereich wird vorbereitet …",
-  "Show launch screen": "Startbildschirm anzeigen",
-  "Shows the OpenFini card with a progress bar while the app starts. Off: the window appears right away and fills in as it loads. Takes effect at the next start.": "Zeigt beim Start die OpenFini-Karte mit einem Fortschrittsbalken. Aus: Das Fenster erscheint sofort und füllt sich beim Laden. Wirkt ab dem nächsten Start.",
   "Switch studio with the active tab": "Studio mit dem aktiven Tab wechseln",
   "Tabs": "Tabs",
   "Launch screen, studios follow tabs, whiteboard comments": "Startbildschirm, Studios folgen Tabs, Whiteboard-Kommentare",
   "A launch screen": "Ein Startbildschirm",
-  "OpenFini now greets you with a launch screen that shows real loading progress. You can turn it off in Settings.": "OpenFini begrüßt dich jetzt mit einem Startbildschirm, der den echten Ladefortschritt zeigt. In den Einstellungen lässt er sich abschalten.",
   "Studios follow your tabs": "Studios folgen deinen Tabs",
   "Studios in the header": "Studios in der Kopfzeile",
   "Studios in the More menu": "Studios im Menü „Mehr“",
@@ -13823,5 +13820,6 @@
   "Yellows": "Gelbtöne",
   "Zebra fill": "Zebrafüllung",
   "Zoom Tool": "Zoomwerkzeug",
-  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {# Audiodatei öffnen} other {# Audiodateien öffnen}}"
+  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {# Audiodatei öffnen} other {# Audiodateien öffnen}}",
+  "OpenFini now greets you with a launch screen that shows real loading progress.": "OpenFini begrüßt dich jetzt mit einem Startbildschirm, der den echten Ladefortschritt zeigt."
 }

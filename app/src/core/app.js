@@ -47,7 +47,6 @@ const defaultPrefs = () => ({
   // general
   language: "auto", // "auto" (system language) or a code from i18n/locales.js
   restoreSession: true,
-  launchScreen: true, // the launch card while OpenFini starts (src/launch.js reads this from storage before the app loads)
   studioFollowsTab: true, // activating a document tab switches to the studio that tab was last used in (core/tab-studio.js)
   autosave: true,
   autosaveSeconds: 4,
