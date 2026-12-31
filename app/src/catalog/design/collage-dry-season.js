@@ -51,7 +51,7 @@ export async function build({ lang, media }) {
   k.image(p, L("Sun: a slice of orange", "Sonne: eine Orangenscheibe"), orange, 770, 330, 1060, { deg: 8, fx: [{ type: "outline", enabled: true, color: C.fiber, alpha: 1, width: 12 }, ...lift(12, 30, 0.42)] });
   // a printed page, torn out
   const news = strip(L("Printed page", "Bedruckte Seite"), "#e6dcc4", [[-60, 760], [260, 700], [620, 742], [742, 800]], [[716, 1560], [-60, 1640]]);
-  k.text(news, L("Print", "Druck"), 60, 800, 610, 760, L(
+  k.text(news, L("Print", "Druck"), 60, 800, 610, 1000, L(
     "Nobody waters the garden behind the quarry. It looks after itself. The saguaro at the gate grew its first arm the year the railway closed, and its second when the cinema came. Since then we count the summers by it. When the swifts are back and the evenings stay warm until ten, someone hangs a sheet between the two poles, someone else brings a projector, and the whole town carries its own chairs up the hill. There is no program on paper. You hear the title of the film when it starts.",
     "Den Garten hinter dem Steinbruch gießt niemand. Er kommt allein zurecht. Der Kaktus am Tor bekam seinen ersten Arm, als die Bahn schloss, und den zweiten, als das Kino kam. Seitdem zählen wir die Sommer nach ihm. Wenn die Mauersegler zurück sind und die Abende bis zehn warm bleiben, hängt jemand ein Laken zwischen die Masten, jemand bringt einen Projektor, und die ganze Stadt trägt ihre Stühle den Hügel hinauf. Ein Programm auf Papier gibt es nicht. Den Titel hört man, wenn der Film beginnt."),
   { font: SERIF, size: 39, lh: 1.38, color: "#4a4238", deg: -2 });
@@ -84,9 +84,9 @@ export async function build({ lang, media }) {
 
   // words
   const words = k.group(p, L("Words", "Texte"));
-  k.text(words, L("Title", "Titel"), 80, 2290, W - 120, null, L("Dry Season", "Trockenzeit"), { font: SANS, size: L(322, 306), weight: 850, track: -48, lh: 1, color: C.paper, base: true });
-  k.text(words, L("Line below", "Zeile darunter"), 96, 2398, 1240, null, L("Films under the open sky, 14 to 16 August", "Filme unter freiem Himmel, 14. bis 16. August"), { font: SERIF, italic: true, size: 58, lh: 1.2, color: C.mustard, base: true });
-  k.text(words, L("Place", "Ort"), W - 596, 2398, 500, null, L("Old quarry, 9 pm", "Alter Steinbruch, 21 Uhr"), { font: SANS, size: 38, weight: 600, color: C.paper, align: "right", base: true });
+  k.text(words, L("Title", "Titel"), 76, 2300, W - 100, null, L("Dry Season", "Trockenzeit"), { font: SANS, size: L(342, 306), weight: 850, track: -48, lh: 1, color: C.paper, base: true });
+  k.text(words, L("Line below", "Zeile darunter"), 96, 2416, 1240, null, L("Films under the open sky, 14 to 16 August", "Filme unter freiem Himmel, 14. bis 16. August"), { font: SERIF, italic: true, size: 58, lh: 1.2, color: C.mustard, base: true });
+  k.text(words, L("Place", "Ort"), W - 596, 2416, 500, null, L("Old quarry, 9 pm", "Alter Steinbruch, 21 Uhr"), { font: SANS, size: 38, weight: 600, color: C.paper, align: "right", base: true });
 
   k.adjust(p, L("Paper grain over everything", "Papierkorn über allem"), "filter", "noise-add", { amount: 5, distribution: "gaussian", monochrome: true, seed: 3 });
   return k.done();

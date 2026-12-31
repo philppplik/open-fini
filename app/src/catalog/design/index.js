@@ -48,6 +48,9 @@ export async function buildDesignTemplate(id, { lang = "en", media = readMedia }
   const info = DESIGN_TEMPLATES.find((x) => x.id === id);
   if (!info || !MODULES[id]) throw new Error(`There is no template “${id}”. Templates: ${DESIGN_TEMPLATES.map((x) => x.id).join(", ")}.`);
   const doc = await (await MODULES[id]()).build({ lang: lang === "de" ? "de" : "en", media });
+  // a document from a file has its pictures decoded by the reader; this one never was a file
+  if (typeof createImageBitmap === "function")
+    for (const a of Object.values(doc.assets)) a._bitmap ||= await createImageBitmap(new Blob([a.bytes], { type: a.mime }));
   doc.history.clear();
   return doc;
 }

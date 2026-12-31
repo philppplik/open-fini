@@ -10,10 +10,10 @@ const C = { ink: "#22302c", cloth: "#f5ede0", wood: "#c96f4a", rose: "#eeb9a6", 
 const pt = points(DPI);
 
 const STYLES = {
-  course: { name: "Course", next: "dish", attrs: { lineHeight: 1, align: "left", spaceBefore: pt(15), spaceAfter: pt(5), keepWithNext: true }, char: { fontFamily: SERIF, fontStyle: "italic", fontSize: pt(20), color: C.beet } },
-  dish: { name: "Dish and price", next: "about", attrs: { lineHeight: 1.3, align: "left", spaceBefore: pt(5.5), keepWithNext: true }, char: { fontFamily: SANS, fontWeight: 650, fontSize: pt(8.8), color: C.ink } },
-  about: { name: "What is in it", next: "dish", attrs: { lineHeight: 1.35, align: "left", indentRight: pt(24) }, char: { fontFamily: SERIF, fontSize: pt(9.2), color: C.ink } },
-  note: { name: "Small print", attrs: { lineHeight: 1.45, align: "left" }, char: { fontFamily: SANS, fontWeight: 400, fontSize: pt(7.2), color: C.ink } },
+  course: { name: "Course", next: "dish", attrs: { lineHeight: 1, align: "left", spaceBefore: pt(17), spaceAfter: pt(6), keepWithNext: true }, char: { fontFamily: SERIF, fontStyle: "italic", fontSize: pt(23), color: C.beet } },
+  dish: { name: "Dish and price", next: "about", attrs: { lineHeight: 1.3, align: "left", spaceBefore: pt(7), keepWithNext: true }, char: { fontFamily: SANS, fontWeight: 650, fontSize: pt(9.4), color: C.ink } },
+  about: { name: "What is in it", next: "dish", attrs: { lineHeight: 1.35, align: "left", indentRight: pt(24) }, char: { fontFamily: SERIF, fontSize: pt(9.8), color: C.ink } },
+  note: { name: "Small print", attrs: { lineHeight: 1.45, align: "left" }, char: { fontFamily: SANS, fontWeight: 400, fontSize: pt(8), color: C.ink } },
 };
 
 /** The dishes, seen from above. Each is a group that can be moved, copied and colored. */
@@ -150,7 +150,7 @@ export function build({ lang }) {
 
   // cover
   cover.bg = C.ink;
-  k.text(cover, "Name", 11, 40, 130, 40, "Long\u2009Table", { font: SERIF, size: pt(66), track: -30, lh: 1, color: C.cloth, base: true });
+  k.text(cover, "Name", 11, 44, 134, 44, "Long\u2009Table", { font: SERIF, size: pt(74), track: -34, lh: 1, color: C.cloth, base: true });
   k.text(cover, "Line above", 12, 15.5, 124, 6, X.above, { size: pt(8), weight: 600, color: C.lemon, base: true });
   k.text(cover, "Line below", 12, 151, 90, 30, X.below, { font: SERIF, italic: true, size: pt(21), lh: 1.12, color: C.cloth, base: true });
   k.text(cover, "Address", 12, 194, 124, 9, X.address, { size: pt(8), weight: 500, lh: 1.5, color: C.cloth, base: true });
@@ -185,7 +185,7 @@ export function build({ lang }) {
 
   const priceTab = (w) => ({ tabs: [{ pos: u(w), align: "right" }] });
   const list = (items) => items.flatMap((x) => (typeof x === "string" ? [{ s: "course", t: x }] : [{ s: "dish", a: priceTab(59), runs: [{ text: `${x[0]}\t` }, { text: x[1], attrs: { fontWeight: 500 } }] }, { s: "about", t: x[2] }]));
-  const opts = { font: SERIF, size: pt(9.2), lh: 1.35 };
+  const opts = { font: SERIF, size: pt(9.8), lh: 1.35 };
   for (const [page, top, a, b] of [[inL, X.left, X.leftA, X.leftB], [inR, X.right, X.rightA, X.rightB]]) {
     k.text(page, "Headline", 12, 32, 124, 40, top[0], { font: SERIF, size: pt(39), track: -18, lh: 1, color: C.ink, base: true });
     k.text(page, "Note", 12, 43, 96, 16, top[1], { font: SERIF, italic: true, size: pt(12), lh: 1.3, color: C.beet, base: true });
@@ -203,7 +203,7 @@ export function build({ lang }) {
   d.radish(g, 122, 114, 11);
   k.text(back, "Heading", 12, 32, 124, 18, X.back[0], { font: SERIF, size: pt(30), track: -14, lh: 1, color: C.ink, base: true });
   k.text(back, "Text", 12, 42, 104, 20, X.back[1], { font: SERIF, size: pt(10.6), lh: 1.4, color: C.ink, base: true });
-  k.text(back, "Hours", 12, 146, 58, 50, X.hours.map((t) => ({ s: "note", t })), { size: pt(7.2), lh: 1.45, base: true });
-  k.text(back, "Allergies", 77, 146, 59, 50, X.allergies.map((t) => ({ s: "note", t })), { size: pt(7.2), lh: 1.45, base: true });
+  k.text(back, "Hours", 12, 146, 58, 50, X.hours.map((t) => ({ s: "note", t })), { size: pt(8), lh: 1.45, base: true });
+  k.text(back, "Allergies", 77, 146, 59, 50, X.allergies.map((t) => ({ s: "note", t })), { size: pt(8), lh: 1.45, base: true });
   return k.done();
 }

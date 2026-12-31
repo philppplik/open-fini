@@ -15,7 +15,7 @@ const STYLES = {
   first: { name: "Body, first paragraph", basedOn: "body", next: "body", attrs: { indentFirst: 0, dropCap: { lines: 3, chars: 1 } }, char: {} },
   after: { name: "Body, after a heading", basedOn: "body", next: "body", attrs: { indentFirst: 0 }, char: {} },
   sub: { name: "Heading in the text", next: "after", attrs: { lineHeight: 1.42, spaceBefore: pt(9), keepWithNext: true, align: "left" }, char: { fontFamily: SANS, fontWeight: 650, fontSize: pt(8.4), color: C.clay } },
-  title: { name: "Title", next: "stand", attrs: { lineHeight: 0.98, align: "left" }, char: { fontFamily: SERIF, fontSize: pt(56), tracking: -18, color: C.ink } },
+  title: { name: "Title", next: "stand", attrs: { lineHeight: 0.98, align: "left" }, char: { fontFamily: SERIF, fontSize: pt(76), tracking: -24, color: C.ink } },
   stand: { name: "Introduction", next: "first", attrs: { lineHeight: 1.3, align: "left" }, char: { fontFamily: SERIF, fontStyle: "italic", fontSize: pt(16), color: C.clay } },
   kicker: { name: "Small line", attrs: { lineHeight: 1.45, align: "left" }, char: { fontFamily: SANS, fontWeight: 600, fontSize: pt(8), color: C.ink } },
   caption: { name: "Caption", attrs: { lineHeight: 1.45, align: "left" }, char: { fontFamily: SANS, fontWeight: 400, fontSize: pt(7.4), color: C.ink } },
@@ -54,7 +54,7 @@ export async function build({ lang, media }) {
   // ---- 1 cover
   k.picture(cover, "Cover picture", vase, -BLEED, -BLEED, W + 2 * BLEED, H + 2 * BLEED);
   const head = k.group(cover, "Title of the magazine");
-  k.text(head, "Masthead", 9, 57, W - 18, 62, X.name, { font: SERIF, size: pt(178), track: -38, lh: 1, color: C.chalk, base: true });
+  k.text(head, "Masthead", 9, 62, W - 18, 75, X.name, { font: SERIF, size: pt(178), track: -38, lh: 1, color: C.chalk, base: true });
   k.text(head, "Issue", 12, 13, 60, 6, X.issue, { size: pt(8.4), weight: 600, color: C.chalk, base: true });
   k.text(head, "Claim", 70, 13, 80, 6, X.claim, { size: pt(8.4), weight: 500, color: C.chalk, base: true });
   k.text(head, "Price", W - 72, 13, 60, 6, X.price, { size: pt(8.4), weight: 500, color: C.chalk, align: "right", base: true });
@@ -79,12 +79,12 @@ export async function build({ lang, media }) {
     k.text(g, "About", 121, y - 3, 74, 18, about, { size: pt(8.6), lh: 1.5, color: C.ink, base: true });
   });
   k.path(contents, "Rule", `M15 215H${W - 15}`, null, { stroke: line(C.ink, pt(0.5), { cap: "butt" }) });
-  k.text(contents, "Imprint", 15, 222, 180, 34, X.imprint.map((t) => ({ s: "caption", t })), { ...style("caption"), columns: 3, gutter: 6, base: true });
+  k.text(contents, "Imprint", 15, 222, 180, 16, X.imprint.map((t) => ({ s: "caption", t })), { ...style("caption"), columns: 3, gutter: 6, base: true });
 
   // ---- 4 and 5 the story begins
   k.picture(open, "Full-page picture", bowl, -BLEED, -BLEED, W + BLEED, H + 2 * BLEED);
   k.text(story, "Section", 15, 24, 100, 7, [{ s: "kicker", t: X.section }], { ...style("kicker"), color: C.clay, base: true });
-  k.text(story, "Title", 15, 60, 184, 62, [{ s: "title", t: X.title }], { ...style("title"), base: true });
+  k.text(story, "Title", 15, 58, 190, 66, [{ s: "title", t: X.title }], { ...style("title"), base: true });
   k.text(story, "Introduction", 15, 122, 120, 34, [{ s: "stand", t: X.stand }], { ...style("stand"), base: true });
   k.text(story, "Words and pictures", 145, 122, 50, 18, X.by.map((t) => ({ s: "caption", t })), { ...style("caption"), base: true });
   const body = k.text(story, "Story, part 1", 15, 166, 180, 91, X.story, { ...style("body"), columns: 2, gutter: 6 });
@@ -108,7 +108,7 @@ export async function build({ lang, media }) {
   // ---- 8 back cover
   back.bg = C.pine;
   k.rect(back, "Color field", -BLEED, -BLEED, W + 2 * BLEED, H + 2 * BLEED, C.pine);
-  const shape = [[17.2, 0], [20.4, 1.2], [31.8, 18], [35, 34.5], [27, 52], [14.8, 65], [13.6, 74], [20.4, 85.5], [22, 96], [14.8, 108], [8.2, 118], [8.2, 130], [11, 139], [11.6, 140]];
+  const shape = [[.42, 0], [.5, .03], [.78, .45], [.86, .85], [.66, 1.28], [.36, 1.6], [.33, 1.82], [.5, 2.1], [.54, 2.36], [.36, 2.66], [.2, 2.9], [.2, 3.2], [.27, 3.42]].map((p) => p.map((v) => v * 40));
   const outline = (m) => shape.map(([r, y]) => [105 + m * r, 196 - y]);
   const curve = (pts) => pts.slice(1).map((p, i) => {
     const [a, b, c, d] = [pts[Math.max(0, i - 1)], pts[i], p, pts[Math.min(pts.length - 1, i + 2)]];

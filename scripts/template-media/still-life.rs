@@ -122,7 +122,7 @@ impl Lathe {
                 let (a, b) = (out[i.saturating_sub(1)], out[(i + 1).min(n - 1)]);
                 let l = hyp(b.0 - a.0, b.1 - a.1).max(1e-6);
                 let q = (out[i].0 - (b.1 - a.1) / l * wall, out[i].1 + (b.0 - a.0) / l * wall);
-                if q.1 > out[0].1 + wall && q.0 > 0.0 { poly.push(q) }
+                if q.1 > out[0].1 + wall && q.1 < out[n - 1].1 - wall * 0.2 && q.0 > 0.0 { poly.push(q) }
             }
             poly.push((0.0, out[0].1 + wall));
         } else { poly.push((0.0, out.last().unwrap().1)) }
@@ -216,7 +216,7 @@ impl Scene {
                     (&[(0.30, 0.0), (0.36, 0.03), (0.40, 0.5), (0.42, 1.1), (0.43, 1.5), (0.44, 1.52)], 0.045, -5.1, 0.05, 11),
                     (&[(0.32, 0.0), (0.38, 0.04), (0.74, 0.42), (0.72, 0.86), (0.30, 1.2), (0.17, 1.45), (0.17, 1.95), (0.25, 2.12)], 0.04, -3.75, -0.1, 10),
                     (&[(0.28, 0.0), (0.33, 0.03), (0.56, 0.26), (0.68, 0.55), (0.72, 0.62)], 0.04, -2.2, 0.2, 12),
-                    (&[(0.40, 0.0), (0.46, 0.03), (0.52, 0.7), (0.46, 1.3), (0.24, 1.72), (0.20, 2.3), (0.24, 2.75), (0.30, 2.8)], 0.045, -0.85, -0.15, 13),
+                    (&[(0.40, 0.0), (0.46, 0.03), (0.52, 0.7), (0.46, 1.3), (0.24, 1.72), (0.20, 2.3), (0.22, 2.62), (0.27, 2.8)], 0.045, -0.85, -0.15, 13),
                     (&[(0.30, 0.0), (0.38, 0.03), (0.60, 0.34), (0.60, 0.62), (0.42, 0.92), (0.32, 1.0), (0.34, 1.1)], 0.04, 0.5, 0.15, 14),
                     (&[(0.44, 0.0), (0.52, 0.03), (0.86, 0.55), (0.92, 1.05), (0.70, 1.6), (0.38, 1.86), (0.34, 2.0), (0.42, 2.12)], 0.05, 2.0, -0.15, 15),
                     (&[(0.22, 0.0), (0.27, 0.03), (0.30, 0.4), (0.33, 0.78), (0.34, 0.8)], 0.035, 3.4, 0.25, 10),
@@ -307,8 +307,11 @@ impl Scene {
                     let body = 1.32 - 0.17 * (-(th * th) * 14.0).ex() - deep + crest;
                     put((r - body) * 0.62, 20);
                     if th > 0.1 && th < 2.2 {
-                        let kk = (k.round() + 13.0) * 7.0 + (along + th * 1.32 * 3.0).round();
-                        put(spines(V(side, along, r - body - 0.005), 0.21 * smooth(0.02, 0.5, th).max(0.45), h3(kk as i32, 3, 1)) * 0.75, 21);
+                        // this tuft and the next one along the rib, whose spines reach over here
+                        let row = ((th * 1.32 - along) / 0.135).round();
+                        for (t, r0) in [(along, row), (along - 0.27f32.copysign(along), row + 2.0f32.copysign(along))] {
+                            put(spines(V(side, t, r - body - 0.005), 0.2 * smooth(0.02, 0.5, th).max(0.45), h3(k.round() as i32 + 13, r0 as i32, 1)) * 0.75, 21);
+                        }
                     }
                     if across < 0.24 && q.1 > 0.8 { put(len(V(q.0 * 1.0, (q.1 - 1.12) * 1.8, q.2)) - 0.17 - 0.03 * noise(q * 40.0), 22) }
                 }
@@ -434,14 +437,14 @@ impl Scene {
     }
     fn trace(&self, o: V, d: V, far: f32) -> Option<(f32, u32)> {
         let mut t = 0.0;
-        for _ in 0..260 {
+        for _ in 0..420 {
             let (x, m) = self.map(o + d * t);
             if x < 0.0004 + t * 0.00003 { return Some((t, m)) }
             t += x;
             if t > far { return None }
         }
         let (x, m) = self.map(o + d * t);
-        if x < 0.02 { Some((t, m)) } else { None }
+        if x < 0.002 { Some((t, m)) } else { None }
     }
     /// does the sun come through the window at this place?
     fn window(&self, p: V, d: V) -> bool {
@@ -574,6 +577,7 @@ fn main() {
     let floor = V(0.02, 0.02, 0.02);
     let div = |a: V, b: V| V(a.0 / b.0, a.1 / b.1, a.2 / b.2);
     let mut cur: Vec<V> = (0..w * h).map(|i| div(img[i], aov[i].1 + floor)).collect();
+    drop(img);
     let passes = if spp >= 400 { 3 } else { 4 };
     for pass in 0..passes {
         let step = 1i32 << pass;

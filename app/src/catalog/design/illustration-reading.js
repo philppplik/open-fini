@@ -57,7 +57,7 @@ export function build({ lang }) {
   const stars = k.group(sky, "Stars");
   for (let i = 0; i < 46; i++) {
     const [x, y] = [40 + rand() * (W - 80), 40 + rand() * 1080];
-    if (Math.hypot(x - 1216, y - 400) < 260) continue;
+    if (Math.hypot(x - 1216, y - 400) < 260 || (x < 850 && y < 640)) continue;
     k.circle(stars, `Star ${i + 1}`, x, y, 1.6 + rand() * 2.8, C.paper, { opacity: 0.45 + rand() * 0.5 });
   }
   const moon = k.group(sky, "Moon");
@@ -87,7 +87,7 @@ export function build({ lang }) {
   k.path(chimney, "Chimney in shade", "M1040 706H1066V980H1040Z", C.dark);
   k.path(chimney, "Snow cap", "M974 712C974 690 990 688 1000 690C1012 676 1036 680 1044 690C1066 684 1078 696 1078 712Z", C.snow);
   const wall = k.group(house, "Walls");
-  k.path(wall, "Front wall", "M470 1080L800 760L1130 1080V1440H470Z", C.wood);
+  k.path(wall, "Front wall", "M470 1000L800 700L1130 1000V1440H470Z", C.wood);
   for (let i = 0; i < 8; i++) k.path(wall, `Board ${i + 1}`, `M470 ${1096 + i * 44}H1130`, null, { stroke: line(C.dark, 4, { cap: "butt" }) });
   // the book: cover, pages, cover; the spine is the ridge
   const book = k.group(house, "Roof: an open book");
@@ -109,8 +109,8 @@ export function build({ lang }) {
   const room = k.group(win, "Reader");
   k.path(room, "Shelf", "M664 1040H748V1052H664Z", C.wood);
   [[668, 38, C.cover], [680, 46, C.dusk], [692, 34, C.wood], [704, 44, "#a32f27"], [718, 40, C.haze]].forEach(([x, h, c], i) => k.path(room, `Book ${i + 1}`, `M${x} ${1040 - h}H${x + 10}V1040H${x}Z`, c));
-  k.path(room, "Lamp", "M866 1016L894 958H920L948 1016Z", C.cover);
-  k.path(room, "Lamp stand", "M907 1016V1290", null, { stroke: line(C.dark, 6) });
+  k.path(room, "Lamp", "M836 1016L864 958H890L918 1016Z", C.cover);
+  k.path(room, "Lamp stand", "M877 1016V1290", null, { stroke: line(C.dark, 6) });
   k.path(room, "Armchair", "M700 1296V1172C700 1118 734 1096 768 1100C800 1104 814 1130 814 1164V1208H882C906 1208 912 1226 912 1244V1296Z", C.haze);
   k.path(room, "Body", "M744 1290C738 1220 748 1168 786 1156C826 1150 840 1180 842 1216L890 1226C908 1230 910 1252 890 1254L846 1256V1290Z", C.dark);
   k.circle(room, "Head", 800, 1118, 32, "#e7a27a");
@@ -138,7 +138,11 @@ export function build({ lang }) {
   fir(k, front, 1470, 1880, 470, "#0b1f28", "#17404a");
   k.path(front, "Snow in front", "M0 1866C260 1812 460 1850 700 1900C1000 1960 1290 1916 1600 1850V2000H0Z", C.snow);
   const flakes = k.group(front, "Falling snow");
-  for (let i = 0; i < 90; i++) k.circle(flakes, `Flake ${i + 1}`, rand() * W, rand() * 1900, 2.5 + rand() ** 3 * 9, "#ffffff", { opacity: 0.55 + rand() * 0.4 });
+  for (let i = 0; i < 90; i++) {
+    const [x, y, r, o] = [rand() * W, rand() * 1900, 2.5 + rand() ** 3 * 9, 0.55 + rand() * 0.4];
+    if ((x < 850 && y < 640) || Math.hypot(x - 1216, y - 400) < 150) continue; // not on the words, not on the moon
+    k.circle(flakes, `Flake ${i + 1}`, x, y, r, "#ffffff", { opacity: o });
+  }
 
   // the words
   const words = k.group(p, "Words (hide for the picture alone)");

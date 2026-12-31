@@ -7,7 +7,7 @@ import { svgDToPath, transformPath } from "../../engine/vector/path.js";
 export const SERIF = "Domitian";
 export const SANS = "Inter";
 /** Where the first baseline of a line of text sits below the top of its frame, for a font size of 1. */
-const RISE = { [SERIF]: 0.226, [SANS]: 0.3638 };
+const RISE = { [SERIF]: 0.322, [SANS]: 0.3638 };
 
 export const paint = (c, alpha = 1) => (typeof c === "string" ? solid(c, alpha) : c || null);
 export const line = (color, width, more = {}) => ({ fill: paint(color), width, align: "center", cap: "round", join: "round", miterLimit: 4, dash: null, dashOffset: 0, ...more });

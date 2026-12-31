@@ -12,7 +12,7 @@ function sign(k, parent, name, x, y, h, { door = C.night, loaf = C.butter, cut =
   const Y = (v) => (y + v * s).toFixed(2);
   const r = (v) => (v * s).toFixed(2);
   k.path(g, "Door", `M${X(0)} ${Y(100)}A${r(100)} ${r(100)} 0 0 1 ${X(200)} ${Y(100)}V${Y(300)}H${X(0)}Z`, door);
-  const [cx, base, R] = [100, 262, rays ? 66 : 76];
+  const [cx, base, R] = [100, 262, rays ? 60 : 76];
   k.path(g, "Loaf", `M${X(cx - R)} ${Y(base)}A${r(R)} ${r(R)} 0 0 1 ${X(cx + R)} ${Y(base)}Z`, loaf);
   // three cuts of the baker's knife
   const w = rays ? 9 : 13;
@@ -25,7 +25,7 @@ function sign(k, parent, name, x, y, h, { door = C.night, loaf = C.butter, cut =
     for (let i = 0; i < 5; i++) {
       const a = ((-150 + i * 30) * Math.PI) / 180;
       const [c, v] = [Math.cos(a), Math.sin(a)];
-      k.path(g, `Ray ${i + 1}`, `M${X(cx + c * 84)} ${Y(base + v * 84)}L${X(cx + c * (i === 2 ? 122 : 110))} ${Y(base + v * (i === 2 ? 122 : 110))}`, null, { stroke: line(loaf, 9 * s) });
+      k.path(g, `Ray ${i + 1}`, `M${X(cx + c * 76)} ${Y(base + v * 76)}L${X(cx + c * (i === 2 ? 118 : 98))} ${Y(base + v * (i === 2 ? 118 : 98))}`, null, { stroke: line(loaf, 9 * s) });
     }
   return g;
 }
@@ -51,11 +51,11 @@ export function build({ lang }) {
   // 1 main logo
   let g = k.group(main, "Logo");
   sign(k, g, "Sign", 392, 290, 420);
-  words(k, g, 740, 462, 232, C.night, { w: 640 });
-  small(k, g, "Line below", 748, 700, 640, bread, { size: 27, weight: 600, track: 128, color: C.crust });
+  words(k, g, 740, 440, 222, C.night, { w: 660 });
+  small(k, g, "Line below", 748, 710, 640, bread, { size: 27, weight: 600, track: 128, color: C.crust });
 
   // 2 the sign alone, cut by the edge like a poster
-  sign(k, big, "Sign", 340, 95, 1380, { door: C.night, loaf: C.butter });
+  sign(k, big, "Sign", 340, -345, 1380, { door: C.night, loaf: C.butter });
 
   // 3 stacked
   g = k.group(dark, "Logo stacked");
@@ -65,8 +65,8 @@ export function build({ lang }) {
 
   // 4 one line for signs and letterheads
   g = k.group(wide, "Logo in one line");
-  sign(k, g, "Sign", 268, 393, 214, { rays: false });
-  words(k, g, 456, 588, 218, C.night, { w: 1010, one: true });
+  sign(k, g, "Sign", 226, 393, 214, { rays: false });
+  words(k, g, 414, 600, 218, C.night, { w: 1160, one: true });
 
   // 5 one color: black on white, white on black
   k.rect(mono, "Dark half", 800, 0, 800, H, "#000000");
@@ -95,7 +95,7 @@ export function build({ lang }) {
   k.path(g, "Border", arch(0), null, { stroke: line(C.night, 10, { join: "miter" }) });
   k.path(g, "Inner border", arch(24), null, { stroke: line(C.night, 3, { join: "miter" }) });
   sign(k, g, "Sign", 720, 178, 240, { door: C.night, loaf: C.butter });
-  words(k, g, 580, 556, 104, C.night, { align: "center", w: 440, one: true });
+  words(k, g, 580, 556, 86, C.night, { align: "center", w: 440, one: true });
   k.path(g, "Rule above", "M620 596H980", null, { stroke: line(C.night, 3, { cap: "butt" }) });
   small(k, g, "Product", 580, 668, 440, L("Rye & Caraway", "Roggen & Kümmel"), { font: SERIF, italic: true, size: 50, align: "center", color: C.night });
   small(k, g, "Details", 580, 730, 440, L("SOURDOUGH · 750 G", "SAUERTEIG · 750 G"), { size: 21, weight: 600, track: 100, align: "center", color: C.night });
