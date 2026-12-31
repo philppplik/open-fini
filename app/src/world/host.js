@@ -15,6 +15,7 @@ import { t } from "../i18n/index.js";
 import { Doc } from "../core/doc.js";
 import { OfficeProject } from "../core/office.js";
 import { starterModel } from "./template.js";
+import { WORLD_TEMPLATES } from "./templates/index.js";
 import { mountWorld, clearWorldPanels } from "./workspace.js";
 import { registerWorldCommands } from "../commands/world.js";
 import { fillWorldMenus } from "./menus.js";
@@ -40,10 +41,11 @@ export function newWorld(app, { starter = "studio", title = "" } = {}) {
 }
 
 /** Opens a new copy of the Aurora Isle template through its camera, with light and materials. */
-export async function newIsle(app) {
+export async function newIsle(app, { wanted = () => true } = {}) {
   const name = t("Aurora Isle");
   // one to five seconds of work: in a worker, so the app stays usable
   const model = await activity.run({ label: t("Building the island…") }, () => runJob("world.isle", { title: name, created: new Date().toISOString() }));
+  if (!wanted()) return null; // the person changed their mind while it was built
   return openModel(app, model, name, { shading: "rendered", cameraView: true });
 }
 
@@ -96,7 +98,7 @@ function startScreen(app) {
     h(
       "div.of-world-start__grid",
       card("box", t("Studio scene"), t("Ground, camera, three lights and a box to start from."), () => newWorld(app, { starter: "studio" }), "studio"),
-      card("tree", t("Aurora Isle"), t("A small island at dusk, with moving water, light and a camera flight. Look around, then take it apart."), (e) => openIsle(app, e.currentTarget), "aurora-isle"),
+      ...WORLD_TEMPLATES.map((x) => card(x.icon, t(x.label), t(x.description), (e) => openIsle(app, e.currentTarget), x.id)),
       card("file-earmark", t("Empty scene"), t("A camera and a light."), () => newWorld(app, { starter: "empty" }), "empty"),
       card("folder2-open", t("Open a 3D model"), t("GLB, glTF, OBJ, STL or PLY."), () => chooseModel(app), "model"),
     ),

@@ -35,3 +35,11 @@ describe("recents", () => {
     assert.equal(visibleRecents([1, 2, 3, 4, 5, 6, 7, 8].map((n) => e(`n${n}`)), true, 6).length, 6);
   });
 });
+
+it("an entry holds only plain values, whatever a file or a stored list says", async () => {
+  const { cleanRecent } = await import("../../app/src/core/recents.js");
+  const markup = { innerHTML: "<b>x</b>" };
+  assert.deepEqual(cleanRecent({ id: "a", name: markup, path: markup, kind: markup, time: "x", size: null, isDir: 1, extra: 1 }), { id: "a", name: "Untitled", time: 0, size: 0 });
+  assert.deepEqual(cleanRecent({ id: "a", name: "<b>x</b>.ofini", path: "C:/x", pin: true, time: 5, size: 6 }), { id: "a", name: "<b>x</b>.ofini", path: "C:/x", pin: true, time: 5, size: 6 });
+  for (const bad of [null, "x", { name: "x" }, { id: markup, name: "x" }]) assert.equal(cleanRecent(bad), null);
+});

@@ -90,6 +90,7 @@ export function registerCollabCommands(app) {
       const m = /^#join=(.+)$/.exec(location.hash || "");
       if (!m) return;
       history.replaceState(null, "", location.pathname + location.search); // keep the secret out of the address bar
+      app.openedByLink = true; // no welcome window in front of it (boot.js)
       const code = decodeURIComponent(m[1]);
       setTimeout(() => rt().then((r) => r.openJoin(app, code)), delay);
     } catch {

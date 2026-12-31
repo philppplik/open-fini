@@ -4,6 +4,9 @@
 import { N_, t } from "../i18n/index.js";
 import { SETTINGS, PORTABLE_KEYS, getSettingDef, validateSetting, FORBIDDEN_KEY, migrateSurfacePrefs } from "./schema.js";
 
+/** Settings of earlier versions that are gone on purpose: a file that still has them is fine. */
+const RETIRED = new Set(["launchScreen"]);
+
 export const PROFILE_FORMAT = "openfini-profile";
 export const PROFILE_VERSION = 1;
 export const MAX_PROFILE_BYTES = 512 * 1024;
@@ -57,7 +60,7 @@ export function validateProfile(input) {
     }
     if (!getSettingDef(k)) {
       if (FORBIDDEN_KEY.test(k)) errors.push(`“${k.slice(0, 40)}” looks like a secret or a protected setting. Profiles never carry those.`);
-      else warnings.push(`Unknown setting “${k.slice(0, 40)}” ignored.`);
+      else if (!RETIRED.has(k)) warnings.push(`Unknown setting “${k.slice(0, 40)}” ignored.`);
       continue;
     }
     const r = validateSetting(k, s[k], { by: "profile" });

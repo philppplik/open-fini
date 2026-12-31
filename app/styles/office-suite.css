@@ -23,7 +23,6 @@
 .of-suite__missing { max-width: 520px; margin: 12vh auto; padding: 24px; text-align: center; color: var(--of-text-dim); }
 .of-suite__missing h2 { color: var(--of-text); font-size: 18px; }
 /* the launcher replaces the global welcome screen inside the Office studio */
-.of-layout[data-studio="office"].no-doc .of-welcome { display: none; }
 
 /* ---- launcher */
 .of-launch { position: absolute; inset: 0; overflow: auto; background: var(--of-bg-app); }

@@ -81,7 +81,10 @@ export async function installOpenWith(app) {
     reading = phase === "start" ? activity.begin({ label: count === 1 && names?.[0] ? t("Reading “{name}”…", { name: names[0] }) : t("Reading {n, plural, one {# file} other {# files}}…", { n: count }) }) : null;
   };
   window.addEventListener("openfini:open-progress", onProgress);
-  const unsubscribe = await platform.onOpenFiles?.((files) => routeOpenedFiles(app, files));
+  // start-up asks whether files came with it, and waits until they are open (boot.js ▸ welcomeAtStart)
+  let received = null;
+  app.openingFiles = async () => (await received, !!received);
+  const unsubscribe = await platform.onOpenFiles?.((files) => (received = Promise.allSettled([received, routeOpenedFiles(app, files)])));
   return () => {
     window.removeEventListener("openfini:open-progress", onProgress);
     unsubscribe?.();

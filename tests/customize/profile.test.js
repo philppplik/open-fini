@@ -188,3 +188,10 @@ test("Code-preview and LaTeX settings are in the schema; network-facing ones sta
   assert.ok(!d.some((x) => x.key === "codePreviewLan"));
   assert.equal(describeSettings({}, { codePreviewLan: false }, { keys: ["codePreviewLan"] })[0].userOnly, true);
 });
+
+test("a file that still has the switch of the launch screen (up to 1.4.0-beta.5) is imported without a word", () => {
+  const file = buildProfile({});
+  file.settings.launchScreen = false;
+  const r = validateProfile(file);
+  assert.deepEqual([r.ok, r.errors, r.warnings.filter((w) => /launchScreen/.test(w)), "launchScreen" in r.profile.settings], [true, [], [], false]);
+});

@@ -43,7 +43,7 @@ Nodes compile into a **display list** of paths, images, text runs and groups, ca
 
 ## Studios and the registry
 
-`app/src/studios/registry.js` is the single list of studios; one `registerStudio({...})` call defines id, label, icon, workspace and tools, and derives the header, the *More* menu, the Studio menu, `studio.<id>` commands, welcome cards and `Alt+N` shortcuts.
+`app/src/studios/registry.js` is the single list of studios; one `registerStudio({...})` call defines id, label, icon, workspace and tools, and derives the header, the *More* menu, the Studio menu, `studio.<id>` commands, the filters of the welcome window and `Alt+N` shortcuts.
 
 ## Vibe
 

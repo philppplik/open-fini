@@ -29,7 +29,7 @@ the Pixel studio; going back to the website's tab switches to the Code studio, g
   assistant's tool list follows the tab's studio (`app.docStudio(doc)`). In every other studio the Vibe panel sees the
   studio the tab brought back.
 - **Closing tabs:** closing the last tab of a studio activates the neighboring tab and its studio; closing the very
-  last tab keeps the current studio for the start page.
+  last tab keeps the current studio for what comes next.
 - **Session restore and pop-out windows** keep the memory: it is part of the autosaved session and travels with a
   document moved to another window (each window has its own tabs).
 - *Save All* and quitting with unsaved documents visit the tabs without switching studios.
@@ -42,7 +42,7 @@ tabs then never change the studio. Code: `app/src/core/tab-studio.js` (pure, tes
 
 **Blank documents.** *File ▸ New Blank* and the command palette (`Blank Vector`, `Blank Pixel`, `Blank Layout`, `Blank Code`, `Blank Vibe`, `Blank Scene`, `Blank Document`, `Blank Spreadsheet`, `Blank Presentation`, `Blank Whiteboard`) create a truly empty document with no starter content: one empty page, slide, sheet or board, a Code project with one empty `index.html`, an empty Vibe chat. A studio registered later can provide `newBlank(app)` in its definition (`app/src/commands/new-blank.js`).
 
-While no document is open (the start page) the menubar shows only File, View, Studio and Help; the studio menus appear when a document opens. The set is the `MINIMAL_MENUS` constant in `app/src/ui/menubar-select.js`.
+While no document is open the menubar shows only File, View, Studio and Help; the studio menus appear when a document opens. The set is the `MINIMAL_MENUS` constant in `app/src/ui/menubar-select.js`.
 
 | Action | Shortcut |
 | --- | --- |
@@ -402,7 +402,7 @@ OpenFini and falls back to plain text elsewhere. `Esc` leaves text editing.
 The studios are defined in `app/src/studios/registry.js`. A new studio is one call:
 `registerStudio({ id, label, icon, blurb, order, workspace?, document?, newDocument?, tools?, top?, bottom? })`
 (`systemIcon` uses a Shoelace icon instead of an `assets/icons` glyph). The header, More menu, Studio menu, `studio.<id>`
-commands, welcome cards, New document dialog and Alt+N shortcuts are all derived from it.
+commands, the filters of the [welcome window](welcome-window.md) and Alt+N shortcuts are all derived from it.
 
 The Canvas panel of the Vibe Studio needs a picture of its documents: add a view in `ui/vibe/canvas-views.js`.
 

@@ -18,6 +18,7 @@ import { withCustomization, resetButton, sectionResetButton } from "./customize/
 import { studiosSettings } from "./studio-settings.js";
 import { groupSections, settingsPages, resolvePage, searchIndex, searchSettings } from "./settings-nav.js";
 import { t, detected } from "../i18n/index.js";
+import { usableKinds } from "../catalog/kinds.js";
 import { LOCALES, localeInfo } from "../i18n/locales.js";
 
 // Schema texts are English source strings (extracted by scripts/i18n-extract.mjs, see IMPLICIT there) and are translated
@@ -42,9 +43,11 @@ export function settingsSections(app) {
           title: "Start-up",
           items: [
             sw("restoreSession", "Restore my last session", "Reopen the documents you had open when you quit, from the copy autosaved on this device."),
-            sw("launchScreen", "Show launch screen", "Shows the OpenFini card with a progress bar while the app starts. Off: the window appears right away and fills in as it loads. Takes effect at the next start."),
-            sw("showRecent", "Show recent files on the start page", "Lists the files you opened or saved lately. They are only a shortcut list; nothing leaves this device."),
+            sw("showWelcome", "Show the welcome window at start", "It appears when nothing is restored and no file was opened. You can always open it from the OpenFini menu."),
+            { type: "select", key: "emptyStart", label: "When nothing is open", hint: "What you see at start instead of the welcome window.", when: () => app.prefs.showWelcome === false, options: () => [{ value: "", label: t("Empty workspace") }, ...usableKinds(app.prefs).filter((k) => k.id !== "vibe").map((k) => ({ value: k.id, label: t("Empty {kind}", { kind: t(k.short) }) }))] },
+            sw("showRecent", "Show recent files", "Lists the files you opened or saved lately. They are only a shortcut list; nothing leaves this device."),
             num("recentLimit", "Number of recent files to remember", 0, 50, 1, "", "0 turns the list off and removes the stored copies. Lowering it trims the list now."),
+            sw("recentPictures", "Small pictures of recent files", "OpenFini draws them on this device from what you open and save. They show what is in your files, stay on this device, and are encrypted while the app lock is on. Off: the stored pictures are deleted."),
             { type: "language" },
             { type: "segmented", key: "sheetLanguage", label: "Number and function language", hint: "How spreadsheets write numbers, dates and functions: 3.5 and =SUM(A1,B1) or 3,5 and =SUMME(A1;B1). Files are the same either way.", options: [{ value: "auto", label: "Automatic: like the app", text: "Automatic" }, { value: "en", label: "English", text: "English" }, { value: "de", label: "German", text: "German" }] },
           ],
@@ -435,6 +438,11 @@ function control(app, item, rerender) {
     }
     case "segmented":
       return segmented(item.options.map((o) => ({ ...o, label: tr(o.label), text: tr(o.text) })), get(), (v) => { set(v); rerender(); }).el;
+    case "select": {
+      const sel = h("select", { "aria-label": tr(item.label) }, item.options().map((o) => h("option", { value: o.value, selected: o.value === (get() ?? "") }, o.label)));
+      sel.addEventListener("change", () => set(sel.value));
+      return sel;
+    }
     case "text": {
       const inp = h("sl-input", { size: "small", value: String(get() ?? ""), placeholder: tr(item.placeholder) || "", type: item.inputType || "text", "aria-label": tr(item.label) });
       inp.addEventListener("sl-change", () => set(inp.value.trim()));

@@ -249,7 +249,7 @@ export function newOfficeDocumentDialog(app) {
   });
   other.addEventListener("click", () => {
     close();
-    import("../dialogs.js").then((m) => m.newDocumentDialog(app, { studio: "vector" }));
+    app.run("file.welcome", { page: "new", kind: "drawing" });
   });
 }
 

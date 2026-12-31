@@ -1,5 +1,5 @@
 // Tour definitions (pure data). `target` is a CSS selector for the real UI the coach mark points at.
-// `when`: "doc" = only when a document is open, "nodoc" = only on the start page. Steps whose target is not on screen
+// `when`: "doc" = only when a document is open, "nodoc" = only while nothing is open. Steps whose target is not on screen
 // are skipped. tests/ui/tour-steps.test.js checks the structure; the selectors are verified in the browser.
 
 export const PLACEMENTS = ["top", "bottom", "left", "right", "center"];
@@ -10,7 +10,7 @@ export const TOURS = {
     steps: [
       { id: "brand", target: ".of-brand", placement: "bottom", title: "Welcome to OpenFini", body: "A lightweight creative suite that runs on your device. This one-minute tour shows where things are. Use the arrow keys to move and Esc to leave." },
       { id: "studios", target: ".of-studios", placement: "bottom", title: "A studio for every kind of work", body: "Here you have {studios}. Each one brings its own tools and panels. Alt+1, Alt+2 and so on open them in the order you see here; More holds the rest." },
-      { id: "start", target: ".of-welcome__cards", placement: "top", when: "nodoc", title: "Start something", body: "Pick a studio to create a document, press Ctrl+O to open a file, or drop an image or SVG anywhere on the window." },
+      { id: "start", target: ".of-bare div", placement: "top", when: "nodoc", title: "Start something", body: "The welcome window has templates, empty documents and your recent files. The OpenFini menu above opens it at any time. You can also drop a file anywhere on the window." },
       { id: "toolbox", target: ".of-toolbox", placement: "right", when: "doc", title: "Tools", body: "Pick a tool here, or press its letter. A small triangle marks a group of related tools: press and hold, or right-click, to see them." },
       { id: "canvas", target: ".of-canvasarea", placement: "center", when: "doc", title: "The canvas", body: "Scroll to pan, Ctrl+scroll to zoom, hold Space to drag. Right-click an object for a menu of what you can do with it." },
       { id: "panels", target: ".of-dock", placement: "left", when: "doc", title: "Panels", body: "Layers, color, history and more for the studio you are in. The tabs at the top of each area switch panels." },

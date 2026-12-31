@@ -200,6 +200,16 @@ export const platform = {
     return (await readPath(path)).bytes;
   },
 
+  /** true, false, or null when this place may not be looked at. */
+  async fileExists(path) {
+    try {
+      await api().fs.stat(path);
+      return true;
+    } catch (err) {
+      return /os error (2|3)\b|not found|no such file/i.test(String(err?.message || err)) ? false : null;
+    }
+  },
+
   /** Files below a folder as { path, size } (no contents; dot folders skipped, symbolic links not followed). */
   async listFiles(root, { maxDepth = 4, maxFiles = 20000 } = {}) {
     const { fs } = api();

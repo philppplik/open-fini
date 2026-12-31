@@ -63,6 +63,7 @@ ofini completion powershell | Out-String | Invoke-Expression   # $PROFILE
 | `ofini extract <file> --assets\|--text\|--json` | Writes embedded pictures, pixel layers, media and website files to a folder; prints the text; prints `document.json` |
 | `ofini ls <file>` | Lists the parts inside a project file (size, CRC-32, what each part is) |
 | `ofini new <kind> <file>` | Creates an empty project from the app's templates (`--template`, `--size`, `--pages`, `--title`, `--list`) |
+| `ofini templates [words\|id]` | Every template of every studio (`--for`, `--purpose`, `--kind`, `--json`); `ofini new <template id> <file>` makes a file from one ([templates.md](templates.md)) |
 | `ofini unpack <file> [folder]` | Unpacks a project into a folder (`--pretty` indents `document.json` for diffs in Git) |
 | `ofini pack <folder> [file]` | Packs such a folder into an `.ofini` file (the type marker first and stored) |
 | `ofini diff <a> <b>` | Structural comparison: title, kind, pages, layer counts, text stories, stored parts; exit code 1 when they differ |

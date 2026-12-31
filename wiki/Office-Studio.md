@@ -10,7 +10,7 @@ and Slides (*Import from Google…*: download a .docx/.xlsx/.pptx copy first; Op
 connection). The bar above the document switches between Home and the Office apps of this version.
 
 - **Open the studio:** the header's *More* menu, *Studio ▸ Office Studio*, or the command palette. Add it to the header in *Settings ▸ Studios* to get an `Alt` shortcut.
-- **New document:** *File ▸ New…* in the studio, the Office card on the welcome screen, or *Document* in the *Start in* row. Templates: blank, letter, report, resume; sizes A4, US Letter, US Legal, A5.
+- **New document:** *File ▸ New…* in the studio, or *New* and *Templates* in the welcome window. Templates: blank, letter, report, resume; sizes A4, US Letter, US Legal, A5.
 - **Open:** *File ▸ Open…*, drag and drop, or the operating system's *Open with* (`.docx`, `.odt` and `.rtf` are Open-with candidates, never the default). Inside the Office studio HTML, Markdown, text and CSV files open here too; elsewhere they open in the Code studio.
 - **Save:** *File ▸ Save* writes an `.ofini` (or, for opened text-like files, the same format, see [[Save in Original Format]]). To give someone a Word file use **Export** (header, *File ▸ Export…*, *Document ▸ Export As*).
 

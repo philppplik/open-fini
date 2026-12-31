@@ -16,7 +16,7 @@ import { platform } from "../platform/index.js";
 import { t } from "../i18n/index.js";
 import { h } from "../core/util.js";
 import { saveOfini, OFINI_MIME } from "../core/ofini.js";
-import { addRecent } from "../core/storage.js";
+import { noteRecent } from "../core/note-recent.js";
 import { canSaveAsSource, officeFidelityNotes, extOf, baseOf } from "../core/source-format.js";
 import { encodeText } from "../core/text-encoding.js";
 import { openDialog } from "../ui/dialogs.js";
@@ -118,7 +118,7 @@ function afterSourceWrite(app, doc, res, { bytes, text }) {
   doc.written();
   app.emit("saved");
   app.emit("docchange", {});
-  addRecent({ name: s.name, bytes, path: res.path }).then((r) => app.emit("recents", r)).catch(() => {});
+  noteRecent(app, doc, { name: s.name, bytes, path: res.path });
 }
 
 async function writeSource(app, doc, decision, forceDialog) {

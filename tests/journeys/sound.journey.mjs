@@ -162,10 +162,11 @@ export const journeys = [
       await j.eval(fakeDisk);
       await j.eval(() => window.openfini.setStudio("sound"));
       await j.key("Mod+N");
-      await j.until(() => document.querySelectorAll("sl-dialog[open] .of-sound-start__card").length === 3, "New asks what it shall be");
+      await j.until(() => document.querySelector('.of-wl__sub .is-on[data-sub="sound"]'), "New is at Sound");
       await j.shot("new");
-      await j.click('sl-dialog[open] [data-start="beat"]');
-      await j.until(() => document.querySelectorAll(".of-pad").length === 16 && !document.querySelector("sl-dialog"), "the beat");
+      await j.click(".of-wl__nav [data-page=templates]");
+      await j.click('.of-wl [data-template="sound-beat"]');
+      await j.until(() => document.querySelectorAll(".of-pad").length === 16 && !document.querySelector(".of-wl"), "the beat");
       await j.click(".of-sound-transport__play");
       await j.until(() => window.openfini.soundUI.runtime.meters().master.peak[0] > -40, "sound");
       j.equal(await j.eval(() => [window.openfini.soundUI.runtime.kind === "silent", !!document.querySelector(".of-sound-transport__note")]), [false, false], "no note about missing sound");

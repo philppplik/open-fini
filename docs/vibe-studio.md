@@ -544,7 +544,8 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
 - **Git and publishing**: `git_init`, `git_status`, `git_diff`, `git_log`, `git_commit`, `git_branch`, `git_checkout`, `git_restore`,
   `git_push`, `git_pull`, `list_publish_targets`, `add_publish_target`, `preflight_site`, `publish_site` (pushes and publishing ask for
   approval; tokens are never shared with the assistant; see [git-and-publishing.md](git-and-publishing.md)).
-- **Frameworks, libraries and documents**: `list_templates`, `list_libraries`, `search_packages` and `add_library` (network, ask first), `render_markdown`, `convert_latex_preview`, `create_markdown_document`.
+- **Templates**: `list_templates` finds templates of every studio, `start_from` opens one ([templates.md](templates.md))
+- **Frameworks, libraries and documents**: `list_libraries`, `search_packages` and `add_library` (network, ask first), `render_markdown`, `convert_latex_preview`, `create_markdown_document`.
 - **Code and websites**: create a website from a template, read, write, edit, rename and delete files, page outline,
   element inspection and insertion, class-based style edits with breakpoints, page meta, problem check. View controls:
   `set_viewport` (pixel-exact width/height or a device preset), `get_viewport` (size, active breakpoint, markers; read-only),

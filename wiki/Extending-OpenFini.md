@@ -18,7 +18,7 @@ Give it an id, a label (English text is the i18n key), `run`, optionally `enable
 
 ## A studio
 
-One `registerStudio({ id, label, icon, blurb, order, workspace?, document?, newDocument?, tools?, top?, bottom? })` entry in `app/src/studios/registry.js` (see the file header for all fields). The header, *More* menu, Studio menu, `studio.<id>` commands, welcome cards, New Document dialog and `Alt+N` shortcuts are derived from it. Put heavy UI behind `import()`.
+One `registerStudio({ id, label, icon, blurb, order, workspace?, document?, newDocument?, tools?, top?, bottom? })` entry in `app/src/studios/registry.js` (see the file header for all fields). The header, *More* menu, Studio menu, `studio.<id>` commands, the filters of the welcome window and `Alt+N` shortcuts are derived from it. Put heavy UI behind `import()`.
 
 ## A canvas tool
 

@@ -4,6 +4,7 @@
 - [[Installation]]
 - [[Platform Support]]
 - [[Quick Start]]
+- [[Welcome Window]]
 - [[Concepts]]
 - [[FAQ]]
 - [[Glossary]]

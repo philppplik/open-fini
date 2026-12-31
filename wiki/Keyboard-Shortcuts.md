@@ -82,6 +82,7 @@ A tool key is a single letter pressed while the canvas has focus. Several tools 
 | Save | `Mod+S` |  | `file.save` |
 | Save All | `Mod+Alt+S` |  | `file.saveAll` |
 | Save As… | `Mod+Shift+S` |  | `file.saveAs` |
+| Welcome Window | `Mod+Alt+Home` |  | `file.welcome` |
 
 ### Windows
 

@@ -416,12 +416,13 @@ export async function build({
   // 6. Service worker --------------------------------------------------------------
   const swPath = join(out, "sw.js");
   const infoPath = join(out, "build-info.json");
-  // the drawing code of the Scene templates (one chunk per pack): like the large libraries, cached on first use
-  const onDemand = new Set(Object.entries(outputs).filter(([, o]) => /scene\/templates\/(?!index\.js|use\.js)[\w-]+\.js$/.test(o.entryPoint || "")).map(([f]) => toPosix(relative(out, f))));
+  // the drawing code of the Scene and design templates (one chunk per pack): like the large libraries, cached on first use
+  const onDemand = new Set(Object.entries(outputs).filter(([, o]) => /(scene\/templates\/(?!index\.js|use\.js)|catalog\/design\/(?!index\.js))[\w-]+\.js$/.test(o.entryPoint || "")).map(([f]) => toPosix(relative(out, f))));
   const precacheExcluded = (rel) =>
     rel === "sw.js" ||
     rel === "build-info.json" ||
     rel.startsWith("extensions/") || // bundled extensions are fetched on demand when the user installs one
+    rel.startsWith("assets/templates/") || // pictures and photos of the template catalog, cached when the welcome window shows them
     rel.startsWith("tools/") || // the one-file relay is fetched only when someone saves it
     /\.map$/.test(rel) ||
     onDemand.has(rel) ||

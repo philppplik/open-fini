@@ -11,6 +11,8 @@ const alpine = {
   description: "Interactive components with Alpine.js attributes: counter, to-do list and tabs. CSP-safe build.",
   category: "Framework",
   accent: "#2b6cb0",
+  for: ["websites"],
+  words: "webseite javascript framework",
   framework: true,
   libs: ["Alpine.js 3 CSP build (CDN)"],
   files: {
@@ -112,6 +114,8 @@ const htmx = {
   description: "HTML-over-the-wire interactions with hx-* attributes and an in-page mock server you can replace.",
   category: "Framework",
   accent: "#3366cc",
+  for: ["websites"],
+  words: "webseite javascript framework",
   framework: true,
   libs: ["htmx 2 (CDN)"],
   files: {
@@ -206,6 +210,8 @@ const vue = {
   description: "Vue 3 as ES modules with an import map. Components use render functions, so it also runs under strict CSPs.",
   category: "Framework",
   accent: "#42b883",
+  for: ["websites", "apps"],
+  words: "webseite javascript framework",
   framework: true,
   libs: ["Vue 3 runtime (CDN)"],
   files: {
@@ -308,6 +314,8 @@ const preact = {
   description: "Preact with hooks and JSX-like tagged templates (htm). 4 KB, no compiler.",
   category: "Framework",
   accent: "#673ab8",
+  for: ["websites", "apps"],
+  words: "webseite javascript framework",
   framework: true,
   libs: ["Preact + htm (CDN)"],
   files: {
@@ -382,6 +390,8 @@ const react = {
   description: "React 18 with hooks as ES modules from jsDelivr. Templates use htm, so there is no JSX compiler.",
   category: "Framework",
   accent: "#0ea5e9",
+  for: ["websites", "apps"],
+  words: "webseite javascript framework",
   framework: true,
   libs: ["React 18 + ReactDOM (CDN)", "htm"],
   files: {
@@ -461,6 +471,8 @@ const lit = {
   description: "Reusable custom elements with Lit: reactive properties, scoped styles and slots.",
   category: "Framework",
   accent: "#324fff",
+  for: ["websites", "apps"],
+  words: "webseite javascript framework bausteine",
   framework: true,
   libs: ["Lit 3 (CDN)"],
   files: {
@@ -544,6 +556,8 @@ const webcomponents = {
   description: "Dependency-free custom elements with Shadow DOM: a card, accessible tabs and a toggle.",
   category: "Framework",
   accent: "#e44d26",
+  for: ["websites", "apps"],
+  words: "webseite javascript bausteine elemente",
   framework: true,
   libs: [],
   files: {
@@ -688,6 +702,8 @@ const three = {
   description: "A 3D scene with lights and a rotating knot. Drag to rotate; honors reduced motion.",
   category: "Framework",
   accent: "#049ef4",
+  for: ["websites", "threed"],
+  words: "drei dimensional animation webgl raum",
   framework: true,
   libs: ["Three.js r170 (CDN)"],
   files: {

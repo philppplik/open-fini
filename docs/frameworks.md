@@ -170,5 +170,5 @@ contain NUL bytes are refused as binary. `.svg` keeps opening as a vector docume
 
 ## Vibe tools
 
-`list_templates`, `list_libraries`, `search_packages` (network, asks first), `add_library` (network, asks first),
+`list_templates` (all studios, `start_from` opens one), `list_libraries`, `search_packages` (network, asks first), `add_library` (network, asks first),
 `render_markdown`, `convert_latex_preview`, `create_markdown_document`. `create_website` accepts every template id.

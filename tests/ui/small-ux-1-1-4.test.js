@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 import { groupSections, NAV_GROUPS } from "../../app/src/ui/settings-nav.js";
 import { blankEntries, blankAction, OFFICE_BLANK } from "../../app/src/commands/new-blank.js";
 
-test("launch screen minimum time is three seconds", () => {
+test("the launch screen has only a short minimum time, and no switch", () => {
   const src = readFileSync(new URL("../../app/src/launch.js", import.meta.url), "utf8");
-  assert.match(src, /MIN_SHOWN_MS = 3000;/);
+  assert.match(src, /MIN_SHOWN_MS = 800;/);
+  assert.doesNotMatch(src, /prefs\.launchScreen/, "a stored false of an earlier version changes nothing");
 });
 
 test("settings sections are grouped under headings; unknown sections go to Advanced", () => {

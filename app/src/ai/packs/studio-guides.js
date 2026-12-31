@@ -91,7 +91,7 @@ read_table / read_chart for numbers, describe_page for overlaps, lint_design wit
 # Code studio guide
 
 ## Start
-1. list_files; if there is no project, create_website with the closest template (list_templates).
+1. list_files; if there is no project, start_from with the closest template (list_templates, kind code), or create_website for an empty one.
 2. read_file the files you will change (line numbers are 1-based).
 
 ## Tool order

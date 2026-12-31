@@ -164,7 +164,7 @@ Linux the frameless window adds *Minimize* and *Close window* and the header dra
 tab stop (arrows, Home/End); colors come from the `--of-*` tokens, so themes apply. Updates keep what you are typing
 (the chat composer, reply drafts, the start and join forms).
 
-*OpenFini > Collaborate…* also works on the welcome screen; creating a room with nothing open offers (in the main
+*OpenFini > Collaborate…* also works with nothing open; creating a room with nothing open offers (in the main
 window) to open a file, create a document or keep a chat-only room (`ui/collab/entry.js`).
 
 Code: `app/src/collab/remote-ui.js` (protocol, placement) and `remote-model.js` (the window's model), both tested in

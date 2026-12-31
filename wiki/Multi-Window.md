@@ -31,7 +31,7 @@ Pop-outs autosave to their own session key. If a pop-out closes without returnin
 
 ## Recent files
 
-The start page has **Clear recent** (confirm, then a 6-second Undo toast), and a remove button per entry. *File ▸ Open Recent* ends with **Clear Recent**. *Settings ▸ General* has *Show recent files on the start page* and *Number of recent files to remember* (0 to 50; 0 stores nothing). Recent entries and their stored copies are encrypted when the app lock is on.
+*Recent* in the welcome window has **Clear recent** (confirm, then a 6-second Undo toast), and a remove button per entry. *File ▸ Open Recent* ends with **Clear Recent**. *Settings ▸ General* has *Show recent files* and *Number of recent files to remember* (0 to 50; 0 stores nothing). *Small pictures of recent files* switches the pictures off. Recent entries, their pictures and stored copies are encrypted when the app lock is on.
 
 ## See also
 

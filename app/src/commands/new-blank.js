@@ -41,11 +41,9 @@ export function blankAction(s) {
   if (typeof s.newBlank === "function") return s.newBlank;
   if (s.document) {
     return async (app) => {
-      const { blankDocument } = await import("../ui/dialogs.js");
-      const doc = blankDocument(app, s.id);
-      app.setStudio(s.id);
-      app.openDoc(doc);
-      requestAnimationFrame(() => app.cv?.fitPage());
+      const [{ startEmpty, defaultSize }, { kindOfStudio }] = await Promise.all([import("../catalog/start.js"), import("../catalog/kinds.js")]);
+      const kind = kindOfStudio(s.id);
+      return startEmpty(app, kind.id, defaultSize(app.prefs, kind));
     };
   }
   if (s.id === "code") return (app) => import("../ui/code/start.js").then((m) => m.newEmptyWebsite(app));
