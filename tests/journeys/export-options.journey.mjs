@@ -233,9 +233,9 @@ async function setup(fontB64) {
 
 /**
  * Per option: [{ value, base?, only?, not?, check }]. `base`: settings on both sides; `check(a, b, X, f)` gets the file
- * without and with the change and returns true, or what is wrong.
+ * without and with the change, the readers, the format and the value, and returns true, or what is wrong.
  */
-const META = (key, value, where = (r) => r.text) => [{ value, check: `(a, b) => (${where})(b).includes(${JSON.stringify(value)}) && !(${where})(a).includes(${JSON.stringify(value)})` }];
+const META = (key, value, where = "(r) => r.text") => [{ value, check: `(a, b, X, f, v) => (${where})(b).includes(v) && !(${where})(a).includes(v)` }];
 const SAME = "X.diff(a, b) === 0";
 const CASES = {
   scope: [
@@ -371,7 +371,7 @@ export const journeys = [
                 if (st[key] !== value) return `cannot be chosen (${st[key]})`;
                 if (!X.O.visibleOptions(X.O.normalizeExportSettings(a, X.env()), X.env()).some((d) => d.key === key)) return "is not shown";
                 const [ra, rb] = [await X.read(a), await X.read(b)];
-                const ok = new Function("X", `return (${check})`)(X)(ra, rb, X, format);
+                const ok = new Function("X", `return (${check})`)(X)(ra, rb, X, format, value);
                 if (ok) return "";
                 const brief = (r) => JSON.stringify({ ...r, img: undefined, raw: undefined, text: String(r.text || "").slice(0, 200) }).slice(0, 600);
                 return `has no proven effect (difference ${X.diff(ra, rb)})\n      without ${brief(ra)}\n      with    ${brief(rb)}`;
