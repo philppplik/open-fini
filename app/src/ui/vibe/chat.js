@@ -17,6 +17,7 @@ import { markContext } from "../context-menu/index.js";
 import { registerVibeContext } from "./context.js";
 import { createMentions, layerChip } from "./composer-mentions.js";
 import { parseContextBlocks } from "./mentions.js";
+import * as prompts from "./prompt-store.js";
 import { sentAlong } from "./sent-along.js";
 import { messageToolbar } from "./message-actions.js";
 import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../../vibe/chat-ops.js";
@@ -696,15 +697,7 @@ export function createChat(vs) {
     }
   }
 
-  // prompt library: recent prompts (local), saved prompts with names, and per-studio templates
-  const SAVED_KEY = "of-vibe-saved-prompts";
-  const readSaved = () => {
-    try {
-      return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
-    } catch {
-      return [];
-    }
-  };
+  // prompt library: recent and saved prompts (prompt-store.js) and per-studio templates
   const TEMPLATES = [
     ["Vector", t("Design a clean logo for {name}: three variations with different color schemes.")],
     ["Pixel", t("Brighten the shadows, add warmth and a subtle vignette with adjustment layers.")],
@@ -714,31 +707,29 @@ export function createChat(vs) {
   ];
   function openLibrary(anchor) {
     const r = anchor.getBoundingClientRect();
-    const saved = readSaved();
-    const recent = mentions.recentPrompts().slice(0, 8);
+    const saved = prompts.savedPrompts();
+    const recent = prompts.recentPrompts().slice(0, 8);
+    const keep = vibeStore.settings.recentPrompts !== false;
     const put = (text) => {
       input.value = text;
       autosize();
       input.focus();
     };
     const items = [];
-    if (recent.length) items.push({ label: t("Recent prompts"), disabled: true }, ...recent.map((p) => ({ label: p.length > 60 ? `${p.slice(0, 60)}…` : p, icon: "clock-history", run: () => put(p) })), "-");
+    if (recent.length) items.push({ label: t("Recent prompts"), disabled: true }, ...recent.map((p) => ({ label: p.length > 60 ? `${p.slice(0, 60)}…` : p, icon: "clock-history", run: () => put(p) })), { label: t("Clear recent prompts"), icon: "trash3", run: () => prompts.clearRecentPrompts() });
+    items.push({ label: t("Remember recent prompts"), checked: keep, run: () => prompts.keepRecentPrompts(!keep) }, "-");
     if (saved.length) items.push({ label: t("Saved prompts"), disabled: true }, ...saved.map((p) => ({ label: p.name, icon: "bookmark-star", run: () => put(p.text) })), "-");
     items.push({ label: t("Templates"), disabled: true }, ...TEMPLATES.map(([s, p]) => ({ label: `${s}: ${p.slice(0, 50)}…`, icon: "lightbulb", run: () => put(p) })), "-");
     items.push({ label: t("Save the current prompt…"), icon: "bookmark-plus", disabled: !input.value.trim(), run: async () => {
+      const text = input.value.trim();
+      if (prompts.holdsSecret(text)) return app.toast(t("This prompt seems to hold a key or a password. Take it out, then save the prompt."), "warning", 5000);
       const { promptDialog } = await import("../dialogs.js");
-      const name = await promptDialog?.({ title: t("Save prompt"), label: t("Name"), value: input.value.trim().slice(0, 40) });
+      const name = await promptDialog?.({ title: t("Save prompt"), label: t("Name"), value: text.slice(0, 40) });
       if (!name) return;
-      const list = readSaved().filter((x) => x.name !== name);
-      list.unshift({ name, text: input.value.trim() });
-      try {
-        localStorage.setItem(SAVED_KEY, JSON.stringify(list.slice(0, 50)));
-        app.toast(t("Prompt saved."), "success", 1400);
-      } catch {
-        app.toast(t("Could not save the prompt in this browser."), "warning", 2400);
-      }
+      await prompts.savePrompt(name, text);
+      app.toast(t("Prompt saved."), "success", 1400);
     } });
-    if (saved.length) items.push({ label: t("Delete saved prompts…"), icon: "trash3", run: () => { try { localStorage.removeItem(SAVED_KEY); } catch { /* ignore */ } } });
+    if (saved.length) items.push({ label: t("Delete saved prompts…"), icon: "trash3", run: () => prompts.deleteSavedPrompts() });
     showContextMenu(app, r.left, Math.max(8, r.top - 12 - Math.min(480, items.length * 30)), items);
   }
 

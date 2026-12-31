@@ -16,6 +16,7 @@ const K = {
   memory: "vibe.memory",
   knowledge: "vibe.knowledge",
   skillStats: "vibe.skillStats",
+  prompts: "vibe.prompts", // { recent: [text], saved: [{ name, text }] } (ui/vibe/prompt-store.js)
 };
 
 export const DEFAULT_SETTINGS = () => ({
@@ -71,6 +72,7 @@ export const DEFAULT_SETTINGS = () => ({
   autoFixRounds: 3,
   autoFixTokens: 150000,
   agentDriver: null, // another coding agent (vibe/agent-driver.js); null = the built-in one
+  recentPrompts: true, // offer the last messages again in the composer (ui/vibe/prompt-store.js)
   memoryPerRequest: 8, // relevant memories sent per request (pinned ones come on top)
 });
 
@@ -97,6 +99,7 @@ class VibeStore extends Emitter {
   customTools = []; // { name, description, inputSchema, code, enabled }
   mcpServers = []; // { id, name, url, headers, enabled }
   memory = []; // records of vibe/memory.js ({ id, text, kind, scope, enabled, pinned, … }); old { id, text, time } rows are migrated on first use
+  prompts = { recent: [], saved: [] };
   skillStats = {}; // { [skillName]: { uses, last } }
   loaded = false;
   locked = false; // vault enabled and not yet unlocked this session
@@ -104,8 +107,9 @@ class VibeStore extends Emitter {
 
   async load() {
     if (this.loaded) return this;
-    const [settings, providers, secrets, chats, skills, tools, mcp, memory, skillStats] = await Promise.all([K.settings, K.providers, K.secrets, K.chats, K.skills, K.tools, K.mcp, K.memory, K.skillStats].map((k) => kvGet(k)));
+    const [settings, providers, secrets, chats, skills, tools, mcp, memory, skillStats, prompts] = await Promise.all([K.settings, K.providers, K.secrets, K.chats, K.skills, K.tools, K.mcp, K.memory, K.skillStats, K.prompts].map((k) => kvGet(k)));
     this.skillStats = skillStats || {};
+    this.prompts = { recent: [], saved: [], ...prompts };
     this.settings = { ...DEFAULT_SETTINGS(), ...migrateLimits(settings) };
     this.providers = providers || [];
     this.chats = chats || [];
@@ -195,6 +199,10 @@ class VibeStore extends Emitter {
   }
 
   // ---- collections
+  savePrompts(patch) {
+    Object.assign(this.prompts, patch);
+    return this.#save(K.prompts, this.prompts, "prompts");
+  }
   saveSkills(list) {
     this.skills = list;
     return this.#save(K.skills, list, "skills");
@@ -305,7 +313,8 @@ class VibeStore extends Emitter {
   async clearAll() {
     for (const k of Object.values(K)) if (typeof k === "string") await kvDelete(k);
     for (const c of this.chats) await kvDelete(K.chat(c.id));
-    Object.assign(this, { settings: DEFAULT_SETTINGS(), providers: [], secrets: {}, chats: [], skills: [], customTools: [], mcpServers: [], memory: [], skillStats: {}, locked: false, passphrase: null });
+    for (const k of ["recent", "saved"]) globalThis.localStorage?.removeItem(`of-vibe-${k}-prompts`); // up to 1.4.0-beta.5
+    Object.assign(this, { settings: DEFAULT_SETTINGS(), providers: [], secrets: {}, chats: [], skills: [], customTools: [], mcpServers: [], memory: [], skillStats: {}, prompts: { recent: [], saved: [] }, locked: false, passphrase: null });
     this.emit("change", "all");
   }
 }

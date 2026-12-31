@@ -358,9 +358,7 @@ impl Session {
                 ));
             }
             s.expect("STARTTLS", &[220], "Starting encryption")?;
-            let Conn::Plain(tcp) = s.io.into_inner() else {
-                return Err(NetError::Msg("unexpected TLS state".into()));
-            };
+            let tcp = netio::before_tls(s.io)?;
             s.io = BufReader::new(netio::tls(tcp, &s.host, trust)?);
             s.hello()?;
         }
@@ -582,5 +580,76 @@ mod tests {
         assert_eq!(dot_stuff("a\r\n.b\r\n"), "a\r\n..b\r\n.\r\n");
         assert_eq!(dot_stuff("x"), "x\r\n.\r\n");
         assert_eq!(wrapped_b64(&[0u8; 60]).split("\r\n").count(), 2);
+    }
+
+    use crate::netio::testkit::{Identity, Server, Setup};
+
+    fn sign_in(server: &Server, security: &str, pin: Option<String>) -> Result<String, String> {
+        let t = SmtpTarget {
+            // not spelled "localhost": for that a password may travel without encryption
+            host: "LocalHost".into(),
+            port: Some(server.port),
+            security: Some(security.into()),
+            user: Some("anna".into()),
+            password: Some("geheim".into()),
+            pinned_cert: pin,
+        };
+        netio::with_trust(t.pinned_cert.as_deref(), |trust| test(&t, trust))
+            .map_err(|e| e.to_string())
+    }
+
+    fn setups(id: Identity) -> [(&'static str, Setup); 2] {
+        let starttls = Setup::new(id);
+        let mut implicit = starttls.clone();
+        implicit.implicit = true;
+        [("starttls", starttls), ("tls", implicit)]
+    }
+
+    #[test]
+    fn a_refused_certificate_gets_no_password() {
+        let own = Identity::self_signed("localhost");
+        for (id, why) in [
+            (own.clone(), ""),
+            (Identity::issued("other.example", (-2, 30)), " name"),
+            (Identity::issued("localhost", (-30, -2)), " expired"),
+        ] {
+            let (fp, pin) = (id.fingerprint(), Some(own.fingerprint()));
+            for (security, setup) in setups(id.clone()) {
+                let server = Server::start(setup);
+                let want = Err(format!("UNTRUSTED_CERT:{fp}{why}"));
+                assert_eq!(sign_in(&server, security, None), want);
+                if fp != own.fingerprint() {
+                    let want = Err(format!("CERT_CHANGED:{fp}"));
+                    assert_eq!(sign_in(&server, security, pin.clone()), want);
+                }
+                server.assert_nothing_given_away();
+            }
+        }
+        for (security, setup) in setups(own.clone()) {
+            let server = Server::start(setup);
+            let said = sign_in(&server, security, Some(own.fingerprint()));
+            assert_eq!(said.as_deref(), Ok("Connected and signed in (encrypted)."));
+            assert!(server
+                .heard()
+                .iter()
+                .any(|l| l.starts_with("tls: AUTH PLAIN")));
+        }
+    }
+
+    #[test]
+    fn no_starttls_no_password() {
+        let mut setup = Setup::new(Identity::issued("localhost", (-2, 30)));
+        setup.plain_only = true;
+        let server = Server::start(setup.clone());
+        assert!(sign_in(&server, "starttls", None).is_err());
+        assert!(sign_in(&server, "tls", None).is_err());
+        assert!(sign_in(&server, "none", None).is_err());
+        server.assert_nothing_given_away();
+        setup.plain_only = false;
+        setup.early = "250 AUTH PLAIN\r\n";
+        let server = Server::start(setup);
+        let err = sign_in(&server, "starttls", None).unwrap_err();
+        assert!(err.contains("before the encryption"), "{err}");
+        server.assert_nothing_given_away();
     }
 }

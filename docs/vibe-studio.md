@@ -23,6 +23,8 @@ Composer extras: attach images and text files (paperclip), attach a picture of t
 (microphone, where the browser supports speech input), the prompt library (recent prompts, saved prompts, templates per
 studio), the per-chat **Tools** menu (switch tool groups off for this chat only), the model pill, the approval mode and
 the thinking effort. The assistant always knows which layers you have selected, so "make this bigger" works.
+Recent prompts can be cleared and switched off in the prompt library. A message that seems to hold a key or a password is not
+kept there. Both lists are stored with the chats: encrypted while the app lock is on, removed by *Delete AI data*.
 
 
 ### Start ideas

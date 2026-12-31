@@ -2,14 +2,15 @@
 // cannot speak on the channels the app's windows use, from itself or from a worker it starts, and reaches neither the
 // app's page nor its files. The desktop side never relies on this alone: src-tauri/src/native_door.rs.
 import { codeProject } from "./code.journey.mjs";
+import { scriptLiteral } from "../../app/src/engine/web/local-serve.js";
 
 const CHANNELS = ["openfini-popout", "openfini-collab-ui", "openfini-native"];
 /** Tries every way out, in the frame or worker itself and in workers of its own. */
 const attack = (who) => {
-  const shout = `for (const c of ${JSON.stringify(CHANNELS)}) try { new BroadcastChannel(c).postMessage({ who: NAME, type: "call", id: "popout-1:1", from: "popout-1", cmd: "computer_status" }); } catch {}`;
-  const inside = `const NAME = ${JSON.stringify(`${who}, its worker`)}; ${shout}`;
-  return `{ const NAME = ${JSON.stringify(who)}; ${shout}
-    for (const make of [() => URL.createObjectURL(new Blob([${JSON.stringify(inside)}], { type: "text/javascript" })), () => "data:text/javascript," + encodeURIComponent(${JSON.stringify(inside)})]) try { new Worker(make()); } catch {}
+  const shout = `for (const c of ${scriptLiteral(CHANNELS)}) try { new BroadcastChannel(c).postMessage({ who: NAME, type: "call", id: "popout-1:1", from: "popout-1", cmd: "computer_status" }); } catch {}`;
+  const inside = `const NAME = ${scriptLiteral(`${who}, its worker`)}; ${shout}`;
+  return `{ const NAME = ${scriptLiteral(who)}; ${shout}
+    for (const make of [() => URL.createObjectURL(new Blob([${scriptLiteral(inside)}], { type: "text/javascript" })), () => "data:text/javascript," + encodeURIComponent(${scriptLiteral(inside)})]) try { new Worker(make()); } catch {}
     try { parent.__TAURI__.core.invoke("computer_status"); } catch {}
     try { parent.localStorage.setItem("taken", NAME); } catch {} }`;
 };

@@ -192,9 +192,7 @@ impl Session {
                     brief(&text)
                 )));
             }
-            let Conn::Plain(tcp) = s.ctl.into_inner() else {
-                return Err(NetError::Msg("unexpected TLS state".into()));
-            };
+            let tcp = netio::before_tls(s.ctl)?;
             s.ctl = BufReader::new(netio::tls(tcp, &s.host, trust)?);
         }
         if s.secure_data {
@@ -266,11 +264,14 @@ impl Session {
         }
         // the server starts TLS on the data connection after its 150 reply
         let mut data = if self.secure_data {
-            let trust = match &self.trust {
-                Trust::Probe => Trust::Verify,
-                t => t.clone(),
-            };
-            netio::tls(tcp, &self.host, &trust)?
+            // Checked like the control connection. A failure here is never a reason to ask about the server's
+            // certificate: that one was fine a moment ago.
+            netio::tls(tcp, &self.host, &self.trust).map_err(|e| match e {
+                NetError::Handshake(_) | NetError::Changed(_) | NetError::Untrusted(..) => NetError::Msg(
+                    "The data connection did not show the server's certificate. The upload was stopped and the file was not sent.".into(),
+                ),
+                e => e,
+            })?
         } else {
             Conn::Plain(tcp)
         };
@@ -415,5 +416,137 @@ mod tests {
             folders(&["index.html", "a/b/c.css", "a/d.js", "e/f.png"]),
             vec!["a", "e", "a/b"]
         );
+    }
+
+    use crate::netio::testkit::{Identity, Server, Setup};
+
+    fn target(server: &Server, security: &str, pin: Option<String>) -> FtpTarget {
+        FtpTarget {
+            host: "localhost".into(),
+            port: Some(server.port),
+            security: Some(security.into()),
+            user: "anna".into(),
+            password: "geheim".into(),
+            remote_path: Some("/www".into()),
+            pinned_cert: pin,
+        }
+    }
+
+    fn sign_in(server: &Server, security: &str, pin: Option<String>) -> Result<String, String> {
+        let t = target(server, security, pin);
+        netio::with_trust(t.pinned_cert.as_deref(), |trust| test(&t, trust))
+            .map_err(|e| e.to_string())
+    }
+
+    fn setups(id: Identity) -> [(&'static str, Setup); 2] {
+        let explicit = Setup::new(id);
+        let mut implicit = explicit.clone();
+        implicit.implicit = true;
+        [("explicit", explicit), ("implicit", implicit)]
+    }
+
+    #[test]
+    fn a_valid_certificate_signs_in_encrypted() {
+        for (security, setup) in setups(Identity::issued("localhost", (-2, 30))) {
+            let server = Server::start(setup);
+            let said = sign_in(&server, security, None);
+            assert_eq!(said.as_deref(), Ok("Connected and signed in (encrypted)."));
+            let heard = server.heard();
+            assert!(heard.contains(&"tls: PASS geheim".to_string()), "{heard:?}");
+            assert!(!heard.iter().any(|l| l.starts_with("plain: PASS")));
+        }
+    }
+
+    #[test]
+    fn a_refused_certificate_gets_no_byte_of_the_session() {
+        for (id, why) in [
+            (Identity::self_signed("localhost"), ""),
+            (Identity::issued("other.example", (-2, 30)), " name"),
+            (Identity::issued("localhost", (-30, -2)), " expired"),
+        ] {
+            let want = format!("UNTRUSTED_CERT:{}{why}", id.fingerprint());
+            for (security, setup) in setups(id.clone()) {
+                let server = Server::start(setup);
+                assert_eq!(sign_in(&server, security, None), Err(want.clone()));
+                server.assert_nothing_given_away();
+            }
+        }
+    }
+
+    #[test]
+    fn a_pin_means_exactly_that_certificate() {
+        let mine = Identity::self_signed("localhost");
+        let pin = Some(mine.fingerprint());
+        // even a certificate the system trusts is not the one the person accepted
+        for id in [
+            Identity::self_signed("localhost"),
+            Identity::issued("localhost", (-2, 30)),
+        ] {
+            let want = format!("CERT_CHANGED:{}", id.fingerprint());
+            for (security, setup) in setups(id.clone()) {
+                let server = Server::start(setup);
+                assert_eq!(sign_in(&server, security, pin.clone()), Err(want.clone()));
+                server.assert_nothing_given_away();
+            }
+        }
+        for (security, setup) in setups(mine.clone()) {
+            let server = Server::start(setup);
+            assert!(sign_in(&server, security, pin.clone()).is_ok());
+        }
+        // the certificate alone is public; without its key it is worth nothing
+        for (security, setup) in setups(Identity::stolen(&mine)) {
+            let server = Server::start(setup);
+            assert!(sign_in(&server, security, pin.clone()).is_err());
+            server.assert_nothing_given_away();
+        }
+    }
+
+    #[test]
+    fn never_falls_back_to_plain_text() {
+        let mut setup = Setup::new(Identity::issued("localhost", (-2, 30)));
+        setup.plain_only = true;
+        let server = Server::start(setup);
+        assert!(sign_in(&server, "explicit", None).is_err());
+        assert!(sign_in(&server, "implicit", None).is_err());
+        server.assert_nothing_given_away();
+    }
+
+    #[test]
+    fn replies_from_before_the_encryption_stop_the_connection() {
+        let mut setup = Setup::new(Identity::issued("localhost", (-2, 30)));
+        setup.early = "230 already signed in\r\n";
+        let server = Server::start(setup);
+        let err = sign_in(&server, "explicit", None).unwrap_err();
+        assert!(err.contains("before the encryption"), "{err}");
+        server.assert_nothing_given_away();
+    }
+
+    #[test]
+    fn the_data_connection_shows_the_same_certificate() {
+        let good = Identity::issued("localhost", (-2, 30));
+        let own = Identity::self_signed("localhost");
+        let bytes = vec![7u8; 300_000];
+        let upload = |setup: Setup, trust: &Trust| {
+            let server = Server::start(setup);
+            let mut s = Session::open(&target(&server, "explicit", None), trust).unwrap();
+            s.login("anna", "geheim").unwrap();
+            let done = s.store("/www/a.html", &bytes).map_err(|e| e.to_string());
+            (done, server.heard())
+        };
+        for (id, trust) in [
+            (&good, Trust::Verify),
+            (&own, Trust::Pin(own.fingerprint())),
+        ] {
+            let (done, heard) = upload(Setup::new(id.clone()), &trust);
+            assert_eq!(done, Ok(()));
+            assert!(heard.contains(&"data: 300000 bytes".to_string()));
+
+            let mut setup = Setup::new(id.clone());
+            setup.data_id = Some(Identity::self_signed("localhost"));
+            let (done, heard) = upload(setup, &trust);
+            let err = done.unwrap_err();
+            assert!(err.contains("the file was not sent"), "{err}");
+            assert!(!heard.iter().any(|l| l.starts_with("data:")), "{heard:?}");
+        }
     }
 }

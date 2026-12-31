@@ -43,6 +43,9 @@ export function safeRequestPath(urlPath) {
   return path;
 }
 
+/** `.env`, `.git/config`, `.npmrc`: a project folder holds secrets under such names, and no web server hands them out. */
+export const isPrivatePath = (path) => path.split("/").some((p) => p[0] === "." && p !== ".well-known");
+
 /**
  * Resolves a request against the files the server can see. `has(path)` tells whether a file exists.
  * Order: the file itself, `<path>/index.html`, `<path>.html`, then (with `spa`) the entry page for
@@ -51,6 +54,7 @@ export function safeRequestPath(urlPath) {
 export function resolveRequest(urlPath, { has, spa = false, entry = "index.html" } = {}) {
   const path = safeRequestPath(urlPath);
   if (path == null) return { path: null, status: 403 };
+  if (isPrivatePath(path)) return { path: null, status: 404 };
   if (has(path)) return { path, status: 200 };
   const bare = path.replace(/\/index\.html$/, "");
   for (const c of [`${bare}/index.html`, `${bare}.html`]) if (bare && has(c)) return { path: c, status: 200 };

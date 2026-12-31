@@ -246,7 +246,8 @@ jobs:
         working-directory: src-tauri
         run: cargo check --all-targets
 
-      # unit tests of the pure protocol code (relay frames, FTP/SMTP replies, MIME, hashes); no network
+      # unit tests of the protocol code (relay frames, FTP/SMTP replies, MIME, hashes) and of the certificate checks
+      # against a server on this computer; no network
       - name: Unit tests
         working-directory: src-tauri
         run: cargo test --lib
@@ -339,6 +340,7 @@ jobs:
         working-directory: src-tauri
         run: cargo check --all-targets
 
-      - name: Process host, policy and workspace tests
+      # netio, ftp, smtp: the certificate check is the system's own, so each system has to show that it refuses
+      - name: Process host, policy, workspace and certificate tests
         working-directory: src-tauri
-        run: cargo test --lib -- proc workspace tunnel latex
+        run: cargo test --lib -- proc workspace tunnel latex netio ftp smtp

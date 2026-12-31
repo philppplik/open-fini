@@ -14,6 +14,7 @@ import { getVibeHub } from "../../vibe/hub.js";
 import { chatRowExtras, chatListHead } from "./chat-list.js";
 import { nestChats } from "../../vibe/chat-ops.js";
 import { createChat } from "./chat.js";
+import { migratePrompts } from "./prompt-store.js";
 import { setPanelSlot } from "../panels/slots.js";
 import { createCanvasPanel } from "./panel-canvas.js";
 import { createActivityPanel } from "./panel-activity.js";
@@ -224,7 +225,7 @@ export function vibeStudio(app) {
   let listRaf = 0;
   hub.on("sessions", () => (listRaf ||= requestAnimationFrame(() => ((listRaf = 0), renderList()))));
 
-  const ready = vibeStore.load().then(() => {
+  const ready = migratePrompts().then(() => {
     chat = createChat(vs);
     vs.chat = chat;
     chatHost.append(chat.el);

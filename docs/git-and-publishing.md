@@ -121,9 +121,11 @@ helper program and no Node.js.
   are handed to the Rust command for one call and are never logged; error messages never contain them.
 * **Certificates (trust on first use)**: TLS uses the operating system's stack and trusted certificates (`native-tls`:
   SChannel on Windows, Secure Transport on macOS, OpenSSL on Linux). When verification fails, a second connection that
-  sends nothing reads the server's certificate and the app asks *Trust this certificate?* with its SHA-256 fingerprint.
+  never completes its handshake reads the server's certificate and the app asks *Trust this certificate?* with what is wrong
+  and the SHA-256 fingerprint; Enter does not trust.
   On *Trust* the fingerprint is pinned (`pinnedCert` in the target, or in `smtpAccount`) and from then on exactly that
-  certificate is accepted, without host name or chain checks. A different certificate later shows *Certificate
+  certificate is accepted, without host name or chain checks (`rustls`, compared inside the handshake; TLS 1.2 or newer with
+  a modern key exchange, RSA keys of at least 2048 bits). A different certificate later shows *Certificate
   changed* (possible interception) and needs a new confirmation. Changing the SMTP server clears its pin.
 * **In the browser / PWA** these features are unavailable (no raw TCP); the target and the mail dialog say so and offer
   WebDAV, a hosted service, the helper, or saving the file instead.

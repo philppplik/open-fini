@@ -658,7 +658,6 @@
   "Could not open “{name}”.": "„{name}“ konnte nicht geöffnet werden.",
   "Could not open the folder “{name}”.": "Der Ordner „{name}“ konnte nicht geöffnet werden.",
   "Could not read the folder “{name}”.": "Der Ordner „{name}“ konnte nicht gelesen werden.",
-  "Could not save the prompt in this browser.": "Der Prompt konnte in diesem Browser nicht gespeichert werden.",
   "Could not save to knowledge.": "Konnte nicht im Wissen gespeichert werden.",
   "Could not share.": "Teilen fehlgeschlagen.",
   "Could not use that image.": "Dieses Bild konnte nicht verwendet werden.",
@@ -3085,7 +3084,6 @@
   "Wrap Text": "Zeilenumbruch",
   "Write as": "Schreiben als",
   "Yellow fill, dark yellow text": "Gelbe Füllung, dunkelgelber Text",
-  "{host} uses a certificate this computer does not trust (often a self-signed one on your own server). Compare this fingerprint (SHA-256) with the one your hosting provider or administrator shows, then trust it for this server:\n\n{fingerprint}": "{host} verwendet ein Zertifikat, dem dieser Computer nicht vertraut (oft ein selbst signiertes auf dem eigenen Server). Vergleiche diesen Fingerabdruck (SHA-256) mit dem, den dein Hoster oder Administrator anzeigt, und vertraue ihm dann für diesen Server:\n\n{fingerprint}",
   "A relay is a tiny program that forwards the room's encrypted messages. It never sees content.": "Ein Relay ist ein winziges Programm, das die verschlüsselten Nachrichten des Raums weiterleitet. Es sieht nie Inhalte.",
   "Add at least one recipient.": "Füge mindestens einen Empfänger hinzu.",
   "Attached: {size}": "Angehängt: {size}",
@@ -13712,5 +13710,12 @@
   "Yellows": "Gelbtöne",
   "Zebra fill": "Zebrafüllung",
   "Zoom Tool": "Zoomwerkzeug",
-  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {# Audiodatei öffnen} other {# Audiodateien öffnen}}"
+  "{n, plural, one {Open # sound file} other {Open # sound files}}": "{n, plural, one {# Audiodatei öffnen} other {# Audiodateien öffnen}}",
+  "{host} cannot prove that it is the right server: this computer does not know its certificate. That is normal for a server with a self-made certificate. It is also what you see when someone sits between you and the server, and your password would then go to them.{details}\n\nOnly continue if your hosting provider or administrator shows you the same fingerprint (SHA-256):\n\n{fingerprint}": "{host} kann nicht beweisen, dass es der richtige Server ist: Dieser Computer kennt das Zertifikat nicht. Bei einem Server mit selbst erstelltem Zertifikat ist das normal. Du siehst es aber auch, wenn jemand zwischen dir und dem Server sitzt, und dann ginge dein Passwort an diese Person.{details}\n\nMach nur weiter, wenn dir dein Hosting-Anbieter oder Administrator denselben Fingerabdruck (SHA-256) zeigt:\n\n{fingerprint}",
+  "The certificate was made for another server name.": "Das Zertifikat wurde für einen anderen Servernamen ausgestellt.",
+  "The certificate has expired.": "Das Zertifikat ist abgelaufen.",
+  "Do not connect": "Nicht verbinden",
+  "Clear recent prompts": "Letzte Prompts löschen",
+  "Remember recent prompts": "Letzte Prompts merken",
+  "This prompt seems to hold a key or a password. Take it out, then save the prompt.": "In diesem Prompt steckt anscheinend ein Schlüssel oder ein Passwort. Nimm es heraus und speichere den Prompt dann."
 }

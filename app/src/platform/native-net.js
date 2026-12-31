@@ -5,7 +5,7 @@
 // API
 //   nativeNetAvailable() → boolean
 //   invokeNet(cmd, args) → Promise              errors become NativeNetError { code, fingerprint }
-//   parseNetError(raw) → { code, fingerprint, message }   (UNTRUSTED_CERT | CERT_CHANGED | CANCELLED | ERROR)
+//   parseNetError(raw) → { code, fingerprint, why, message }   (why: " name", " expired"; UNTRUSTED_CERT | CERT_CHANGED | CANCELLED | ERROR)
 //   withTrust(run, { pin, confirm, save }) → Promise   trust on first use for self-signed certificates
 //   bytesToBase64(bytes) → string               onNetProgress(job, cb) → Promise<unlisten>
 //   relay.start({ lan }) / relay.stop() / relay.status()
@@ -23,21 +23,22 @@ export function nativeNetAvailable() {
 }
 
 export class NativeNetError extends Error {
-  constructor(message, code = "ERROR", fingerprint = "") {
+  constructor(message, code = "ERROR", fingerprint = "", why = "") {
     super(message);
     this.name = "NativeNetError";
     this.code = code;
     this.fingerprint = fingerprint;
+    this.why = why;
   }
 }
 
-/** Splits the Rust side's error strings (`UNTRUSTED_CERT:<sha256>`, `CERT_CHANGED:<sha256>`, `CANCELLED`, text). */
+/** Splits the Rust side's error strings (`UNTRUSTED_CERT:<sha256> name expired`, `CERT_CHANGED:<sha256>`, `CANCELLED`, text). */
 export function parseNetError(raw) {
   const s = String(raw?.message ?? raw ?? "Unknown error");
-  const m = /^(UNTRUSTED_CERT|CERT_CHANGED):([0-9A-Fa-f:]+)$/.exec(s);
+  const m = /^(UNTRUSTED_CERT|CERT_CHANGED):([0-9A-Fa-f:]+)((?: name| expired)*)$/.exec(s);
   if (m) {
     const message = m[1] === "UNTRUSTED_CERT" ? "The server's certificate is not trusted by this computer." : "The server's certificate changed since you trusted it.";
-    return { code: m[1], fingerprint: m[2], message };
+    return { code: m[1], fingerprint: m[2], why: m[3], message };
   }
   if (s === "CANCELLED") return { code: "CANCELLED", fingerprint: "", message: t("Cancelled.") };
   return { code: "ERROR", fingerprint: "", message: s };
@@ -50,20 +51,20 @@ export async function invokeNet(cmd, args) {
     return await core.invoke(cmd, args);
   } catch (err) {
     const e = parseNetError(err);
-    throw new NativeNetError(e.message, e.code, e.fingerprint);
+    throw new NativeNetError(e.message, e.code, e.fingerprint, e.why);
   }
 }
 
 /**
- * Runs `run(pin)`; when the server's certificate is unknown (self-signed) or changed, asks `confirm({ fingerprint,
- * changed })` and, when the person trusts it, `save(fingerprint)` and runs once more with the pin.
+ * Runs `run(pin)`; when the server's certificate is refused (self-signed, for another name, expired) or changed, asks
+ * `confirm({ fingerprint, changed, why })` and, when the person trusts it, `save(fingerprint)` and runs once more with the pin.
  */
 export async function withTrust(run, { pin = "", confirm, save } = {}) {
   try {
     return await run(pin);
   } catch (err) {
     if (!(err instanceof NativeNetError) || (err.code !== "UNTRUSTED_CERT" && err.code !== "CERT_CHANGED") || !confirm) throw err;
-    const ok = await confirm({ fingerprint: err.fingerprint, changed: err.code === "CERT_CHANGED" });
+    const ok = await confirm({ fingerprint: err.fingerprint, changed: err.code === "CERT_CHANGED", why: err.why });
     if (!ok) throw new NativeNetError("The connection was stopped: the certificate was not trusted.", "NOT_TRUSTED");
     await save?.(err.fingerprint);
     return run(err.fingerprint);

@@ -418,7 +418,7 @@ An optional passphrase lock screen, on start, after a chosen idle time, when the
 (*Lock OpenFini*, `Ctrl+Alt+L`, also in the OpenFini menu).
 
 With the lock on, these are **encrypted at rest** on this device: the autosaved session, the recent-files list and
-the stored copies behind it, stored AI API keys and Vibe chats. The encryption is the same WebCrypto vault as the AI
+the stored copies behind it, stored AI API keys, Vibe chats, recent and saved prompts. The encryption is the same WebCrypto vault as the AI
 key passphrase: PBKDF2-SHA256 (250,000 iterations) derives an AES-GCM-256 key; the key lives only in memory while
 unlocked and is dropped when the app locks.
 
@@ -532,11 +532,34 @@ the usual findings: `scriptLiteral` (`engine/web/local-serve.js`) for data place
 plain text, `sanitizeHtml` (`engine/web/markdown.js`) for HTML that is rendered, and `vibe/oauth-pending.js` for sign-in
 data that must survive a web redirect.
 
-Known intentional finding: `rust/disabled-certificate-check` in `src-tauri/src/netio.rs` (`tls()`). Certificate checks
-are only relaxed for the *probe* connection, which sends nothing and only reads the certificate so you can compare its
-fingerprint, and for a certificate you accepted earlier, which must then match that SHA-256 fingerprint exactly
-(trust on first use for self-signed FTPS / SMTP servers, [ADR 0018](adr/0018-built-in-network-services.md)). Normal
-connections use the system trust store and the host name. These alerts are dismissed as "won't fix" with this reason.
+Local website preview (`src-tauri/src/preview_server.rs`, `app/src/engine/web/local-serve.js`): files and folders whose name
+begins with a dot (`.env`, `.git`, `.npmrc`) are answered with 404, except `.well-known`. Otherwise a script in the website, or
+another device while the preview is open to the network, could read the keys of the project.
+
+## Text from others and the interface
+
+The interface is built with `h()` (`app/src/core/util.js`). Its texts come from documents, websites, rooms, extensions and AI
+answers, and in a damaged or hostile document a "text" can be an object (`"name": { "innerHTML": "…" }`), which then stands
+where `h()` expects attributes. So `h()` itself refuses what is read as HTML or code, whoever calls it: `script`, `object`,
+`embed`, `base` and `meta` elements, `on…` attributes that are not functions, `innerHTML`, `outerHTML`, `srcdoc` and
+`cssText`, `javascript:` addresses, and a style text that loads something (`url()`, `image-set()`, `@import`, escapes). Code
+that means it sets the property on the element (`frame.srcdoc = …`), where a reader of the code sees it. Tests:
+`tests/core/h-guard.test.js`, `tests/journeys/hostile-document.journey.mjs`.
+
+## Certificates of FTP and mail servers
+
+`src-tauri/src/netio.rs` has no switch that turns a certificate check off (`rust/disabled-certificate-check`):
+
+* A normal connection uses the system's TLS with its trusted certificates and the host name.
+* When that fails, a second connection reads the certificate and breaks the handshake off. It cannot be used for anything else.
+* The app says what is wrong (unknown, made for another name, expired) and shows the SHA-256 fingerprint. *Do not connect* is
+  the answer when you press Enter or close the window.
+* After *Trust*, exactly that certificate is accepted for this server. It is compared inside the handshake, and the server has
+  to prove that it holds the key, before the first byte of the session. The FTP data connection has to show it too.
+* A server that does not offer encryption is an error, never a reason to go on in plain text, and bytes that arrive between
+  the consent to encrypt and the handshake end the connection.
+
+The tests run all of this against a server on the same computer (`netio_testkit.rs`), on Linux, Windows and macOS.
 
 ## What the logs contain
 

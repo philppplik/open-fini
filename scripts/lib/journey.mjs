@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { evaluate, newPage, sleep } from "./cdp.mjs";
+import { scriptLiteral } from "../../app/src/engine/web/local-serve.js";
 
 const VIEW = { width: 1280, height: 800 };
 const MODS = { Alt: 1, Ctrl: 2, Meta: 4, Shift: 8 };
@@ -103,7 +104,7 @@ export class Journey {
     await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
     const stored = JSON.stringify({ language: lang, theme, ...prefs });
     await s("Page.addScriptToEvaluateOnNewDocument", { source: `${PAGE_HELPERS};
-      try { if (!localStorage.getItem("openfini.prefs.v1")) localStorage.setItem("openfini.prefs.v1", ${JSON.stringify(stored)}); } catch {}` });
+      try { if (!localStorage.getItem("openfini.prefs.v1")) localStorage.setItem("openfini.prefs.v1", ${scriptLiteral(stored)}); } catch {}` });
     this.query = `studio=${studio}&notour${query ? `&${query}` : ""}`;
     await this.load();
   }

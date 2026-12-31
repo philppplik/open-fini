@@ -13,6 +13,7 @@ test("errors from the Rust side are classified", () => {
   assert.deepEqual(parseNetError(`UNTRUSTED_CERT:${FP}`).code, "UNTRUSTED_CERT");
   assert.equal(parseNetError(`CERT_CHANGED:${FP}`).fingerprint, FP);
   assert.equal(parseNetError("CANCELLED").code, "CANCELLED");
+  assert.deepEqual([" name", " expired", " name expired"].map((why) => parseNetError(`UNTRUSTED_CERT:${FP}${why}`)).map((x) => [x.code, x.fingerprint, x.why]), [" name", " expired", " name expired"].map((why) => ["UNTRUSTED_CERT", FP, why]));
   const e = parseNetError("Sign-in failed: check the user name and password.");
   assert.equal(e.code, "ERROR");
   assert.match(e.message, /Sign-in failed/);
@@ -37,7 +38,7 @@ test("trust on first use: asks once, saves the fingerprint, retries with it", as
   assert.equal(out, "ok");
   assert.deepEqual(pins, ["", FP]);
   assert.equal(saved, FP);
-  assert.deepEqual(asked, [{ fingerprint: FP, changed: false }]);
+  assert.deepEqual(asked, [{ fingerprint: FP, changed: false, why: "" }]);
   // declined: no retry, a clear error
   await assert.rejects(withTrust(run, { confirm: async () => false }), (e) => e.code === "NOT_TRUSTED");
   // a changed certificate is reported as such

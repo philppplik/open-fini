@@ -17,6 +17,7 @@ import { detectTrigger, rankItems, groupResults, highlightParts, composeMessage,
 import { localBounds, worldMatrix } from "../../core/nodes.js";
 import { rectTransform } from "../../core/math.js";
 import { layerIcon } from "./layer-icons.js";
+import { recentPrompts, rememberPrompt } from "./prompt-store.js";
 
 const GROUPS = {
   selection: { label: "Selection", icon: "cursor" },
@@ -32,24 +33,8 @@ const GROUPS = {
   tools: { label: "Tools", icon: "tools" },
 };
 const ORDER = { "@": ["selection", "comments", "layers", "files", "documents", "attachments", "members"], "/": ["commands", "skills", "recent"], "!": ["tools"] };
-const RECENT_KEY = "of-vibe-recent-prompts";
 const LAYER_DRAG = "application/x-openfini-layer";
 let uidn = 0;
-
-const safeGet = (k) => {
-  try {
-    return JSON.parse(localStorage.getItem(k) || "null");
-  } catch {
-    return null;
-  }
-};
-const safeSet = (k, v) => {
-  try {
-    localStorage.setItem(k, JSON.stringify(v));
-  } catch {
-    /* private mode: recents are a convenience */
-  }
-};
 
 /** Layer bounds in page space (rounded later by the block builder). */
 export function layerBounds(n) {
@@ -144,7 +129,7 @@ export function createMentions({ vs, input, onChange, commands }) {
   }
   async function slashItems() {
     const out = commands().map((c) => ({ g: c.skill ? "skills" : "commands", label: c.name, sub: c.hint, icon: c.skill ? "mortarboard" : "terminal", command: c }));
-    for (const p of (safeGet(RECENT_KEY) || []).slice(0, 8)) out.push({ g: "recent", label: p.length > 70 ? `${p.slice(0, 70)}…` : p, sub: "", icon: "clock-history", prompt: p });
+    for (const p of recentPrompts().slice(0, 8)) out.push({ g: "recent", label: p.length > 70 ? `${p.slice(0, 70)}…` : p, sub: "", icon: "clock-history", prompt: p });
     return out;
   }
   async function toolItems() {
@@ -343,13 +328,6 @@ export function createMentions({ vs, input, onChange, commands }) {
     });
     return composeMessage(text, resolved);
   }
-  function rememberPrompt(text) {
-    const s = String(text || "").trim();
-    if (s.length < 4) return;
-    const list = (safeGet(RECENT_KEY) || []).filter((x) => x !== s);
-    list.unshift(s);
-    safeSet(RECENT_KEY, list.slice(0, 30));
-  }
   paintChips();
-  return { popover, live, chipsEl, chips, update, handleKey, handleDrop, close, add, clear, compose, isOpen, rememberPrompt, recentPrompts: () => safeGet(RECENT_KEY) || [], LAYER_DRAG };
+  return { popover, live, chipsEl, chips, update, handleKey, handleDrop, close, add, clear, compose, isOpen, rememberPrompt, recentPrompts, LAYER_DRAG };
 }

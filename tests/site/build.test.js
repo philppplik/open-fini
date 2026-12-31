@@ -10,7 +10,7 @@ import { splitSections } from "../../site/lib/content.js";
 import { html, raw } from "../../site/lib/html.js";
 import { LANGS, loadStrings, missingKeys, translator, urls } from "../../site/lib/i18n.js";
 import { STUDIOS } from "../../site/lib/studios.js";
-import { githubSlug, linkResolver, rewriteWikiLinks } from "../../site/lib/docs.js";
+import { githubSlug, linkHeadings, linkResolver, rewriteWikiLinks } from "../../site/lib/docs.js";
 import { STORIES } from "../../site/templates/stories.js";
 import { parseRoadmap } from "../../site/lib/extras.js";
 
@@ -136,4 +136,11 @@ test("the roadmap table is read from the concept", () => {
   const road = parseRoadmap("Status: **concept**, not a plan.\n\n| # | Item | Theme | I | E | Score | Wave |\n| --- |\n| 1 | R1 Ship it | Trust | 5 | 1 | 9 | 0 |\n\n### R1 Ship it (Wave 0)\n");
   assert.deepEqual(road.items, [{ id: "R1", title: "Ship it", theme: "Trust", impact: 5, effort: 1, score: 9, wave: "0" }]);
   assert.equal(road.anchors.get("R1"), "r1-ship-it-wave-0");
+});
+
+test("headings: quotes and markup in a title stay inside its text", async () => {
+  const { parseHtml } = await import("../../app/src/engine/web/html.js");
+  const { html, headings } = linkHeadings('<h1>The &quot;App&quot; onclick=&quot;x</h1><h2>A "b" <code>&lt;i x="1"&gt;</code></h2><h2>A b i x1</h2>');
+  assert.deepEqual(headings.map((h) => h.id), ["the-app-onclickx", "a-b-i-x1", "a-b-i-x1-1"]);
+  assert.deepEqual(parseHtml(html).elements.map((e) => [e.tag, ...e.attrs.map((a) => a.name)].join(" ")), ["h1 id", "h2 id", "code", "a class href aria-label", "h2 id", "a class href aria-label"]);
 });

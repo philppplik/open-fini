@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { renderMarkdown } from "../../app/src/engine/web/markdown.js";
+import { esc } from "./html.js";
 
 export const REPO_BLOB = "https://github.com/philppplik/open-fini/blob/main/";
 const RAW = "https://raw.githubusercontent.com/philppplik/open-fini/main/";
@@ -63,6 +64,23 @@ export function a11yFixes(html) {
     .replace(/<(pre|table)(?=[\s>])/g, '<$1 tabindex="0"')
     .replace(/<input type="checkbox" disabled checked>/g, '<input type="checkbox" disabled checked aria-label="Done">')
     .replace(/<input type="checkbox" disabled>/g, '<input type="checkbox" disabled aria-label="Open">');
+}
+
+/** Gives every heading of a rendered page its id, unique on the page, and from the second level on a link to itself. */
+export function linkHeadings(html) {
+  const seen = new Map();
+  const headings = [];
+  const out = html.replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (m, level, inner) => {
+    const text = textOf(inner).trim();
+    let id = githubSlug(text) || "section";
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    if (n) id = `${id}-${n}`;
+    headings.push({ level: Number(level), text, id });
+    if (level === "1") return `<h1 id="${esc(id)}">${inner}</h1>`;
+    return `<h${level} id="${esc(id)}">${inner}<a class="anchor" href="#${esc(id)}" aria-label="Link to this section">#</a></h${level}>`;
+  });
+  return { html: out, headings };
 }
 
 /** GitHub-compatible heading anchor, so links written for GitHub keep working on the site. */
@@ -137,21 +155,10 @@ export function renderDoc(root, page, docs, pageUrl) {
   const resolveUrl = linkResolver(dir, docs, pageUrl);
 
   const r = renderMarkdown(source, { headingIds: false, highlight: true, resolveUrl, externalLinkAttrs: false });
-  // GitHub-style ids, unique per page, with a visible anchor link
-  const seen = new Map();
-  const headings = [];
-  let html = r.html.replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (m, level, inner) => {
-    const text = textOf(inner).trim();
-    let id = githubSlug(text) || "section";
-    const n = seen.get(id) ?? 0;
-    seen.set(id, n + 1);
-    if (n) id = `${id}-${n}`;
-    headings.push({ level: Number(level), text, id });
-    if (level === "1") return `<h1 id="${id}">${inner}</h1>`;
-    return `<h${level} id="${id}">${inner}<a class="anchor" href="#${id}" aria-label="Link to this section">#</a></h${level}>`;
-  });
+  const linked = linkHeadings(r.html);
+  const { headings } = linked;
   const title = headings.find((h) => h.level === 1)?.text || page.slug;
-  html = a11yFixes(html);
+  const html = a11yFixes(linked.html);
   const first = /<p>([\s\S]*?)<\/p>/.exec(html);
   const description = first ? textOf(first[1]).replace(/\s+/g, " ").trim().slice(0, 180) : title;
   const status = page.group === "adr" || page.group === "concepts" ? /^\s*\**Status:?\**:?\s*\**\s*([^\n.*(—]+)/im.exec(source)?.[1]?.trim() : undefined;
