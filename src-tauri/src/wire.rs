@@ -137,6 +137,61 @@ pub fn fingerprint(der: &[u8]) -> String {
         .join(":")
 }
 
+/// When a certificate (DER) ends, in seconds since 1970. Only walks to `validity.notAfter`; None when the bytes are
+/// not laid out like a certificate. For the question to the person, never for the decision to trust.
+pub fn cert_expiry(der: &[u8]) -> Option<u64> {
+    /// The first element: its tag, its content and what follows it.
+    fn element(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+        let (&tag, rest) = b.split_first()?;
+        let (&first, mut rest) = rest.split_first()?;
+        let mut len = usize::from(first);
+        if first & 0x80 != 0 {
+            let n = usize::from(first & 0x7f);
+            if n == 0 || n > 4 {
+                return None;
+            }
+            len = rest
+                .get(..n)?
+                .iter()
+                .fold(0, |l, b| (l << 8) | usize::from(*b));
+            rest = &rest[n..];
+        }
+        Some((tag, rest.get(..len)?, rest.get(len..)?))
+    }
+    let (_, cert, _) = element(der)?;
+    let (_, mut tbs, _) = element(cert)?;
+    if tbs.first() == Some(&0xa0) {
+        tbs = element(tbs)?.2; // version
+    }
+    for _ in 0..3 {
+        tbs = element(tbs)?.2; // serial number, signature algorithm, issuer
+    }
+    let (_, validity, _) = element(tbs)?;
+    let (tag, end, _) = element(element(validity)?.2)?;
+    let text = std::str::from_utf8(end).ok()?.strip_suffix('Z')?;
+    if !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    // UTCTime has two digits for the year (1950 to 2049), GeneralizedTime four
+    let (year, rest) = text.split_at_checked(if tag == 0x17 { 2 } else { 4 })?;
+    let year: i64 = year.parse().ok()?;
+    let year = match tag {
+        0x17 if year < 50 => 2000 + year,
+        0x17 => 1900 + year,
+        _ => year,
+    };
+    let part = |i: usize| rest.get(i..i + 2)?.parse::<i64>().ok();
+    let (month, day) = (part(0)?, part(2)?);
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    // days since 1970 of a Gregorian date, with the year starting in March
+    let y = if month <= 2 { year - 1 } else { year };
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = y * 365 + y / 4 - y / 100 + y / 400 + day_of_year - 719_468;
+    u64::try_from(days * 86_400 + part(4)? * 3600 + part(6)? * 60 + part(8)?).ok()
+}
+
 // ------------------------------------------------------------------ base64
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -391,5 +446,35 @@ mod tests {
         assert_eq!(encode_frame(1, b"hi"), vec![0x81, 2, b'h', b'i']);
         assert_eq!(&encode_frame(1, &big)[..4], &[0x81, 126, 1, 44]);
         assert_eq!(close_frame(1000, ""), vec![0x88, 2, 3, 232]);
+    }
+
+    #[test]
+    fn certificate_end() {
+        // SEQ { SEQ { serial, algorithm, issuer, SEQ { from, to } } } with short lengths
+        let cert = |tag: u8, to: &str| {
+            let from = b"\x17\x0d260101000000Z";
+            let mut v = from.to_vec();
+            v.extend([tag, to.len() as u8]);
+            v.extend(to.as_bytes());
+            let mut tbs = vec![2, 1, 1, 0x30, 0, 0x30, 0, 0x30, v.len() as u8];
+            tbs.extend(v);
+            let mut out = vec![0x30, tbs.len() as u8 + 2, 0x30, tbs.len() as u8];
+            out.extend(tbs);
+            out
+        };
+        assert_eq!(cert_expiry(&cert(0x17, "700101000000Z")), Some(0));
+        assert_eq!(
+            cert_expiry(&cert(0x17, "261231235959Z")),
+            Some(1_798_761_599)
+        );
+        assert_eq!(
+            cert_expiry(&cert(0x18, "20520229120000Z")),
+            Some(2_592_820_800)
+        );
+        for bad in ["261331235959Z", "26", "26\u{e9}231235959Z", ""] {
+            assert_eq!(cert_expiry(&cert(0x17, bad)), None, "{bad}");
+        }
+        assert_eq!(cert_expiry(b""), None);
+        assert_eq!(cert_expiry(&[0x30, 0x84, 0xff, 0xff, 0xff, 0xff]), None);
     }
 }

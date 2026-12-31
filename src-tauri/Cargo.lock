@@ -3272,6 +3272,8 @@ dependencies = [
  "libc",
  "native-tls",
  "notify",
+ "ring",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",

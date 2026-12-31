@@ -3,19 +3,25 @@
 //! Linux; the system's trusted certificates), trust on first use for self-signed certificates,
 //! line-based server replies, progress events and cancellation.
 //!
-//! Certificates: a connection first verifies normally. When that fails, a second "probe" connection
-//! (which sends no credentials and no data) reads the server's certificate and the command fails with
-//! `UNTRUSTED_CERT:<SHA-256>`. The app shows the fingerprint and, if the person trusts it, retries with
-//! that fingerprint pinned: the certificate must then match exactly (`CERT_CHANGED:<SHA-256>` otherwise).
+//! Certificates: a connection verifies normally, and there is no switch that turns this off. When it
+//! fails, a second "probe" connection reads the server's certificate and breaks the handshake off: it
+//! can never carry a command. The command fails with `UNTRUSTED_CERT:<SHA-256>` and, where known, what is
+//! wrong (` name`, ` expired`). The app shows this and, if the person trusts the certificate, retries with
+//! the fingerprint pinned. A pinned connection accepts exactly that one certificate and checks it inside
+//! the handshake, before the first byte of the session (`CERT_CHANGED:<SHA-256>` otherwise).
 //! Passwords are never logged or put into error messages.
 
 use std::collections::HashSet;
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpStream, ToSocketAddrs};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use native_tls::{TlsConnector, TlsStream};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::CryptoProvider;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme, StreamOwned};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -23,6 +29,7 @@ use crate::wire;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const IO_TIMEOUT: Duration = Duration::from_secs(60);
+const DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 /// Event with `{ job, text, done, total }` while an upload or a mail is sent.
 pub const PROGRESS_EVENT: &str = "openfini://net-progress";
 
@@ -33,7 +40,7 @@ pub enum Trust {
     Verify,
     /// Exactly this certificate (SHA-256 fingerprint), accepted by the person earlier.
     Pin(String),
-    /// Only read the certificate and stop (sends nothing else).
+    /// Only read the certificate; the handshake never completes.
     Probe,
 }
 
@@ -49,7 +56,8 @@ impl Trust {
 /// Errors of the network clients. `to_string` is what the app receives.
 #[derive(Debug)]
 pub enum NetError {
-    Untrusted(String),
+    /// The fingerprint, and what is wrong as far as it is known (` name`, ` expired`).
+    Untrusted(String, String),
     Changed(String),
     Handshake(String),
     Cancelled,
@@ -59,7 +67,7 @@ pub enum NetError {
 impl std::fmt::Display for NetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            NetError::Untrusted(fp) => write!(f, "UNTRUSTED_CERT:{fp}"),
+            NetError::Untrusted(fp, why) => write!(f, "UNTRUSTED_CERT:{fp}{why}"),
             NetError::Changed(fp) => write!(f, "CERT_CHANGED:{fp}"),
             NetError::Handshake(m) => write!(f, "The secure connection failed: {m}"),
             NetError::Cancelled => write!(f, "CANCELLED"),
@@ -89,6 +97,8 @@ pub type NetResult<T> = Result<T, NetError>;
 pub enum Conn {
     Plain(TcpStream),
     Tls(Box<TlsStream<TcpStream>>),
+    /// TLS with exactly the certificate the person accepted.
+    Pinned(Box<StreamOwned<ClientConnection, TcpStream>>),
 }
 
 impl Read for Conn {
@@ -96,6 +106,7 @@ impl Read for Conn {
         match self {
             Conn::Plain(s) => s.read(buf),
             Conn::Tls(s) => s.read(buf),
+            Conn::Pinned(s) => s.read(buf),
         }
     }
 }
@@ -105,12 +116,14 @@ impl Write for Conn {
         match self {
             Conn::Plain(s) => s.write(buf),
             Conn::Tls(s) => s.write(buf),
+            Conn::Pinned(s) => s.write(buf),
         }
     }
     fn flush(&mut self) -> io::Result<()> {
         match self {
             Conn::Plain(s) => s.flush(),
             Conn::Tls(s) => s.flush(),
+            Conn::Pinned(s) => s.flush(),
         }
     }
 }
@@ -120,10 +133,11 @@ impl Conn {
         match self {
             Conn::Plain(s) => s,
             Conn::Tls(s) => s.get_ref(),
+            Conn::Pinned(s) => &s.sock,
         }
     }
     pub fn is_tls(&self) -> bool {
-        matches!(self, Conn::Tls(_))
+        !matches!(self, Conn::Plain(_))
     }
     /// Ends the stream (TLS close_notify first).
     pub fn finish(self) {
@@ -133,6 +147,15 @@ impl Conn {
             }
             Conn::Tls(mut s) => {
                 let _ = s.shutdown();
+            }
+            Conn::Pinned(mut s) => {
+                s.conn.send_close_notify();
+                let _ = s.flush();
+                let _ = s.sock.shutdown(std::net::Shutdown::Write);
+                // Closing with unread bytes (TLS 1.3 session tickets) resets the connection, and the server
+                // could lose the end of an upload.
+                let _ = s.sock.set_read_timeout(Some(DRAIN_TIMEOUT));
+                let _ = io::copy(&mut (&mut s.sock).take(64 * 1024), &mut io::sink());
             }
         }
     }
@@ -180,30 +203,141 @@ fn prepare(s: TcpStream) -> NetResult<TcpStream> {
 
 /// Starts TLS on `tcp` according to `trust`.
 pub fn tls(tcp: TcpStream, host: &str, trust: &Trust) -> NetResult<Conn> {
-    let lenient = !matches!(trust, Trust::Verify);
-    let connector = TlsConnector::builder()
-        .danger_accept_invalid_certs(lenient)
-        .danger_accept_invalid_hostnames(lenient)
+    match trust {
+        Trust::Verify => verified(tcp, host),
+        Trust::Pin(pin) => only(tcp, host, Some(pin)),
+        Trust::Probe => only(tcp, host, None),
+    }
+}
+
+/// TLS through the operating system, with its trusted certificates and the host name.
+fn verified(tcp: TcpStream, host: &str) -> NetResult<Conn> {
+    let mut builder = TlsConnector::builder();
+    #[cfg(test)]
+    builder.add_root_certificate(testkit::root());
+    let connector = builder
         .build()
         .map_err(|e| NetError::Handshake(e.to_string()))?;
     let stream = connector
         .connect(host, tcp)
         .map_err(|e| NetError::Handshake(e.to_string()))?;
-    if lenient {
-        let der = stream
-            .peer_certificate()
-            .ok()
-            .flatten()
-            .and_then(|c| c.to_der().ok())
-            .ok_or_else(|| NetError::Handshake("the server sent no certificate".into()))?;
-        let fp = wire::fingerprint(&der);
-        match trust {
-            Trust::Probe => return Err(NetError::Untrusted(fp)),
-            Trust::Pin(pin) if !same_fingerprint(pin, &fp) => return Err(NetError::Changed(fp)),
-            _ => {}
+    Ok(Conn::Tls(Box::new(stream)))
+}
+
+/// TLS with the one certificate `pin` names. Any other certificate, and every certificate when there is no
+/// pin (the probe), ends the handshake; the error carries the fingerprint for the person to compare.
+fn only(mut tcp: TcpStream, host: &str, pin: Option<&str>) -> NetResult<Conn> {
+    let failed = |e: &dyn std::fmt::Display| NetError::Handshake(e.to_string());
+    let name = ServerName::try_from(host.to_string()).map_err(|e| failed(&e))?;
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let check = Arc::new(OnlyThis {
+        pin: pin.map(str::to_string),
+        refused: Mutex::new(None),
+        provider: provider.clone(),
+    });
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| failed(&e))?
+        .dangerous()
+        .with_custom_certificate_verifier(check.clone())
+        .with_no_client_auth();
+    let mut conn = ClientConnection::new(Arc::new(config), name).map_err(|e| failed(&e))?;
+    while conn.is_handshaking() {
+        if let Err(e) = conn.complete_io(&mut tcp) {
+            let refused = check
+                .refused
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            return Err(match (refused, pin) {
+                (Some((fp, why)), None) => NetError::Untrusted(fp, why),
+                (Some((fp, _)), Some(_)) => NetError::Changed(fp),
+                (None, _) => failed(&e),
+            });
         }
     }
-    Ok(Conn::Tls(Box::new(stream)))
+    Ok(Conn::Pinned(Box::new(StreamOwned::new(conn, tcp))))
+}
+
+/// Accepts one certificate by its fingerprint, or none, and remembers the one it refused.
+#[derive(Debug)]
+struct OnlyThis {
+    pin: Option<String>,
+    refused: Mutex<Option<(String, String)>>,
+    provider: Arc<CryptoProvider>,
+}
+
+impl ServerCertVerifier for OnlyThis {
+    fn verify_server_cert(
+        &self,
+        cert: &CertificateDer<'_>,
+        _chain: &[CertificateDer<'_>],
+        name: &ServerName<'_>,
+        _ocsp: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let fp = wire::fingerprint(cert);
+        if self
+            .pin
+            .as_deref()
+            .is_some_and(|pin| same_fingerprint(pin, &fp))
+        {
+            return Ok(ServerCertVerified::assertion());
+        }
+        let mut why = String::new();
+        if let Ok(parsed) = rustls::server::ParsedCertificate::try_from(cert) {
+            if rustls::client::verify_server_name(&parsed, name).is_err() {
+                why.push_str(" name");
+            }
+        }
+        if wire::cert_expiry(cert).is_some_and(|end| end < now.as_secs()) {
+            why.push_str(" expired");
+        }
+        *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = Some((fp, why));
+        Err(rustls::CertificateError::ApplicationVerificationFailure.into())
+    }
+
+    // The server must still prove that it holds the certificate's private key.
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        let algs = &self.provider.signature_verification_algorithms;
+        rustls::crypto::verify_tls12_signature(message, cert, dss, algs)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        let algs = &self.provider.signature_verification_algorithms;
+        rustls::crypto::verify_tls13_signature(message, cert, dss, algs)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// The plain connection under `io`, before STARTTLS or AUTH TLS starts the encryption. Bytes the server (or
+/// someone in between) sent too early would otherwise count as part of the encrypted session.
+pub fn before_tls(io: BufReader<Conn>) -> NetResult<TcpStream> {
+    if !io.buffer().is_empty() {
+        return Err(NetError::Msg(
+            "The server sent data before the encryption started. The connection was stopped."
+                .into(),
+        ));
+    }
+    match io.into_inner() {
+        Conn::Plain(tcp) => Ok(tcp),
+        _ => Err(NetError::Msg("unexpected TLS state".into())),
+    }
 }
 
 /// Compares fingerprints ignoring case and separators.
@@ -224,7 +358,7 @@ pub fn with_trust<T>(pin: Option<&str>, run: impl Fn(&Trust) -> NetResult<T>) ->
     let trust = Trust::from_pin(pin);
     match run(&trust) {
         Err(NetError::Handshake(msg)) if trust == Trust::Verify => match run(&Trust::Probe) {
-            Err(NetError::Untrusted(fp)) => Err(NetError::Untrusted(fp)),
+            Err(e @ NetError::Untrusted(..)) => Err(e),
             _ => Err(NetError::Handshake(msg)),
         },
         other => other,
@@ -330,6 +464,10 @@ pub async fn blocking<T: Send + 'static>(
 }
 
 #[cfg(test)]
+#[path = "netio_testkit.rs"]
+pub(crate) mod testkit;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
@@ -362,8 +500,8 @@ mod tests {
         assert_eq!(Trust::from_pin(Some(" ")), Trust::Verify);
         assert_eq!(brief("a\nb"), "a");
         assert_eq!(
-            NetError::Untrusted("AA".into()).to_string(),
-            "UNTRUSTED_CERT:AA"
+            NetError::Untrusted("AA".into(), " name".into()).to_string(),
+            "UNTRUSTED_CERT:AA name"
         );
     }
 
