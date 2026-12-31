@@ -73,3 +73,6 @@ page starts. When the app is ready earlier it keeps preloading behind the card a
 remaining time; then the card fades out (browser) or the splash window closes and the main window shows (desktop).
 `reveal()` (start-up errors, the app lock, the crash-loop panel) is never delayed, and the safety timers stay as they are.
 With the launch screen turned off there is no wait.
+
+It also waits until what is behind it looks finished (`app/src/ui/settled.js`): components and icons of the panels, and the
+[welcome window](welcome-window.md) with its first pictures. After 6 seconds it goes away whatever is missing.

@@ -87,7 +87,9 @@ export async function boot(app) {
 
   if (!app.docs.length && !params.has("fresh") && app.prefs.restoreSession !== false && !app.safeMode) await app.restoreSession?.();
   if (!popout) windowing.recoverPopouts(app).catch(() => {});
-  welcomeAtStart(app, handed, params, !!popout);
+  // the start screen stays in front until there is something finished behind it, but not for long
+  const slow = new Promise((r) => setTimeout(r, 6000));
+  await Promise.race([slow, welcomeAtStart(app, handed, params, !!popout).then(() => import("./ui/settled.js")).then((m) => m.settled()).catch((err) => log.warn("app", "The start took a shortcut", err))]);
 
   if (!popout) platform.setTitle?.("OpenFini"); // a second window has a number (ui/popout.js)
   if (!platform.isDesktop && "serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "localhost" && !app.safeMode && app.network.allowed("update")) {
@@ -117,6 +119,6 @@ async function welcomeAtStart(app, handed, params, popout) {
   if (await app.openingFiles?.()) opened = true;
   off();
   const answer = opened || app.openedByLink ? "empty" : atStart({ prefs: app.prefs, docs: app.docs.length, params, automated: navigator.webdriver === true, popout: popout || !!app.popout, safeMode: app.safeMode });
-  if (answer === "window") app.run("file.welcome", { first: !app.prefs.toursSeen?.welcome && !Object.keys(app.prefs.kindUse || {}).length });
-  else if (answer === "document") import("./catalog/start.js").then((m) => m.startEmpty(app, app.prefs.emptyStart)).catch((err) => app.toast(err.message, "danger"));
+  if (answer === "window") await app.run("file.welcome", { first: !app.prefs.toursSeen?.welcome && !Object.keys(app.prefs.kindUse || {}).length });
+  else if (answer === "document") await import("./catalog/start.js").then((m) => m.startEmpty(app, app.prefs.emptyStart)).catch((err) => app.toast(err.message, "danger"));
 }
