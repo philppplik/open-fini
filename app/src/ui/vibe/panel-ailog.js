@@ -35,7 +35,7 @@ export async function exportAiLogDialog(app) {
           const { platform } = await import("../../platform/index.js");
           let build = "";
           try {
-            build = (await (await import("../../core/env.js")).buildInfo())?.version || "";
+            build = await (await import("../../core/env.js")).buildLabel();
           } catch {
             /* development */
           }

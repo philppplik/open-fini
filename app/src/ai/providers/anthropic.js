@@ -196,7 +196,10 @@ export function createAnthropicProvider(opts = {}) {
           continue;
         }
         const type = obj.type || ev.event;
-        if (type === "ping") continue;
+        if (type === "ping") {
+          yield { type: "alive" };
+          continue;
+        }
         if (type === "error") {
           const e = obj.error || {};
           const st = e.type === "overloaded_error" ? 529 : e.type === "rate_limit_error" ? 429 : e.type === "api_error" ? 500 : e.type === "invalid_request_error" ? 400 : e.type === "authentication_error" ? 401 : 0;
@@ -233,6 +236,7 @@ export function createAnthropicProvider(opts = {}) {
             b.sig += d.signature;
           } else if (d.type === "input_json_delta") {
             b.json += d.partial_json || "";
+            yield { type: "alive" };
           }
         } else if (type === "content_block_stop") {
           const b = blocks.get(obj.index);

@@ -88,7 +88,7 @@ export function webTools(app) {
       if (!ws.web.has(path)) ws.web.create(path, a.content);
       else {
         const old = ws.web.text(path);
-        const { trimmedChange } = await import("../../ui/code/util.js");
+        const { trimmedChange } = await import("../../engine/web/edit.js");
         ws.editors.applyChanges(path, [trimmedChange(old, a.content)], { userEvent: "input.ai" });
       }
       if (/\.html?$/i.test(path) && !ws.page) ws.showPage(path);
@@ -172,7 +172,7 @@ export function webTools(app) {
       } else {
         const r = E.formatText(lang, text, opts);
         if (!r.ok) throw new Error(r.error);
-        if (r.text !== text) change = (await import("../../ui/code/util.js")).trimmedChange(text, r.text);
+        if (r.text !== text) change = (await import("../../engine/web/edit.js")).trimmedChange(text, r.text);
       }
       if (change && text.slice(change.from, change.to) !== change.insert) ws.editors.applyChanges(a.path, [change], { userEvent: "input.ai" });
       else change = null;

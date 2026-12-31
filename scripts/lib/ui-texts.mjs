@@ -25,7 +25,7 @@ export const NOT_INTERFACE = [
   [/^i18n\//, "the runtime itself"],
   [/^(vibe\/tools|capabilities)\//, "tool names, descriptions and results: read by the model, in English by design"],
   [/^ai\/(skills|studio-map|tool-args|packs|agent|local|mcp|ollama-transport|providers\/openai)|^collab\/crypto\.js$|^(proto|scene|world)\/ai-|^collab\/comment-context\.js$|^vibe\/(utility-lib|design-lib|script-lib|context-items|session|orchestrator|agents|custom-tools|query|web-access|web-scrape|locks|memory)\.js$/, "instructions to the model and its reports"],
-  [/^mcp\/(host|runner)\.js$|^vibe\/(completion|ledger|call-help)\.js$/, "answers to an external agent and reminders to the model"],
+  [/^mcp\/(host|runner)\.js$|^vibe\/(completion|ledger|call-help|attach)\.js$/, "answers to an external agent and notes to the model"],
   [/^extensions\/place-api\.js$/, "errors for the author of an extension"],
   [/^engine\/sound\/plan-bin\.js$/, "names of the sections in a binary format"],
   [/^ai\/providers\/mock\.js$/, "the scripted demo assistant"],

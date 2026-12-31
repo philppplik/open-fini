@@ -15,6 +15,12 @@ export function buildInfo() {
   return buildInfoPromise;
 }
 
+/** "1.4.0-beta.5+42efde2": the version and commit that logs and reports name; "development" outside a build. */
+export async function buildLabel() {
+  const info = await buildInfo();
+  return info?.version ? `${info.version}${info.commit ? `+${String(info.commit).slice(0, 7)}` : ""}` : "development";
+}
+
 const safe = async (fn, fallback = null) => {
   try {
     return await fn();

@@ -115,7 +115,10 @@ export function studioScope(id) {
   return `For ${s.makes}. Not for: ${not(s)} (other studios of OpenFini).`;
 }
 
+/** Studios that people can use and the assistant has no tools for: they are listed, and get no tasks. */
+const WITHOUT_TOOLS = [{ id: "sound", name: "Sound", labs: true, makes: "beats and songs with drum pads, a step grid and a timeline, exported as WAV; the assistant has no tools for it yet", not: [["the sound of a film: voice, music under a video, captions", "scene"]], start: [], look: [] }].filter((s) => !by.has(s.id));
+
 /** For people in a terminal and for documentation. */
 export function studioRows() {
-  return STUDIO_MAP.map((s) => ({ id: s.id, name: s.name, makes: s.makes, notFor: s.not.map(([what, where]) => ({ what, use: where })), start: s.start, look: s.look, goesTo: HANDOFFS.filter((h) => h.from.includes(s.id)).flatMap((h) => h.to.map((to) => ({ studio: to, how: h.how, tools: h.tools || [] }))), ...(s.labs ? { labs: true } : {}) }));
+  return [...STUDIO_MAP, ...WITHOUT_TOOLS].map((s) => ({ id: s.id, name: s.name, makes: s.makes, notFor: s.not.map(([what, where]) => ({ what, use: where })), start: s.start, look: s.look, goesTo: HANDOFFS.filter((h) => h.from.includes(s.id)).flatMap((h) => h.to.map((to) => ({ studio: to, how: h.how, tools: h.tools || [] }))), ...(s.labs ? { labs: true } : {}) }));
 }

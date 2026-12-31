@@ -46,7 +46,7 @@ export function fakeFetch(handler) {
 
 export async function collect(iter) {
   const out = [];
-  for await (const e of iter) out.push(e);
+  for await (const e of iter) if (e?.type !== "alive") out.push(e); // signs of life say nothing
   return out;
 }
 

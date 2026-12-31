@@ -40,12 +40,12 @@ const STUDIO_OF = {
   "Layers and vector": "vector", Pixel: "pixel", "Image editing": "pixel", "Pages and master pages": "layout", "Tables and charts": "layout",
   "Code and websites": "code", "Frameworks, libraries and documents": "code", LaTeX: "code", "Git and publishing": "code",
   "Office documents": "document", Presentation: "slides", Spreadsheets: "sheet", Whiteboard: "board", Scene: "scene", "Scene understanding": "scene",
-  "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world",
+  "Scene automation": "scene", "Scene motion": "scene", Proto: "proto", World: "world", Sound: "sound",
 };
 /** Tools that open a new document from the one of the call; the others of that class need none. */
 const FROM_DOCUMENT = /_to_/;
 /** Tools without a document. */
-const NO_DOCUMENT = new Set(["list_templates", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "list_export_options", "type_scale", "make_palette", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "world_materials"]);
+const NO_DOCUMENT = new Set(["list_templates", "search_packages", "office_formats", "scene_catalog", "list_effects", "list_supported_formats", "type_scale", "make_palette", "encode_text", "decode_text", "get_app_logs", "get_diagnostics", "world_materials"]);
 
 /** Changing tools that take data from another document: they see everything the agent may read. */
 const READS_OTHERS = new Set(["office_sheet_to_document", "office_document_to_slides", "office_board_to_document", "office_tables_to_sheet", "slides_insert_chart", "slides_refresh_charts", "board_add_chart", "office_mail_merge"]);
@@ -486,11 +486,12 @@ export function createRunner({ app, documents, onOpen = () => {}, saveVersion = 
       version: (id) => versionOf(byId(id)),
       changes,
       state,
-      outline: async (id, s) => (await run(s, id, OUTLINE[kindOf(byId(id))] || "office_describe", {})).out,
+      outline: async (id, s) => kindOf(byId(id)) === "sound" && !catalog().has("sound_describe") ? (await import("../engine/sound/outline.js")).songOutline(byId(id).office.model) : (await run(s, id, OUTLINE[kindOf(byId(id))] || "office_describe", {})).out,
       async picture(id, s, a) {
         const doc = byId(id);
         // no tool draws a website: its preview is a sandboxed frame that the app cannot read back
         if (doc.web) throw new ToolError("OpenFini cannot take pictures of websites yet. Look with get_page_outline, inspect_element and measure_element, or open the files in a browser of your own.", { code: "unsupported" });
+        if (kindOf(doc) === "sound") throw new ToolError("A song has no picture. Read it with get_state.", { code: "unsupported" });
         const [name, args] = pictureOf(doc);
         const page = kindOf(doc) === "design" && a.page ? doc.pages[a.page - 1] : null; // the tool draws the page in front
         if (kindOf(doc) === "design" && a.page && !page) throw new ToolError(`There is no page ${a.page}. The document has ${doc.pages.length}.`, { code: "not_found" });

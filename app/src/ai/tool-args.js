@@ -149,6 +149,11 @@ function fix(value, schema, path, notes, strict = false) {
     value = String(value);
   }
   if (want.length === 1 && want[0] === "array" && value !== null && value !== undefined && !Array.isArray(value) && isObject(schema.items) && !/^\s*[[{]/.test(value)) {
+    // "#ff0000, #00ff00": colors never contain a comma
+    if (typeof value === "string" && /^\s*#[\da-f]{3,8}(\s*,\s*#[\da-f]{3,8})+\s*$/i.test(value) && types(schema.items).includes("string")) {
+      note("a text with commas; used it as a list");
+      return value.split(",").map((v) => v.trim());
+    }
     const one = fix(value, schema.items, path, [], strict);
     if (types(schema.items).length && !validateSchema(one, schema.items).length) {
       note("a single value; used it as a list with one entry");

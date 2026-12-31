@@ -251,7 +251,9 @@ Vibe works until the job is finished, not until a number of steps is used up. A 
 - **It needs you.** Questions come with short choices. When you let it *work through*, a question is noted with the assumption Vibe goes
   on with, and shown at the end. Answer it later and Vibe adjusts. Without your answer Vibe never assumes a yes to sending, buying,
   publishing or accepting terms: it leaves that out, goes on with the rest and tells you. While it uses the computer, every question waits.
-- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits.
+- **A limit is reached.** Working time, steps, tokens or cost. *Continue* goes on where it stopped, with fresh limits. The limits in the table
+  below stop only a run that got nothing done since the last time: one that makes progress gets the same amount again (tokens at most four
+  times, because they cost money). A limit you entered yourself always stops; *Continue without this limit* removes it and goes on.
 - **It goes in circles.** The same call failed or repeated again and again.
 - **You pressed Stop.** This works at once, also while Vibe waits for the network.
 
@@ -327,6 +329,7 @@ The assistant, the task planner, the MCP server and `ofini studios` use the same
 | Proto | interfaces of apps and websites as a design: screens, components, variables, clickable prototypes | code that runs (code); posters and logos (vector); presentations (slides) |
 | World | everything in 3D: objects, rooms, products, materials, light, cameras, and ALL movement of 3D objects and 3D cameras | titles, sound, cuts, video files (scene); flat drawings that only look like 3D (vector) |
 | Scene | video on a timeline: cutting footage, sound, captions, titles, transitions, 2D motion graphics, video export | building or animating 3D objects and 3D cameras: it only shows a World scene as a finished clip (world); slides a person presents (slides); one still picture (pixel) |
+| Sound | beats and songs with drum pads, a step grid and a timeline, exported as WAV; the assistant has no tools for it yet | the sound of a film: voice, music under a video, captions (scene) |
 
 ## Sub-agents
 
@@ -638,6 +641,9 @@ Sources: opencode.ai/docs/server, /docs/sdk, /docs/zen, /docs/providers.
   through the same importers as File ▸ Open (images in Pixel, SVG in Vector, PDF and Illustrator in Layout with the
   default import options, PSD, IDML, Sketch, text and code files in Code). Opening asks for approval only in Careful
   mode. Attachments are kept in memory for the session; after a restart attach the file again.
+  What the model gets of a file (`vibe/attach.js`): a picture with at most 2000 px, converted when it is not PNG, JPEG, WebP or GIF; the first 60,000
+  characters of a text file or SVG; for PDF, Office, Photoshop and similar files a note to open them. When the service refuses a picture, stays silent
+  or answers with nothing, the request goes out once more without it, and the chat says so (`ai/model-limits.js`).
 - **Comments** (`tools/comments.js`, work without a room, saved in the document): `list_comments` and `get_comment_context` (read-only;
   every thread comes with the exact target: layer id/name/type/bounds, code file + lines + excerpt, website element + HTML, Office
   paragraph + quote; the context adds a cropped screenshot or surrounding lines), `add_comment`, `reply_comment`, `resolve_comment`.

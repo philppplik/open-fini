@@ -65,6 +65,7 @@ export class SessionView extends Emitter {
   get parked() { return this.session.parked; }
   get resumable() { return this.session.resumable; }
   continueRun() { return this.session.continueRun(); }
+  liftLimit() { return this.session.liftLimit(); }
   retryNow() { return this.session.retryNow(); }
   switchModel(choice) { return this.session.switchModel(choice); }
   steer(text, files) { return this.session.steer(text, files); }
@@ -93,7 +94,7 @@ export class SessionView extends Emitter {
   undoTask(id) { return this.session.undoTask(id); }
   settings() { return this.session.settings(); }
   setOverrides(p) { return this.session.setOverrides(p); }
-  send(text, files, keep) { return this.session.send(text, files, keep); }
+  send(text, files, keep, o) { return this.session.send(text, files, keep, o); }
   abort() { return this.session.abort(); }
   undoLastRun(o) { return this.session.undoLastRun(o); }
   redoLastRun() { return this.session.redoLastRun(); }
@@ -245,7 +246,10 @@ export class VibeHub extends Emitter {
     if (!id || id === "demo") return provider;
     const { ModelLimits, withLimits } = await this.ai();
     this.limits ||= kvGet(LIMITS_KEY).catch(() => null).then((saved) => new ModelLimits(saved || {}, { onChange: (all) => void kvSet(LIMITS_KEY, all).catch(() => {}) }));
-    return withLimits(provider, await this.limits, id);
+    // a program on this computer may load a model or look at a picture for minutes: nothing there counts as silence
+    const rec = vibeStore.provider(id);
+    const here = rec?.preset === "openfini-local" || /^https?:\/\/(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(rec?.baseUrl || "");
+    return withLimits(provider, await this.limits, id, here ? { silence: 0 } : {});
   }
 
   async #provider(id) {

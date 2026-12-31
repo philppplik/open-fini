@@ -55,7 +55,8 @@ Repaired after beta.5, so they are in the next version.
 | `sound-engine-worklet` failed once in a full run: the playhead went back | repaired | #360 | `tests/sound/engine/loop.test.js`; twenty runs on a busy computer |
 | No import of sound files | repaired | #352 | open MP3, WAV, M4A, OGG and FLAC in the installed app |
 | No recording, no MP3 or FLAC export | open | | |
-| The assistant has no tools for sound; Sound is missing in the list of studios for MCP | open | issue #308 | `ofini` and MCP name the studio |
+| Sound is missing in the list of studios for `ofini` and MCP | repaired | #308, `fix/assistant-reliability` | `ofini studios sound`, `ofini mcp --file song.ofini --studio sound` |
+| The assistant has no tools for sound | open | branch `feat/sound-tools` | ask Vibe for a beat |
 | Large songs take 31 to 39 seconds to export | open | | measure three minutes with 24 tracks |
 | The first pad after a restart can come a quarter of a second late | open | | journey `sound-pad-latency` |
 | The output of the computer does not start: Play turns to Pause, the time stays at 1.1.00, no message | open | seen before #365 (456e96e9), which should answer after 5 seconds | check with #365: a message comes, or the song plays |
@@ -66,11 +67,15 @@ Repaired after beta.5, so they are in the next version.
 | Known issue | State | Branch or pull request | Proof |
 | --- | --- | --- | --- |
 | Free and local models are slow for small changes | repaired, not yet measured with real models | #351, #358 | change a headline and settle its comment with a free model: requests, tokens and seconds before and after |
-| Code file mode: preview tools fail with undefined `probe` and `rehearse` | open | issue #306 | call both tools without a window |
-| MCP `list_export_options` loses the open file | open | issue #307 | call it without `document` |
-| Code `write_file` needs a window when it replaces a file of a template | open | issue #309 | replace such a file without a window |
+| Code file mode: preview tools fail with undefined `probe` and `rehearse` | repaired | #306, `fix/assistant-reliability` | call both tools without a window |
+| MCP `list_export_options` loses the open file | repaired | #307, `fix/assistant-reliability` | call it without `document` |
+| Code `write_file` needs a window when it replaces a file of a template | repaired | #309, `fix/assistant-reliability` | replace such a file without a window |
+| A chat with pictures or files does not answer any more (#375, #376) | repaired | `fix/assistant-reliability` | `tests/vibe/attachments.test.js`: 13 kinds of files, 6 kinds of models, 12 kinds of trouble; in the installed app a photo with a free router model |
+| Runs stop after a fixed number of steps; the AI log says "development"; the same failing call dozens of times | repaired | `fix/assistant-reliability` | `tests/vibe/field-faults.test.js`; in the installed app: export the AI log and read `build` |
+| Undoing one step could remove a picture or text that a later layer still shows | repaired | the search ended at the first group without it | `tests/vibe/checkpoints.test.js` |
+| The assistant could submit a form of the preview to another place without asking | repaired | asks every time, a local form does not | `tests/vibe/preview-asks.test.js` |
 | Undo of single steps of the assistant is gone after a restart | open | | |
-| The tool search misses whole German sentences | open | | the list of questions in the tests of the tool search, in German |
+| The tool search misses whole German sentences | repaired | right tool in the first five: German 40 of 40, English 39 of 40; sentences kept apart from the tuning 19 and 21 of 24 | the list of questions in the tests of the tool search, in German |
 | The pointer of the assistant stands still while energy saving is on | by design | | say so in the settings |
 
 ## World, Scene, Proto, voice

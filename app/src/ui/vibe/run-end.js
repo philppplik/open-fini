@@ -9,11 +9,11 @@ import { iconEl } from "../toolbox.js";
 import { clock } from "../activity-bar.js";
 
 const SHOWN = 6;
-const go = (session, el, fail) => {
-  const b = h("button.of-btn.of-btn--sm.of-btn--primary", { type: "button" }, iconEl("play-circle"), t("Continue"));
+const go = (session, el, fail, lift = false) => {
+  const b = h(`button.of-btn.of-btn--sm${lift ? "" : ".of-btn--primary"}`, { type: "button" }, lift ? null : iconEl("play-circle"), lift ? t("Continue without this limit") : t("Continue"));
   b.addEventListener("click", () => {
     b.disabled = true;
-    session.continueRun().then(() => el().remove(), (err) => {
+    (lift ? session.liftLimit() : session.continueRun()).then(() => el().remove(), (err) => {
       b.disabled = false;
       fail(err);
     });
@@ -59,7 +59,7 @@ export function endCard(session, status, { fail = () => {} } = {}) {
     h("div.of-vend__head", iconEl(good ? "check2-circle" : status.reason === "error" ? "exclamation-triangle" : status.reason === "question" ? "question-circle" : "pause"), h("strong", head), h("small", facts)),
     list(t("Still open"), open),
     asked.length ? h("div.of-vend__part", h("b", t("Decided without you")), asked.map((q) => parked(session, q))) : null,
-    status.canContinue && status.reason !== "question" ? h("div.of-vend__acts", go(session, () => el, fail), h("small", t("Or write what should happen next."))) : null,
+    status.canContinue && status.reason !== "question" ? h("div.of-vend__acts", go(session, () => el, fail), session.chat.run?.ownLimit ? go(session, () => el, fail, true) : null, h("small", t("Or write what should happen next."))) : null,
   );
   return el;
 }
@@ -70,6 +70,6 @@ export function resumeCard(session, { fail = () => {} } = {}) {
   const el = h("section.of-vend", { "data-reason": "interrupted", role: "status" },
     h("div.of-vend__head", iconEl("pause"), h("strong", r.reason === "interrupted" ? t("This job was interrupted") : t("This job is not finished")), h("small", r.total ? t("{done} of {total} points done", { done: r.done, total: r.total }) : "")),
     r.goal ? h("p", r.goal) : null,
-    h("div.of-vend__acts", go(session, () => el, fail)));
+    h("div.of-vend__acts", go(session, () => el, fail), r.ownLimit ? go(session, () => el, fail, true) : null));
   return el;
 }

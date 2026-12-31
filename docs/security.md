@@ -127,6 +127,9 @@ after every redirect, no cookies or credentials, size and time limits, results w
 - **run_code** runs JavaScript in a fresh Web Worker whose network, storage, import and worker globals are removed from
   the global object and its prototype chain, under the app's Content-Security-Policy, and terminated after at most 30 s.
 - **clipboard_read** asks every time; the text is treated as untrusted.
+- **preview_interact** (trying out a page in the preview) asks every time when the code of the page can send something to another place
+  and a step could start it (click, key, typing, submit). It reads the code for requests (`engine/web/sends.js`); hidden requests are not
+  found. A page that sends nothing runs without a question.
 - **Knowledge base** sources are indexed on this device. Embeddings are computed by your configured embedding provider
   when one is set (the chunk text is sent to it); without one, retrieval is BM25 with no network at all.
 

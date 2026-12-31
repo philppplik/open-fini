@@ -1,7 +1,7 @@
 // Agent loop: streams the model, executes tool calls, validates input, handles approval, retries, aborts.
 // Pure: talks to a provider object only (see providers/*), never to the DOM or network directly.
 
-import { abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
+import { ProviderError, abortError, isAbortError, makeId, sleep as defaultSleep, textOf, toBlocks } from "./util.js";
 import { validateSchema } from "../core/json-schema.js";
 import { createProgressGuard } from "./progress-guard.js";
 import { refusedForAssistant } from "../platform/native-door.js";
@@ -76,9 +76,9 @@ export function truncateText(text, max) {
  * replaced by short markers (oldest first); if still too large, old long text is shortened.
  * The last `keepRecent` messages are never touched. The input is not mutated.
  * @param {{role:string,content:any}[]} messages
- * @param {{maxChars?:number, keepRecent?:number}} [opts]
+ * @param {{maxChars?:number, keepRecent?:number, only?:"images"}} [opts] `only`: nothing but the pictures goes
  */
-export function compactMessages(messages, { maxChars = 200000, keepRecent = 6 } = {}) {
+export function compactMessages(messages, { maxChars = 200000, keepRecent = 6, only } = {}) {
   const total = (arr) => arr.reduce((n, m) => n + messageChars(m), 0);
   if (total(messages) <= maxChars) return messages;
   const out = messages.map((m) => (typeof m.content === "string" ? m : { ...m, content: m.content.map((b) => ({ ...b })) }));
@@ -116,6 +116,7 @@ export function compactMessages(messages, { maxChars = 200000, keepRecent = 6 } 
     }
     return null;
   });
+  if (only) return out;
   // 2) old tool results
   edit((m, b) => (b && b.type === "tool_result" && blockChars(b) > 40 ? { ...b, content: "[result omitted]" } : null));
   // 3) old long text and tool inputs
@@ -363,7 +364,7 @@ export async function runAgent(o) {
     async function read() {
       for await (const ev of provider.stream(request, { signal })) {
         if (aborted()) throw abortError(signal);
-        if (!["usage", "route_retry", "route_fallback", "model_limit"].includes(ev.type)) lap("first");
+        if (!["usage", "route_retry", "route_fallback", "model_limit", "alive"].includes(ev.type)) lap("first");
         switch (ev.type) {
           case "tool_call_start": // the name comes from the model: only tools that exist, and each call once
             if (toolMap.has(ev.name) && typeof ev.id === "string" && !told.has(ev.id)) {
@@ -415,6 +416,9 @@ export async function runAgent(o) {
         message = { role: "assistant", content };
         if (calls.length) stopReason = "tool_use";
       }
+      const empty = stopReason === "end" && !calls.length && !textOf(message.content).trim();
+      // after some work a model may end without a word (vibe/completion.js asks for one); as the answer to a request it is a failure
+      if (empty && !callCount) throw new ProviderError("The model sent an empty answer.", { code: "empty_response", retryable: true, category: "empty", fallbackWorthy: true });
       return { message, stopReason, callErrors };
     }
   }
@@ -469,7 +473,7 @@ export async function runAgent(o) {
           failed(e);
           if (isAbortError(e) || aborted()) throw abortError(signal);
           if (e?.category === "context_length") throw e;
-          const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000);
+          const wait = onOutage && (!e?.retryable || attempt >= retries || e?.retryAfterMs > 3000 || e?.code === "silent");
           if (wait && (await abortRace(Promise.resolve(onOutage({ attempt: attempt + 1, category: e?.category || "unknown", retryable: !!e?.retryable, retryAfterMs: e?.retryAfterMs, status: e?.status, error: String(e?.message || e), step: steps }))))) {
             emit({ type: "retry", attempt: attempt + 1, error: String(e.message || e), status: e.status, delayMs: 0 });
             continue;
@@ -540,7 +544,9 @@ export async function runAgent(o) {
     let content;
     let isError = false;
     let declined = false;
-    const fail = (msg) => {
+    let kind = ""; // the mistake without its details (progress-guard.js)
+    const fail = (msg, what = String(msg).replace(/[“"'`][^”"'`]*[”"'`]/g, "…").replace(/\d+/g, "#").slice(0, 120)) => {
+      kind = what;
       content = msg;
       isError = true;
     };
@@ -559,7 +565,7 @@ export async function runAgent(o) {
     } else {
       const problems = validateSchema(input, tool.inputSchema, "input");
       if (problems.length) {
-        fail(wrongCalls.text(name, input, tool.inputSchema, { problems }));
+        fail(wrongCalls.text(name, input, tool.inputSchema, { problems }), `input ${problems.map((p) => p.split(/[\s:]/)[0]).sort().join()}`);
       } else {
         wrongCalls.ok(name);
         try {
@@ -592,7 +598,7 @@ export async function runAgent(o) {
     // loop guard
     callCount++;
     if (!aborted()) {
-      const g = guard.record({ name, input, isError, result: content });
+      const g = guard.record({ name, input, isError, result: content, kind: declined ? "" : kind, readOnly: !!tool?.readOnly });
       stuck ||= g.stuck;
       if (g.hint) content = typeof content === "string" && isError ? `${content}\n\n${g.hint}` : [...toBlocks(content), { type: "text", text: g.hint }];
     }
@@ -638,10 +644,13 @@ export async function runAgent(o) {
         return await callModel(history);
       } catch (e) {
         // the transcript is too long for this model: shorten it and find out how much it takes
-        if (e?.category !== "context_length" || round >= 5) throw e;
+        if (e?.category !== "context_length" || round >= 6) throw e;
         const now = estimateTokens(history);
         contextBudget = Math.floor(Math.min(contextBudget || Infinity, now) * 0.6);
         fold(contextBudget, 1);
+        if (estimateTokens(history) < now) continue;
+        // only the newest messages are left: their pictures are the last thing that can go
+        history = compactMessages(history, { maxChars: 0, keepRecent: 0, only: "images" });
         if (estimateTokens(history) >= now) throw e;
       }
     }
@@ -682,7 +691,7 @@ export async function runAgent(o) {
     }
     const calls = content.filter((b) => b.type === "tool_use");
     if (content.length) push({ role: "assistant", content });
-    if (stopReason === "error" && !calls.length) return result("error", { error: "The model stopped with an error." });
+    if (stopReason === "error" && !calls.length) return result("error", { error: "The model stopped with an error.", errorInfo: { code: "model_stopped", category: "stopped_early" } });
     if (!calls.length) {
       const truncated = stopReason === "max_tokens";
       const extra = truncated ? { truncated: true } : {};

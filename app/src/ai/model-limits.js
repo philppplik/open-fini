@@ -9,13 +9,25 @@
 //   images   the model cannot see pictures: they were replaced by a text      refused   the service refused these pictures only
 //   tools    only the first n tools were listed; the list starts with the important ones (vibe/session.js)
 //
+// Pictures are the usual reason why a request fails, stays without an answer or gets an empty one, and few services say so.
+// A request with pictures that fails is therefore tried once without them. When that works, these pictures are left out for
+// some minutes; when it fails as well, the first error counts and nothing is learned.
+// `silence`: ms without any event after which a request counts as lost (error "timeout"). 0 for programs on this computer.
+//
 // Invariants: only the REQUEST changes, the messages of the chat are never touched. A failed request is repeated once per
-// limit, and only when nothing of the answer was shown yet.
-import { toBlocks } from "./util.js";
+// limit, and only when no word of the answer was shown yet.
+import { ProviderError, abortError, combineSignals, isAbortError, toBlocks } from "./util.js";
 
 const WEEK = 7 * 24 * 3600 * 1000;
 const KEEP = 6; // pictures of earlier messages that are sent again and again; dropped in threes, so that prompt caches stay valid
 const DROP = 3;
+const SOON = 10 * 60 * 1000; // how long a guess is believed: a model that changes with every request, pictures that made trouble
+export const SILENCE = 5 * 60 * 1000; // large models may think for minutes without a word
+const SILENCE_IMAGES = 2 * 60 * 1000; // with pictures, for a model that never answered to one
+const STOPPED = 40 * 1000; // stopped by the person after this long without a word: the next try goes without the pictures
+
+/** Names that stand for a changing choice of models: what one request could do says nothing about the next. */
+export const isRouter = (model) => /^~|(^|[/~-])(auto|router|free|latest)(:[\w-]+)?$/i.test(String(model || ""));
 
 export class ModelLimits {
   constructor(saved = {}, { now = () => Date.now(), onChange = () => {} } = {}) {
@@ -23,10 +35,32 @@ export class ModelLimits {
     this.onChange = onChange;
     this.learned = saved && typeof saved === "object" ? { ...saved } : {}; // key -> { blind?: time, tools?: [n, time] }
     this.listed = new Map(); // key -> vision, from a model list
+    this.guessed = new Map(); // key -> time: blind for the moment only
+    this.saw = new Set(); // keys that answered to a request with pictures
+    this.trouble = new Map(); // key + picture -> { n, at }: failures that may have to do with it
   }
   #fresh = (at) => Number.isFinite(at) && this.now() - at < WEEK;
   sees(key) {
-    return this.#fresh(this.learned[key]?.blind) ? false : this.listed.get(key);
+    if (this.now() - this.guessed.get(key) < SOON) return false;
+    const listed = this.listed.get(key);
+    return this.#fresh(this.learned[key]?.blind) && listed !== true ? false : listed;
+  }
+  /** Blind for a week, or only for some minutes when the name stands for many models or the service itself says that it can see. */
+  blind(key, model) {
+    if (isRouter(model) || this.listed.get(key) === true) this.guessed.set(key, this.now());
+    else this.learn(key, { blind: true });
+  }
+  /** Notes `n` failures against these pictures; 2 are enough to leave them out. */
+  blame(key, ids, n = 1) {
+    for (const id of ids) this.trouble.set(`${key} ${id}`, { n: (this.bad(key, id) || 0) + n, at: this.now() });
+    if (this.trouble.size > 400) this.trouble.delete(this.trouble.keys().next().value);
+  }
+  bad(key, id) {
+    const x = this.trouble.get(`${key} ${id}`);
+    return x && this.now() - x.at < SOON ? x.n : 0;
+  }
+  clear(key, ids) {
+    for (const id of ids) this.trouble.delete(`${key} ${id}`);
   }
   maxTools(key) {
     const x = this.learned[key]?.tools;
@@ -52,6 +86,12 @@ export function aboutImages(err) {
   if (!ASKED.has(err?.status || 0) || !/image|vision|multi-?modal/i.test(text)) return "";
   if (THIS_PICTURE.test(text)) return "refused";
   return CANNOT_SEE.test(text) ? "blind" : err.status ? "refused" : "";
+}
+
+/** An error that does not name the pictures, but that they often cause: worth one try without them. */
+function maybeImages(err) {
+  if (err?.category === "auth" || err?.category === "rate_limit" || err?.category === "overloaded") return false;
+  return [400, 413, 415, 422, 500, 502, 504].includes(err?.status) || ["stream_truncated", "empty_response", "silent"].includes(err?.code);
 }
 
 /** The number in "At most 64 tools are supported per request", or 0. */
@@ -98,6 +138,20 @@ function mapImages(messages, swap) {
   });
 }
 
+/** What tells one picture from another, without keeping it. */
+const idOf = (b) => `${b.data?.length}:${String(b.data).slice(0, 40)}:${String(b.data).slice(-40)}`;
+function pictures(messages) {
+  const out = new Set();
+  const add = (b) => (isImage(b) ? out.add(idOf(b)) : b?.type === "tool_result" && Array.isArray(b.content) && b.content.forEach(add));
+  for (const m of messages || []) if (Array.isArray(m.content)) m.content.forEach(add);
+  return [...out];
+}
+const swapImages = (messages, bad) => mapImages(messages, (b, inTool) => bad(b) ? words(`[A picture was here, but the AI service did not take it.${inTool ? "" : " Do not guess what it shows; when it matters, ask the user."}]`) : b);
+
+/** Pictures no service takes: another format than these four, no data, more than about 15 MB. Old chats can hold some. */
+const FORMATS = /^image\/(png|jpe?g|webp|gif)$/i;
+const unusable = (b) => !FORMATS.test(b.mime || "image/png") || !b.data || b.data.length > 20_000_000;
+
 /** Every picture as a sentence with what is known about it. */
 export function withoutImages(messages, tools = []) {
   const look = tools.map((x) => x.name).filter((n) => LOOK.test(n)).slice(0, 4);
@@ -120,7 +174,34 @@ export function recentImages(messages, keep = KEEP) {
 
 // ------------------------------------------------------------------ the provider
 
-export function withLimits(provider, limits, id) {
+/** The events of `make(signal)`; after `ms` without one the request is given up as lost. */
+async function* watched(make, outer, ms) {
+  if (!ms) return yield* make(outer);
+  const ctl = new AbortController();
+  const both = combineSignals([outer, ctl.signal]);
+  const it = make(both.signal)[Symbol.asyncIterator]();
+  let timer;
+  let ended = false;
+  try {
+    for (;;) {
+      const quiet = new Promise((_, no) => {
+        timer = setTimeout(() => no(new ProviderError(`No sign of life for ${Math.round(ms / 1000)} seconds.`, { code: "silent", retryable: true, category: "timeout", fallbackWorthy: true })), ms);
+      });
+      const next = it.next();
+      next.catch(() => {}); // when the clock wins, nobody else listens
+      const r = await Promise.race([next, quiet]).finally(() => clearTimeout(timer));
+      if (r.done) return void (ended = true);
+      yield r.value;
+    }
+  } finally {
+    if (!ended) ctl.abort();
+    both.dispose();
+  }
+}
+
+const saysNothing = (ev) => ev.type === "done" && ev.stopReason !== "max_tokens" && !toBlocks(ev.message?.content).some((b) => b.type === "tool_use" || (b.type === "text" && b.text?.trim()));
+
+export function withLimits(provider, limits, id, { silence = SILENCE, silenceImages = Math.min(silence, SILENCE_IMAGES) } = {}) {
   const key = (model) => `${id}/${model}`;
   const stream = provider.stream.bind(provider);
   const list = provider.listModels?.bind(provider);
@@ -132,36 +213,69 @@ export function withLimits(provider, limits, id) {
     };
   }
   provider.sees = (model) => limits.sees(key(model));
-  provider.stream = async function* (request, o) {
+  provider.stream = async function* (request, o = {}) {
     const k = key(request.model);
-    const images = countImages(request.messages);
-    let strip = images > 0 && limits.sees(k) === false ? "images" : "";
+    const all = countImages(request.messages);
+    const usable = all ? swapImages(request.messages, unusable) : request.messages;
+    const kept = all ? recentImages(swapImages(usable, (b) => limits.bad(k, idOf(b)) > 1)) : request.messages;
+    const ids = pictures(kept); // what this request really shows
+    let strip = countImages(usable) && limits.sees(k) === false ? "images" : "";
+    let tell = strip || (all && countImages(recentImages(request.messages)) > countImages(kept) ? "refused" : "");
     let max = limits.maxTools(k);
+    let first = null; // the error of the try with pictures, while the one without them runs
     for (let tries = 0; ; tries++) {
-      const req = { ...request };
-      if (images) req.messages = strip ? withoutImages(request.messages, request.tools) : recentImages(request.messages);
+      const messages = strip === "images" ? withoutImages(usable, request.tools) : strip ? swapImages(usable, () => true) : kept;
+      const req = { ...request, messages };
+      const withPictures = !strip && ids.length > 0;
+      const known = limits.saw.has(k);
       if (request.tools?.length > max) req.tools = request.tools.slice(0, max);
       let shown = false;
+      const t0 = Date.now();
       try {
-        if (strip) yield { type: "model_limit", what: strip, model: request.model, n: images };
+        if (tell) yield { type: "model_limit", what: tell, model: request.model, n: all };
+        tell = "";
         if (req.tools !== request.tools) yield { type: "model_limit", what: "tools", model: request.model, n: max };
-        for await (const ev of stream(req, o)) {
-          shown = true;
+        for await (const ev of watched((signal) => stream(req, { ...o, signal }), o.signal, withPictures && !known ? silenceImages : silence)) {
+          if (withPictures && !known && saysNothing(ev)) throw new ProviderError("The model sent an empty answer.", { code: "empty_response", retryable: true, category: "empty", fallbackWorthy: true });
+          if (["text", "tool_call", "tool_call_start"].includes(ev.type)) shown = true;
+          if (ev.type === "done" && !saysNothing(ev)) {
+            if (withPictures) limits.saw.add(k), limits.clear(k, ids);
+            else if (first) limits.blame(k, ids, 2); // without the pictures it works
+          }
           yield ev;
         }
         return;
       } catch (err) {
-        if (shown || tries >= 3) throw err;
-        const n = toolLimit(err);
-        if (n && n < (req.tools?.length || 0)) {
-          limits.learn(k, { tools: n });
-          max = n;
+        if (isAbortError(err) || o.signal?.aborted) {
+          // the person gave up waiting: Continue must not end in the same silence
+          if (withPictures && !shown && Date.now() - t0 > STOPPED) limits.blame(k, ids, 2);
+          throw isAbortError(err) ? err : abortError(o.signal);
+        }
+        if (shown || tries >= 3) {
+          if (withPictures && !known && maybeImages(err)) limits.blame(k, ids); // broke off twice: the next try goes without them
+          throw err;
+        }
+        const m = toolLimit(err);
+        if (m && m < (req.tools?.length || 0)) {
+          limits.learn(k, { tools: m });
+          max = m;
           continue;
         }
-        const why = images && !strip ? aboutImages(err) : "";
-        if (!why) throw err;
-        if (why === "blind") limits.learn(k, { blind: true });
-        strip = why === "blind" ? "images" : "refused";
+        if (!withPictures) {
+          if (!strip || first) limits.clear(k, pictures(usable)); // it was not the pictures
+          if (!first) throw err;
+          throw err.retryable ? err : first;
+        }
+        const why = aboutImages(err);
+        if (!why && !maybeImages(err)) throw err;
+        if (!why && err.status >= 500) {
+          // a service that stumbles is asked again with the pictures first (ai/agent.js)
+          limits.blame(k, ids);
+          if (limits.bad(k, ids[0]) < 2) throw err;
+        }
+        if (why === "blind") limits.blind(k, request.model);
+        else first = err;
+        strip = tell = why === "blind" ? "images" : "refused";
       }
     }
   };

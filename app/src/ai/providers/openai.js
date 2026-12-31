@@ -386,6 +386,7 @@ export function createOpenAIProvider(opts = {}) {
             if (typeof fn.arguments === "string") slot.args += fn.arguments;
             else if (fn.arguments && typeof fn.arguments === "object") slot.args = JSON.stringify(fn.arguments);
           }
+          yield { type: "alive" }; // a long file is written without a word: nobody may take that for silence
         }
         if (choice.finish_reason) finish = choice.finish_reason;
       }

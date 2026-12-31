@@ -57,7 +57,7 @@ export function textcodecTools(app) {
         const next = tf.apply(text, { arg: a.arg, tabSize: a.tabSize || web.settings?.tabSize || 2, lang: path.split(".").pop() });
         edits.push({ path, text, next });
       }
-      const { trimmedChange } = await import("../../ui/code/util.js");
+      const { trimmedChange } = await import("../../engine/web/edit.js");
       for (const { path, text, next } of edits) {
         if (next === text) {
           results.push({ path, changed: false });

@@ -21,7 +21,7 @@ import { ERR, Handled, LIMITS, RpcError, SETTINGS_PATH, ToolError, fieldsOf, isO
 
 const SUITE_SCHEME = "ofini";
 const SKILL_SCHEME = "ofini-skill";
-export const STUDIO_SETS = Object.freeze(["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world"]);
+export const STUDIO_SETS = Object.freeze(["vector", "pixel", "layout", "code", "document", "sheet", "slides", "board", "scene", "proto", "world", "sound"]);
 
 const DOC = { type: "string", description: "Document id from list_documents (default: the document in front)" };
 const VERSION = { type: "integer", description: "Only change the document while it still has this version (default: the version you last saw)" };
@@ -299,6 +299,9 @@ export function suiteProvider(core) {
           return { studios: count, note: "Search with a query in plain words, with or without a studio. “all” means tools for several studios." };
         }
         const hits = S.search(a.query || "", { studio: a.studio, limit: a.limit || (a.query ? 12 : 40) }, protoList());
+        // a studio can exist without tools of its own: say so instead of “nothing matched”
+        const bare = a.studio && ![...S.catalog().values(), ...protoList()].some((x) => x.studio === a.studio && offered(x));
+        if (bare) return { tools: hits.map((x) => ({ name: x.name, studio: x.studio, does: does(x), call: S.signature(x) })), note: `The ${a.studio} studio has no tools for agents yet. get_state describes its documents; changes are made by the person in the app.${hits.length ? " The tools listed here work in several studios." : ""}` };
         if (!hits.length) return { tools: [], note: "Nothing matched. Try other words, or read the studio's guide with read_skill." };
         return { tools: hits.map((x) => ({ name: x.name, studio: x.studio, does: does(x), call: S.signature(x) })), note: 'Run one with run_tool {"tool": name, "input": {…}}. Send the types as shown: 12 and true without quotation marks, a list as [ ].' };
       }
@@ -349,6 +352,7 @@ export function suiteProvider(core) {
           s.sets.add(a.studio);
           s.notify?.({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
         }
+        if (!n) return { studio: a.studio, tools: 0, note: `The ${a.studio} studio has no tools for agents yet. get_state describes its documents.` };
         return { studio: a.studio, tools: n, note: "They are in your tool list now. If your client does not reload the list, use run_tool with their names." };
       }
       default:

@@ -66,7 +66,7 @@ function applyCrop(app, { r, w, hh, M, rotated }, { deletePixels = false, flipH 
     for (const n of page.root.children) doc.set(n, { m: mul(M, n.m) });
     if (deletePixels && !rotated && !flipH && !flipV) {
       const nodes = [];
-      for (const c of page.root.children) walk(c, (n) => n.type === "pixel" && nodes.push(n));
+      for (const c of page.root.children) walk(c, (n) => void (n.type === "pixel" && nodes.push(n)));
       for (const n of nodes) {
         const W = worldMatrix(n);
         // only axis-aligned, unscaled layers can be cropped losslessly

@@ -4,11 +4,17 @@
 // and preview_interact look at and try out the RENDERED page through the probe of ui/code/probe.js.
 import { tool, S } from "./helpers.js";
 import { DEVICE_PRESETS, UNITS, LAYOUTS, describeBox, VIEWPORT_LIMITS } from "../../engine/web/index.js";
+import { CapabilityError } from "../../capabilities/errors.js";
+import { internetBlocked } from "../../core/security.js";
+import { sendsOut } from "../../engine/web/sends.js";
 import { sanitizeProbe, PROBE_ACTIONS } from "../../ui/code/probe.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
 const LAYOUT_NAMES = { left: "codeLeft", right: "codeRight", top: "codeTop", bottom: "codeBottom", auto: "auto" };
+
+/** Steps that can start the page's own code: a click on a button submits a form just as well as "submit". */
+const STARTS = new Set(["click", "press", "submit", "check", "type"]);
 
 export function webViewTools(app) {
   /** The built Code studio workspace of the active website document (opening the studio when needed). */
@@ -20,6 +26,8 @@ export function webViewTools(app) {
     for (let i = 0; i < 100; i++) {
       const ws = app.codeUI;
       if (ws?.built && ws.doc === doc) {
+        // a file served without the app has the project, but nothing that draws or runs it
+        if (!ws.preview) throw new CapabilityError("needs_window", "There is no live preview here: this project is open as a file, without the OpenFini window. Nothing was run. preflight_site and check_problems check the files without a browser; get_page_outline and read_file show what is in them. To see or try out the page, open the project in OpenFini and connect to the app.");
         if (home === "vibe" && app.studio !== "vibe") app.setStudio("vibe");
         return ws;
       }
@@ -120,7 +128,7 @@ export function webViewTools(app) {
       return { ...r, scriptsEnabled: app.prefs?.previewScripts !== false, console: n ? ws.consoleLines.slice(-n).map((l) => `${l.level}: ${String(l.text).slice(0, 300)}`) : undefined };
     }, { readOnly: true }),
 
-    tool("preview_interact", "Tries the page out in the live preview like a visitor: a list of steps (click, type into a field, check a box, press a key, submit a form, hover, scroll, wait) run in order in the sandboxed preview, then the result is reported: what each step did, the console output it caused, the page state, and the elements matching `expect`. Use it to test menus, tabs, dialogs, form validation and scripts you wrote. Nothing in the project files changes. Links to other project pages switch the preview; external links and real form submissions are not followed.", {
+    tool("preview_interact", "Tries the page out in the live preview like a visitor: a list of steps (click, type into a field, check a box, press a key, submit a form, hover, scroll, wait) run in order in the sandboxed preview, then the result is reported: what each step did, the console output it caused, the page state, and the elements matching `expect`. Use it to test menus, tabs, dialogs, form validation and scripts you wrote. Nothing in the project files changes. Links to other project pages switch the preview; external links and real form submissions are not followed. When the code of the page can send something to another place, the user is asked first.", {
       steps: { type: "array", minItems: 1, maxItems: 20, description: "Steps in order", items: { type: "object", properties: {
         action: { type: "string", enum: PROBE_ACTIONS },
         selector: { type: "string", description: "CSS selector of the element (first match)" },
@@ -145,7 +153,18 @@ export function webViewTools(app) {
       } finally {
         await ws.preview.rehearse(false);
       }
-    }, { readOnly: true, exclusive: true }),
+    }, {
+      readOnly: true,
+      exclusive: true,
+      // like everything that leaves OpenFini: asked every time, in every mode. An external agent's page has no internet.
+      alwaysAsk: true,
+      needsApproval: (a) => {
+        const web = app.doc?.web;
+        if (!web || app.agent || app.network?.offline || internetBlocked(app.doc) || app.prefs?.previewScripts === false || !a?.steps?.some((s) => STARTS.has(s?.action))) return false;
+        const { can, hosts } = sendsOut(web.paths.filter((p) => web.isText(p)).map((p) => [p, web.text(p)]));
+        return can && `Try out the page in the preview (${[...new Set(a.steps.map((s) => s.action))].join(", ")})? Its code can send data${hosts.length ? ` to ${hosts.join(", ")}` : " over the internet"}, for example what is typed into a form.`;
+      },
+    }),
   ];
 
   async function interact(ws, a) {

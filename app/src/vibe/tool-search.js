@@ -73,6 +73,11 @@ export function searchTools(tools, query, { group, groups = {}, limit = 12, pref
   const pool = tools.map((t) => ({ t, group: groupOf.get(t.name) || "" })).filter((x) => !g || x.group.toLowerCase().includes(g));
   const spoken = split(query);
   const meant = spoken.filter((w) => !stop.has(w));
+  // with a studio open, tools that only work in another one are rarely meant
+  const listed = new Set(Object.values(STUDIO_TOOLSETS).flat());
+  const of = (names) => new Set(tools.filter((t) => names.has(t.name)).map((t) => groupOf.get(t.name)));
+  const here = prefer?.size ? of(prefer) : null;
+  const studios = here ? of(listed) : null;
   const words = [...new Set((meant.length ? meant : spoken).map(stem))];
   if (!words.length) return pool.sort((a, b) => a.t.name.localeCompare(b.t.name)).slice(0, limit).map((x) => ({ tool: x.t, group: x.group, score: 1 }));
   const docs = pool.map((x) => ({ ...x, i: indexOf(x.t, x.group) }));
@@ -104,6 +109,7 @@ export function searchTools(tools, query, { group, groups = {}, limit = 12, pref
     score *= 1 + 0.25 * (d.i.name.filter((n) => words.includes(n) || words.some((w) => ideasOf(w).some((to) => to.includes(n)))).length / d.i.name.length);
     if (everyday.has(d.t.name)) score *= 1.15;
     if (prefer?.has(d.t.name)) score *= 1.6;
+    else if (studios?.has(d.group) && !here.has(d.group)) score *= 0.6;
     if (d.i.phrases.includes(phrase)) score += 40;
     if (d.t.name === exact) score += 100;
     scored.push({ tool: d.t, group: d.group, score });
