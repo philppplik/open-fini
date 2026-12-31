@@ -121,3 +121,9 @@ test("port setting", () => {
   assert.equal(validPort("x"), 0);
   assert.equal(validPort(70000), 0);
 });
+
+test("files that begin with a dot are not served: they hold keys and the history of the project", () => {
+  const has = () => true;
+  for (const p of ["/.env", "/.git/config", "/sub/.npmrc", "/%2Eenv", "/.ssh/"]) assert.deepEqual(resolveRequest(p, { has, spa: true }), { path: null, status: 404 }, p);
+  assert.equal(resolveRequest("/.well-known/assetlinks.json", { has }).status, 200);
+});

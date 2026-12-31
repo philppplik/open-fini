@@ -132,6 +132,13 @@ pub fn safe_path(url_path: &str) -> Option<String> {
     Some(path)
 }
 
+/// `.env`, `.git/config`, `.npmrc`: a project folder holds secrets under such names, and no web server hands them out
+/// (`isPrivatePath` in JS).
+pub fn private_path(path: &str) -> bool {
+    path.split('/')
+        .any(|p| p.starts_with('.') && p != ".well-known")
+}
+
 /// Resolution order: the file, `<p>/index.html`, `<p>.html`, then with `spa` the entry for extension-less paths.
 pub fn resolve(path: &str, has: impl Fn(&str) -> bool, spa: bool, entry: &str) -> Option<String> {
     if has(path) {
@@ -386,6 +393,9 @@ fn handle(srv: &Srv, mut stream: TcpStream) {
     let Some(path) = safe_path(rest) else {
         return respond(&mut stream, 403, "text/plain", b"Forbidden", false);
     };
+    if private_path(&path) {
+        return respond(&mut stream, 404, "text/plain", b"Not found", head_only);
+    }
     let entry = lock(&srv.entry).clone();
     let Some(found) = resolve(
         &path,
@@ -558,6 +568,14 @@ mod tests {
             "a%0ab",
         ] {
             assert_eq!(safe_path(bad), None, "{bad}");
+        }
+        for (path, private) in [
+            (".env", true),
+            ("a/.git/config", true),
+            (".well-known/x.json", false),
+            ("a.b/c.html", false),
+        ] {
+            assert_eq!(private_path(path), private, "{path}");
         }
     }
 
