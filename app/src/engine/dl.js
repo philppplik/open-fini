@@ -333,12 +333,13 @@ function frameSpec(node) {
  * `{result, frames:[nodes], index}` so editors and the DL builder share one layout.
  */
 export function getStoryLayout(doc, node, pageNo = 1) {
-  const entry = doc.stories[node.storyId];
+  let entry = doc.stories[node.storyId];
   if (!entry) return null;
+  if (doc.mergeView) entry = { ...entry, story: doc.mergeView.story(entry.story) }; // layout/merge-source.js
   const frames = node.linked ? doc.framesOfStory(node.storyId) : [node];
   const used = fieldsOf(entry.story);
   const fields = used.size ? fieldValues(doc, pageNo, used, getStoryLayout) : null;
-  const key = `${fields ? JSON.stringify(fields) : ""}|${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${JSON.stringify(doc.styles).length}`;
+  const key = `${fields ? JSON.stringify(fields) : ""}|${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${idOf(doc.styles)}`;
   const cacheKey = `${node.storyId}|${pageNo}`;
   const hit = layoutCache.get(cacheKey);
   if (hit && hit.key === key) return { ...hit, index: frames.indexOf(node) };
@@ -384,7 +385,7 @@ function placeText(doc, node, pageNo) {
     node._bounds = { x: 0, y: 0, w, h };
     invalidateBounds(node);
   }
-  node._overflow = !!fr.overflow;
+  node._overflow = !!fr.overflow && lay.index === lay.frames.length - 1; // between linked frames the text just runs on
   return fr;
 }
 
@@ -439,7 +440,7 @@ function textItems(node, ctx) {
       });
     }
   }
-  return runs.length ? [{ t: "text", runs, m: ident() }] : [];
+  return runs.length ? [{ t: "text", runs, m: ident(), node: node.id }] : [];
 }
 
 // ------------------------------------------------------------------ tables and charts
@@ -451,7 +452,7 @@ function invalidateBounds(node) {
 function tableNodeItems(node, ctx) {
   let res;
   try {
-    res = renderTable(node, measurer, { fields: { pageNumber: String(ctx.pageNo || 1), pageCount: String(ctx.doc.pages.length) } });
+    res = renderTable(ctx.doc.mergeView?.table(node) || node, measurer, { fields: { pageNumber: String(ctx.pageNo || 1), pageCount: String(ctx.doc.pages.length) } });
   } catch {
     return [];
   }
@@ -541,6 +542,7 @@ function compileNode(node, ctx) {
     case "star":
     case "path":
       own = shapeItems(node);
+      if (own[0]) own[0].node = node.id; // text and shapes say whose they are (engine/color/text-contrast.js)
       break;
     case "text":
       own = textItems(node, ctx);

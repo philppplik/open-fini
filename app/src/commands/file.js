@@ -241,7 +241,8 @@ export function registerFileCommands(app) {
     }
   }, { shortcut: "Mod+Shift+P", enabled: hasDoc, icon: "image" });
 
-  def("file.placeFiles", "Place Files", async (a, { files, x, y }) => {
+  def("file.placeFiles", "Place Files", async (a, { files, x, y, page }) => {
+    if (page && a.doc?.pages?.includes(page)) a.setActivePage(page);
     for (const f of files) {
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -252,6 +253,7 @@ export function registerFileCommands(app) {
           // dropping onto an image frame fills that frame
           const hit = x != null ? pick(a.context, x, y, 4 / a.view.zoom, { deep: true }) : null;
           if (hit?.imageFrame) a.select([hit]);
+          else if (x != null) a.clearSelection(); // a frame selected elsewhere does not swallow the picture
           await placeFile(a, named, { x, y });
         }
       } catch (err) {

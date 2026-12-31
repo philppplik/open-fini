@@ -277,7 +277,7 @@ export class LineTool extends ShapeTool {
     this.drawing = false;
     if (!this.moved) return;
     const [dx, dy] = this.#end(e);
-    const node = createNode("path", { name: "Line", path: linePath(0, 0, dx, dy), m: translate(this.start[0], this.start[1]) });
+    const node = createNode("path", { name: t("Line"), path: linePath(0, 0, dx, dy), m: translate(this.start[0], this.start[1]) });
     applyStyle(this.app, node, { closed: false });
     addNodes(this.app, node, { label: "Add Line" });
     this.app.requestOverlay();

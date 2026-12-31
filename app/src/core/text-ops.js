@@ -8,6 +8,9 @@ import { storyFromPlain, emptyStory } from "../engine/layout/text-model.js";
 export const TEXT_DEFAULTS = Object.freeze({ fontFamily: "Inter", fontSize: 48, fontWeight: 400, fontStyle: "normal" });
 export const PARA_DEFAULTS = Object.freeze({ align: "left", lineHeight: 1.25 });
 
+/** How many document pixels a screen pixel (96 dpi) is worth: sizes for new objects, so that they are readable in print. */
+export const docUnit = (doc) => (doc?.dpi || 96) / 96;
+
 /** App-wide "current text style" used for new text. */
 export function currentTextStyle(app) {
   return app.textStyle || (app.textStyle = { char: { ...TEXT_DEFAULTS }, para: { ...PARA_DEFAULTS } });

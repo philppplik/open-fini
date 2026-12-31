@@ -79,7 +79,7 @@ export function createTable(o = {}) {
     const row = [];
     for (let c = 0; c < cols; c++) {
       let v = data && data[r] && data[r][c] != null ? String(data[r][c]) : '';
-      if (!data && r < headerRows && c >= (o.headerCols ?? 0)) v = `Column ${c + 1}`;
+      if (!data && r < headerRows && c >= (o.headerCols ?? 0)) v = o.columnName ? o.columnName(c + 1) : `Column ${c + 1}`;
       row.push({ v });
     }
     cells.push(row);

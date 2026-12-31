@@ -309,7 +309,8 @@ export function scriptTools(app, ctx) {
       ids: S.ids("Layers to measure (2-40 for pair measurements)"),
       tolerance: S.num("Px within which edges count as aligned (default 0.5)", { minimum: 0, maximum: 20 }),
     }, ["ids"], async (a) => {
-      const { measure, contrastRatio } = await lib();
+      const { measure } = await lib();
+      const { textContrast } = await import("../../engine/color/text-contrast.js");
       const nodes = nodesById(app, a.ids.slice(0, 40));
       const doc = app.doc;
       const boxes = nodes.map((n) => {
@@ -323,21 +324,14 @@ export function scriptTools(app, ctx) {
       });
       const m = measure(boxes, { tolerance: a.tolerance ?? 0.5 });
       const contrast = [];
+      const byPage = new Map();
       for (const n of nodes.filter((x) => x.type === "text")) {
         const pg = doc.pageOf(n) || app.page;
-        const flat = pageFacts(app, pg).flat;
-        const me = flat.find((f) => f.id === n.id);
-        const color = doc.stories[n.storyId]?.defaults?.char?.color || "#000000";
-        if (!me || me.w == null) continue;
-        const cx = me.x + me.w / 2;
-        const cy = me.y + me.h / 2;
-        // flat is top-most first within each parent; the first solid shape after the text that covers its center is the backdrop
-        const after = flat.slice(flat.indexOf(me) + 1);
-        const behind = after.find((f) => f.visible && f.type !== "text" && f.type !== "group" && /^#/.test(f.fill || "") && f.w != null && cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h);
-        const bg = behind ? behind.fill.slice(0, 7) : pg.bg || "#ffffff";
-        const ratio = contrastRatio(color, bg);
-        const size = doc.stories[n.storyId]?.defaults?.char?.fontSize || 12;
-        if (ratio != null) contrast.push({ id: n.id, color, background: bg, backdrop: behind ? behind.id : "page", ratio, passes: ratio >= (size >= 24 ? 3 : 4.5) });
+        if (!byPage.has(pg)) byPage.set(pg, textContrast(doc, pg));
+        const e = byPage.get(pg).get(n.id);
+        const worst = e && [...e.spots].sort((x, y) => x.ratio / x.need - y.ratio / y.need)[0];
+        if (worst) contrast.push({ id: n.id, color: worst.color, background: worst.background, backdrop: worst.backdrop, ratio: worst.ratio, passes: worst.ratio >= worst.need, ...(e.unsure && { note: "Part of the text stands on a picture, gradient or effect; look at a screenshot." }) });
+        else if (e?.unsure) contrast.push({ id: n.id, passes: null, note: "The text stands on a picture, gradient or effect; look at a screenshot." });
       }
       return { layers: boxes, ...m, ...(contrast.length ? { contrast } : {}) };
     }, { readOnly: true }),

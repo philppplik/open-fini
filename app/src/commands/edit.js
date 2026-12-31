@@ -69,7 +69,10 @@ export function registerEditCommands(app) {
   def("edit.paste", "Paste", async (a) => {
     if (a.tool?.paste?.()) return;
     if (a.clip?.kind === "pixels") return pastePixels(a, false);
-    if (a.clip) return ops.pasteClipboard(a);
+    if (a.clip) {
+      if (a.studio === "layout" && a.cv) a.setActivePage(a.cv.pageInView()); // onto the page one looks at
+      return ops.pasteClipboard(a);
+    }
     return a.run("file.pasteSystem");
   }, { shortcut: "Mod+V", enabled: hasDoc });
   def("edit.pasteInPlace", "Paste in Place", (a) => (a.clip?.kind === "pixels" ? pastePixels(a, true) : ops.pasteClipboard(a, { inPlace: true })), { shortcut: "Mod+Shift+V", enabled: (a) => !!a.doc && !!a.clip });
@@ -93,7 +96,7 @@ export function registerEditCommands(app) {
 
   // ---- arrange
   def("arrange.group", "Group", (a) => ops.groupSelection(a), { shortcut: "Mod+G", enabled: hasSel, icon: "collection" });
-  def("arrange.ungroup", "Ungroup", (a) => ops.ungroupSelection(a), { shortcut: "Mod+Shift+G", enabled: (a) => topLevelSelection(a).some((n) => n.type === "group") });
+  def("arrange.ungroup", "Ungroup", (a) => ops.ungroupSelection(a), { shortcut: "Mod+Shift+G", enabled: (a) => topLevelSelection(a).some((n) => n.type === "group"), icon: "view-stacked" });
   def("arrange.front", "Bring to Front", (a) => ops.arrange(a, "front"), { shortcut: "Mod+Shift+]", enabled: hasSel, icon: "layer-forward" });
   def("arrange.forward", "Bring Forward", (a) => ops.arrange(a, "forward"), { shortcut: "Mod+]", enabled: hasSel });
   def("arrange.backward", "Send Backward", (a) => ops.arrange(a, "backward"), { shortcut: "Mod+[", enabled: hasSel });
@@ -113,7 +116,7 @@ export function registerEditCommands(app) {
   def("arrange.rotateCCW", "Rotate 90° Counter-clockwise", (a) => ops.rotateSelection(a, -90), { enabled: hasSel, icon: "arrow-counterclockwise" });
 
   // ---- shape operations
-  def("shape.convert", "Convert to Curves", (a) => ops.convertToCurves(a), { shortcut: "Mod+Enter", enabled: hasSel });
+  def("shape.convert", "Convert to Curves", (a) => ops.convertToCurves(a), { shortcut: "Mod+Enter", enabled: hasSel, icon: "bezier2" });
   def("shape.expandStroke", "Expand Stroke", (a) => ops.expandStrokeOp(a), { enabled: hasSel });
   for (const [op, label, icon] of [
     ["union", "Add", "union"], ["subtract", "Subtract", "subtract"], ["intersect", "Intersect", "intersect"], ["xor", "Exclude", "exclude"], ["divide", "Divide", "divide"],

@@ -31,18 +31,15 @@ export function currentFormat(app) {
   const entry = app.doc.stories[node.storyId];
   const defaults = entry.defaults || { char: {}, para: {} };
   const baseChar = { fontFamily: "Inter", fontSize: 24, fontWeight: 400, fontStyle: "normal", color: node.fill?.type === "solid" ? node.fill.color : "#000000", ...(defaults.char || {}) };
-  let attrs = {};
-  let paraAttrs = {};
-  if (session) {
-    const from = Math.min(session.caret, session.anchor);
-    attrs = { ...T.getAttrsAt(entry.story, from), ...(session.pending || {}) };
-    const p = T.paragraphAt(entry.story, from);
-    paraAttrs = entry.story.paragraphs[p.index]?.attrs || {};
-  } else {
-    attrs = T.getAttrsAt(entry.story, 0);
-    paraAttrs = entry.story.paragraphs[0]?.attrs || {};
-  }
-  return { char: { ...baseChar, ...attrs }, para: { align: "left", lineHeight: 1.25, ...(defaults.para || {}), ...paraAttrs }, node, session };
+  const at = session ? Math.min(session.caret, session.anchor) : 0;
+  const para = entry.story.paragraphs[T.paragraphAt(entry.story, at).index] || {};
+  const base = { char: baseChar, para: { align: "left", lineHeight: 1.25, ...(defaults.para || {}) } };
+  return {
+    char: { ...T.resolveRun(T.getStyleAt(entry.story, at), para, app.doc.styles, base), ...(session?.pending || {}) },
+    para: T.resolveParagraph(para, app.doc.styles, base),
+    node,
+    session,
+  };
 }
 
 /** Applies character attributes to the selection, the caret (pending), or whole selected text objects. */
@@ -188,6 +185,7 @@ export class TextTool extends Tool {
     this.end(true);
     const entry = this.doc.stories[node.storyId];
     if (!entry) return;
+    this.doc.mergeView?.off(); // type in the template, not in the preview of a record
     this.s = { node, caret: 0, anchor: 0, goalX: null, pending: null };
     this.pending = null;
     this.app.textEditor = this.s;
@@ -480,16 +478,19 @@ export class TextTool extends Tool {
     this.#commit(T.deleteRange(this.#entry().story, from, to), from, from);
   }
 
+  /** Makes the text object of a drawn, still empty frame: the first character does it, and so does a field. */
+  startPending() {
+    const p = this.pending;
+    if (this.s || !p) return;
+    this.pending = null;
+    const style = currentTextStyle(this.app);
+    this.edit(addTextNode(this.app, { text: "", x: p.x, y: p.y, w: p.w, h: p.h, label: "Add Text", defaults: { char: { ...style.char }, para: { ...style.para } } }));
+  }
+
   #insert(text) {
     text = T.normalizeInputText ? T.normalizeInputText(text) : text;
     if (!text) return;
-    if (!this.s && this.pending) {
-      const p = this.pending;
-      this.pending = null;
-      const style = currentTextStyle(this.app);
-      const node = addTextNode(this.app, { text: "", x: p.x, y: p.y, w: p.w, h: p.h, label: "Add Text", defaults: { char: { ...style.char }, para: { ...style.para } } });
-      this.edit(node);
-    }
+    this.startPending();
     const s = this.s;
     if (!s) return;
     let story = this.#entry().story;

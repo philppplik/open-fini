@@ -69,7 +69,7 @@ export const IMPLICIT = [
   // color management: button() labels (translated by ui/controls.js) and the preflight message templates of the pure
   // engine and the Doctor checks (core/doctor/), which mark them with a local N_ (they cannot import the i18n runtime)
   { test: (p) => p === "ui/color-settings.js", re: new RegExp(String.raw`\bbutton\(\s*${STR}`, "g") },
-  { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
+  { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p === "engine/layout/merge-source.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   // confirmation dialogs with literal texts on one line (confirmDialog and the dialog buttons translate them)
   { test: () => true, re: new RegExp(String.raw`(?<=confirmDialog\(\{[^\n]*)\b(?:title|message|ok|extra):\s*${STR}`, "g") },
   // AI actions of the context menus: name of the action, title and field of its question (translated by runQuickAction and promptDialog)
@@ -119,6 +119,8 @@ const DATA = [
   { test: (p) => p === "engine/pixel/effects-catalog.js", re: /^ {4}(?=(\w+): \{)/gm },
   { test: (p) => p === "engine/pixel/histogram-analysis.js", re: new RegExp(String.raw`\bissues\.push\(\s*${Q}`, "g") },
   { test: (p) => p === "engine/layout/table-styles.js" || p === "engine/layout/chart-data.js", re: new RegExp(String.raw`(?<=^\s*(?:\w+: )?\{ (?:id: '[\w-]+', )?)name: ${Q}`, "gm") },
+  // the sample data of the chart gallery (translated when a chart is made from it); years, numbers and Q1 stay
+  { test: (p) => p === "engine/layout/chart-data.js", re: /(?:\btitle: |\bname: (?=[^{}\n]*values: )|(?<=(?:categories: |^const MONTHS = )\[(?:'[^']*', )*))('(?=[^'\n]*[a-z]{2})[^'\n]*')/gm },
   { test: (p) => p === "engine/web/texttools-catalog.js", re: new RegExp(String.raw`\bI\("\w+", ${Q}(?:[^\n]*\bneedsArg: ${Q})?`, "g") },
   { test: (p) => p === "engine/web/charcodec.js", re: new RegExp(String.raw`^ {2}(?:"[\w-]+"|\w+): ${Q},$`, "gm") },
   { test: (p) => p === "engine/web/starters.js", re: new RegExp(String.raw`\bS\("[\w-]+", ${Q}, ${Q}, ${Q}`, "g") },

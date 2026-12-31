@@ -41,7 +41,7 @@ export function keepLinks(doc, page, copy, copies) {
 export function duplicatePage(doc, page) {
   let copy;
   doc.tx("Duplicate Page", () => {
-    copy = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: `${page.name} copy` }, doc.pages.indexOf(page) + 1);
+    copy = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: doc.copyName(page.name) }, doc.pages.indexOf(page) + 1);
     const copies = copyNodes(doc, page.root.children, copy.root);
     keepLinks(doc, page, copy, copies);
     doc.relayoutPages(doc.settings.facing);

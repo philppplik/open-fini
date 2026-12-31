@@ -17,11 +17,11 @@ export function createDataGrid({ matrix = [[""]], readOnly = false, onChange, ma
   const bar = h(
     "div.of-grid__bar",
     iconButton({ icon: "plus-lg", label: "Add row", onClick: () => addRow() }),
-    h("span.of-grid__barlabel", t("Row")),
+    h("span.of-grid__barlabel", t("Rows")),
     iconButton({ icon: "dash-lg", label: "Delete the current row", onClick: () => removeRow(focus[0]) }),
     h("span.of-grid__sep"),
     iconButton({ icon: "plus-lg", label: "Add column", onClick: () => addCol() }),
-    h("span.of-grid__barlabel", t("Column")),
+    h("span.of-grid__barlabel", t("Columns")),
     iconButton({ icon: "dash-lg", label: "Delete the current column", onClick: () => removeCol(focus[1]) }),
   );
   if (readOnly) bar.classList.add("hidden");

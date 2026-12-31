@@ -110,7 +110,7 @@ const ALLOWED_TOOLS = new Set(
   list_layers get_selection select_layers screenshot screenshot_layers add_shape add_text add_path import_svg set_style transform_layers group_layers
   delete_layers duplicate_layers reorder_layers align_layers boolean_layers query_layers describe_page describe_selection apply_to_many grid_layout
   distribute_layers snap_layers make_component measure_layers find_replace lint_design fix_design_issues
-  layout_page_list layout_page layout_master_list layout_master type_scale column_grid list_merge_fields data_merge
+  layout_page_list layout_page layout_master_list layout_master type_scale column_grid list_merge_fields data_merge layout_merge_list layout_merge_update
   list_effects add_pixel_layer crop_image resize_image rotate_image transform_layer_3d trim_edges apply_adjustment select_area get_histogram
   auto_correct_suggestion edit_pixels remove_background select_subject content_aware_fill patch_area straighten_horizon
   create_website list_files read_file write_file edit_file format_file delete_file rename_file apply_patch file_search get_page_outline select_element

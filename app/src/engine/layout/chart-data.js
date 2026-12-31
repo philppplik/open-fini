@@ -246,10 +246,13 @@ export const CHART_PRESETS = [
   { id: 'sparkline', name: 'Sparkline', type: 'sparkline', title: '', data: { categories: MONTHS.slice(0, 10), series: [{ name: 'Trend', values: [4, 6, 5, 8, 7, 9, 12, 10, 14, 16] }] }, options: {} },
 ];
 
-/** A full chart definition from a preset id or type (with sample data), overridden by `over`. */
-export function chartFromPreset(idOrType, over = {}) {
+/** Sample data with its words translated by `t`. */
+export const localSample = (d, t) => ({ ...d, categories: d.categories.map((c) => t(c)), series: d.series.map((s) => ({ ...s, name: t(s.name) })) });
+
+/** A full chart definition from a preset id or type (with sample data), overridden by `over`; `t` translates the sample. */
+export function chartFromPreset(idOrType, over = {}, t = (s) => s) {
   const p = CHART_PRESETS.find((x) => x.id === idOrType) || CHART_PRESETS.find((x) => x.type === idOrType) || CHART_PRESETS[0];
-  const base = JSON.parse(JSON.stringify({ type: p.type, title: p.title, data: p.data, options: p.options, source: null }));
+  const base = JSON.parse(JSON.stringify({ type: p.type, title: p.title && t(p.title), data: localSample(p.data, t), options: p.options, source: null }));
   const merged = { ...base, ...over, options: { ...base.options, ...(over.options || {}) } };
   if (over.data) merged.data = over.data;
   return normalizeChart(merged);

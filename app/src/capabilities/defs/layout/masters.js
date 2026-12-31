@@ -183,7 +183,7 @@ export default [
     run(ctx, a) {
       const { doc } = ctx;
       const src = ctx.master(a.master);
-      const m = doc.addMaster(a.name || `${src.name} copy`, { w: src.w, h: src.h, margins: { ...src.margins }, columns: src.columns, gutter: src.gutter, bleed: src.bleed, spread: src.spread });
+      const m = doc.addMaster(a.name || doc.copyName(src.name), { w: src.w, h: src.h, margins: { ...src.margins }, columns: src.columns, gutter: src.gutter, bleed: src.bleed, spread: src.spread });
       doc.set(m, { masterId: src.masterId, guides: src.guides });
       keepLinks(doc, src, m, copyNodes(doc, src.root.children, m.root));
       ctx.reveal(m);

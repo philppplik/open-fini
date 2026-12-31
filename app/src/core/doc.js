@@ -251,7 +251,7 @@ export class Doc extends Emitter {
     const prev = clone(this.styles);
     const next = clone(styles);
     const texts = [];
-    this.walkAll((n) => n.type === "text" && texts.push(n), { masters: true });
+    this.walkAll((n) => void (n.type === "text" && texts.push(n)), { masters: true }); // a returned false would stop the walk
     this.tx(label, () =>
       this._do(
         {
@@ -673,6 +673,11 @@ export class Doc extends Emitter {
       },
       { label: "Delete Master" },
     );
+  }
+
+  /** Name for a copy of a page or master page. */
+  copyName(name) {
+    return t("{name} copy", { name });
   }
 
   /** Switches facing pages and arranges the pasteboard, as one undo step. */

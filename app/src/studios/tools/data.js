@@ -9,6 +9,7 @@ import { apply, rectFromPoints } from "../../core/math.js";
 import { toLocal } from "../../core/transform.js";
 import { pick } from "../../engine/hit.js";
 import { addTableNode, addChartNode, isTable } from "../../core/data-nodes.js";
+import { docUnit } from "../../core/text-ops.js";
 import * as A from "../../core/table-actions.js";
 import { cellAt, cellRect, cellStyle } from "../../engine/layout/table-render.js";
 import { originOf, matrixToDelimited, matrixToHtml, parseTextMatrix, parseHtmlTable } from "../../engine/layout/table-model.js";
@@ -223,10 +224,10 @@ export class TableTool extends Tool {
     } else if (d.kind === "create") {
       const o = app.toolOptions("table");
       const page = d.page || app.page;
-      const r = d.moved ? rectFromPoints(d.x0, d.y0, d.x1, d.y1) : { x: d.x0, y: d.y0, w: Math.min(480, page.w - 80), h: 0 };
+      const r = d.moved ? rectFromPoints(d.x0, d.y0, d.x1, d.y1) : { x: d.x0, y: d.y0, w: Math.min(480 * docUnit(app.doc), page.w - 80), h: 0 };
       if (d.moved && (r.w < 20 || r.h < 14)) return;
       const rows = Math.round(o.rows) || 4;
-      const node = addTableNode(app, { rows, cols: Math.round(o.cols) || 3, headerRows: o.header ? 1 : 0, style: o.style || "clean", x: r.x, y: r.y, width: r.w, rowHeight: d.moved ? Math.max(20, r.h / rows) : 34 });
+      const node = addTableNode(app, { rows, cols: Math.round(o.cols) || 3, headerRows: o.header ? 1 : 0, style: o.style || "clean", x: r.x, y: r.y, width: r.w, rowHeight: d.moved ? Math.max(20, r.h / rows) : undefined });
       app.select([node]);
       A.setTableSel(app, node, o.header && rows > 1 ? 1 : 0, 0);
       app.requestRender();
@@ -314,6 +315,11 @@ export class TableTool extends Tool {
         A.clearSelection(app);
         return true;
       case "Escape":
+        if (s.all) {
+          A.clearSelection(app); // the next step out: the table as an object
+          app.setTool("move");
+          return true;
+        }
         A.setTableSel(app, node, s.ar, s.ac, s.ar, s.ac, true);
         return true;
       default:

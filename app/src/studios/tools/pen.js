@@ -1,4 +1,5 @@
 // Pen (Bézier) and Pencil (freehand) tools.
+import { t } from "../../i18n/index.js";
 import { Tool } from "../../core/tool.js";
 import { createNode } from "../../core/nodes.js";
 import { addNodes, applyStyle } from "../../core/ops.js";
@@ -256,7 +257,7 @@ export class PencilTool extends Tool {
     const closed = pts.length > 8 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) * zoom < 10;
     const simplified = simplifyRDP(pts, (0.3 + k * 2.2) / zoom);
     const sub = fitSubpath(closed ? simplified.slice(0, -1) : simplified, { closed, tolerance: (0.6 + k * 4) / zoom, cornerAngle: 55 });
-    const node = createNode("path", { name: "Curve", path: { subpaths: [sub] } });
+    const node = createNode("path", { name: t("Curve"), path: { subpaths: [sub] } });
     applyStyle(app, node, { closed });
     addNodes(app, node, { label: "Pencil" });
     app.requestOverlay();

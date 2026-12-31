@@ -5,7 +5,10 @@ The Layout studio is for brochures, books and print: pages with master pages, te
 ## Pages and masters
 
 - The **Pages panel** shows thumbnails (drag to reorder), add, duplicate and delete, **master pages** and *Facing pages*.
-- Click the pencil next to a master to edit it. Fields from the **Text** menu (page number, page count, date) are filled per page.
+- **Master pages** stand at the top of the panel. *New master page…* asks what is on it (header, footer, page number, the content of a page) and which pages get it; you can also drag a master onto a page.
+- Click a master to edit it. A bar above the page says that a master is open and on how many pages your changes appear; *Done editing master* or Escape leads back.
+- Double-click something that comes from a master to change or hide it on this page only, or to open the master. Ctrl+Shift+click makes it editable at once. What you changed on one page stays when the master changes.
+- Fields from the **Text** menu (page number, page count, date) are filled per page.
 - **Document Setup…** sets page size, margins, columns, gutter and bleed. Guides and a grid are available as in the other studios.
 
 ## Text
@@ -13,12 +16,12 @@ The Layout studio is for brochures, books and print: pages with master pages, te
 | Task | How |
 | --- | --- |
 | Draw a text frame | `T` |
-| Flow overflow | A red **+** marks overflow. *Text ▸ Flow Text into a New Frame* adds a linked frame on the next page (creating it if needed); **Autoflow** creates as many pages as the story needs |
+| Flow overflow | A red **+** marks overflow. Click it, or use the *Text* menu: *Autoflow Text into New Pages* goes on until all of the text is visible, *Flow Text into a New Frame* adds one linked frame. Nothing is covered: when the next page is full at that place, a new page goes in between |
 | Link and unlink frames | *Text ▸ Link Text Frames* (in selection order), *Unlink* |
-| Styles | The **Styles** panel: Body, Heading 1-3, Caption and Quote can be added with one click; click to apply, the redo arrow redefines a style from the current formatting |
-| Table of contents | *Text ▸ Generate Table of Contents* builds a contents page from Heading 1-3 |
+| Styles | The **Styles** panel: Body, Heading 1-3, Caption and Quote can be added with one click; click to apply (Alt+click also removes all other formatting). A **+** behind the name means that the text was changed by hand; the round arrow gives the style the look of the selected text, and every text with the style follows |
+| Table of contents | *Text ▸ Generate Table of Contents* builds a contents page from the styles Heading 1-3; choose it again to update it |
 | Typography | Justification, hyphenation (US English only), tabs with leaders, bullets and numbering, drop caps, widow and orphan control |
-| Image frame | `I`; drop or place an image to crop-fill it |
+| Image frame | `I`; drop or place an image to crop-fill it; double-click it to move the picture inside, Escape leads back to the frame |
 
 ## Tables and charts
 
@@ -26,7 +29,11 @@ The Table tool (`B`), Chart tool (`H`), the Data panel and the Table menu create
 
 ## Data merge
 
-*Text ▸ Data Merge…* loads a CSV. Use `<<Column Name>>` markers in text frames and table cells, preview each record in place, and export one merged PDF.
+Data merge makes one page per person or product from a list, for example name badges or invitations. *Text ▸ Data Merge…* opens it in the Data panel, in three steps:
+
+1. **List**: load a CSV file (the first row holds the column names) or try the example. The list is saved in the document. Everybody who gets the document can read it.
+2. **Fields**: click into a text and then on a column. A placeholder such as `<<First name>>` appears.
+3. **Check and export**: step through the records and see each one on the page. Empty values and placeholders without a column are listed, with a repair for a mistyped name. Then export one PDF with all records.
 
 ## Output
 

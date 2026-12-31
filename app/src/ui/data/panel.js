@@ -9,8 +9,10 @@ import { PRESET_IDS, TABLE_PRESETS, resolveStyle } from "../../engine/layout/tab
 import { PALETTE_LABELS } from "./palette-labels.js";
 import { CHART_TYPES, PALETTE_IDS, normalizeChart, resolveData, describeChart, paletteOf } from "../../engine/layout/chart-data.js";
 import { rangeName } from "../../engine/layout/format.js";
+import { createMergeSection } from "./merge-section.js";
 
-const textField = ({ label, value = "", placeholder = "", multiline = false, onCommit }) => {
+const textField = ({ label: name, value = "", placeholder = "", multiline = false, onCommit }) => {
+  const label = tr(name);
   const input = h(multiline ? "textarea.of-textfield" : "input.of-textfield", { type: "text", value, placeholder, rows: multiline ? 3 : undefined, spellcheck: false, "aria-label": label });
   if (multiline) input.value = value;
   const commit = () => onCommit?.(input.value);
@@ -22,6 +24,8 @@ const textField = ({ label, value = "", placeholder = "", multiline = false, onC
   return { el: h("label.of-textlabel", h("span.of-num__label", label), input), input, set: (v) => document.activeElement !== input && (input.value = v ?? "") };
 };
 
+// prettier-ignore
+const PLACES = { all: N_("All"), outer: N_("Outer edge"), inner: N_("Inner lines"), top: N_("Top"), bottom: N_("Bottom"), left: N_("Left"), right: N_("Right"), none: N_("None"), auto: N_("Auto") };
 const CUR = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "CNY", "INR"];
 const TYPES = Object.entries(CHART_TYPES).map(([value, d]) => ({ value, label: d.label }));
 
@@ -49,7 +53,7 @@ export function createDataPanel(app) {
   // ------------------------------------------------------------------ table
   function tableSection(node) {
     const st = () => resolveStyle(node.tstyle);
-    const styleOpts = () => [{ value: "custom", label: "Custom" }, ...PRESET_IDS.map((id) => ({ value: id, label: tr(TABLE_PRESETS[id].name) })), ...Object.entries(app.doc.tableStyles || {}).map(([id, s]) => ({ value: id, label: `${s.name} (saved)` }))];
+    const styleOpts = () => [{ value: "custom", label: "Custom" }, ...PRESET_IDS.map((id) => ({ value: id, label: tr(TABLE_PRESETS[id].name) })), ...Object.entries(app.doc.tableStyles || {}).map(([id, s]) => ({ value: id, label: tr("{name} (saved)", { name: s.name }) }))];
     const preset = selectField({ label: "Style", value: node.styleId || "custom", options: styleOpts(), onChange: (v) => v !== "custom" && run(() => A.applyStylePreset(app, v)) });
     bind(() => preset.set(node.styleId || "custom"));
     const save = button(tr("Save style…"), async () => {
@@ -68,6 +72,10 @@ export function createDataPanel(app) {
         A.deleteTableStyle(app, id);
         rebuild();
       }
+    });
+    bind(() => {
+      del.disabled = !app.doc.tableStyles?.[node.styleId];
+      del.title = del.disabled ? tr("Only a style you saved yourself can be deleted.") : "";
     });
     const num = (label, get, set, o = {}) => {
       const f = numField({ label, value: get(), precision: 0, wide: true, ...o, onChange: (v) => run(() => set(v)) });
@@ -89,15 +97,16 @@ export function createDataPanel(app) {
       "div.of-form",
       h("div.of-row", preset.el),
       h("div.of-row", save, del),
-      h("div.of-row", num("Header rows", () => node.headerRows, (v) => A.tableEdit(app, "Header Rows", (m) => (m.headerRows = Math.round(v))), { min: 0, max: 5 }).el, num(N_("Header cols"), () => node.headerCols, (v) => A.tableEdit(app, "Header Columns", (m) => (m.headerCols = Math.round(v))), { min: 0, max: 5 }).el),
+      h("div.of-row", num("Header rows", () => node.headerRows, (v) => A.tableEdit(app, "Header Rows", (m) => void (m.headerRows = Math.round(v))), { min: 0, max: 5 }).el, num(N_("Header columns"), () => node.headerCols, (v) => A.tableEdit(app, "Header Columns", (m) => void (m.headerCols = Math.round(v))), { min: 0, max: 5 }).el),
       sw(t("Alternate row shading (zebra)"), () => !!st().zebra, (v) => A.patchStyle(app, { zebra: v })).el,
       h("div.of-row", sw(N_("Row lines"), () => st().hLines, (v) => A.patchStyle(app, { hLines: v })).el, sw(N_("Column lines"), () => st().vLines, (v) => A.patchStyle(app, { vLines: v })).el),
       sw(N_("Outer frame"), () => st().outer, (v) => A.patchStyle(app, { outer: v })).el,
       h("div.of-row", ps("headFill", N_("Header fill")), ps("headColor", "Header text")),
-      h("div.of-row", ps("altFill", N_("Zebra fill")), ps("borderColor", "Lines")),
+      h("div.of-row", ps("altFill", N_("Stripe fill")), ps("borderColor", N_("Line color"))),
       h("div.of-row", ps("color", "Text"), num("Line", () => st().borderWidth, (v) => A.patchStyle(app, { borderWidth: v }), { min: 0, max: 12, precision: 1, step: 0.5 }).el),
-      h("div.of-row", num("Font size", () => st().size, (v) => A.patchStyle(app, { size: v }, "Table Font Size", { coalesce: "tsize" }), { min: 6, max: 96 }).el, num(N_("Pad X"), () => st().padX, (v) => A.patchStyle(app, { padX: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el, num(N_("Pad Y"), () => st().padY, (v) => A.patchStyle(app, { padY: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el),
-      sw(t("Rows grow with their text"), () => node.autoHeight !== false, (v) => A.tableEdit(app, "Row Height", (m) => (m.autoHeight = v))).el,
+      num("Font size", () => st().size, (v) => A.patchStyle(app, { size: v }, "Table Font Size", { coalesce: "tsize" }), { min: 6, max: 400 }).el,
+      h("div.of-row", num(N_("Space left/right"), () => st().padX, (v) => A.patchStyle(app, { padX: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el, num(N_("Space above/below"), () => st().padY, (v) => A.patchStyle(app, { padY: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el),
+      sw(t("Rows grow with their text"), () => node.autoHeight !== false, (v) => A.tableEdit(app, "Row Height", (m) => void (m.autoHeight = v))).el,
       sw(t("Repeat header rows when split across pages"), () => node.repeatHeader !== false, (v) => app.doc.set(node, { repeatHeader: v }, "Repeat Header")).el,
     );
     const rowsCols = h(
@@ -141,14 +150,15 @@ export function createDataPanel(app) {
       const r = rect();
       const s = app.tableSel;
       const all = !s || s.all;
-      status.textContent = all ? tr("Cells: the whole table (click a cell on the canvas to select)") : tr("Cells: {rangeName}", { rangeName: rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 }) });
+      status.textContent = all ? tr("Cells: the whole table (double-click a cell to choose it)") : tr("Cells: {rangeName}", { rangeName: rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 }) });
       formula.set(all ? "" : first().v);
       formula.input.disabled = all;
     });
     const fmt = (patch, label) => run(() => A.formatSelection(app, patch, label));
     const toggle = (txt, key, title) => {
       const b = button(txt, () => fmt({ [key]: !first()[key] }, title), { cls: "of-btn--small of-btn--toggle" });
-      b.title = title;
+      b.title = tr(title);
+      b.setAttribute("aria-label", b.title);
       bind(() => b.setAttribute("aria-pressed", String(!!first()[key])));
       return b;
     };
@@ -163,7 +173,7 @@ export function createDataPanel(app) {
     bind(() => (size.set(first().size || 0), pad.set(first().pad || 0)));
     // borders
     const bw = { where: "all", width: 1, color: "#111827" };
-    const where = selectField({ label: "Borders", value: "all", options: ["all", "outer", "inner", "top", "bottom", "left", "right", "none"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })), onChange: (v) => (bw.where = v) });
+    const where = selectField({ label: "Borders", value: "all", options: ["all", "outer", "inner", "top", "bottom", "left", "right", "none"].map((v) => ({ value: v, label: PLACES[v] })), onChange: (v) => (bw.where = v) });
     const width = numField({ label: "Width", value: 1, min: 0, max: 12, precision: 1, step: 0.5, wide: true, onChange: (v) => (bw.width = v) });
     const bcolor = colorField({ label: "Color", value: bw.color, alpha: false, onChange: (c) => (bw.color = c) });
     const applyB = button(tr("Apply borders"), () => run(() => A.borderSelection(app, bw.where, bw.where === "none" || !bw.width ? null : { w: bw.width, c: bw.color })));
@@ -175,7 +185,7 @@ export function createDataPanel(app) {
       const spec = nf.type === "auto" && !nf.prefix && !nf.suffix ? null : { ...nf, decimals: nf.type === "auto" ? undefined : nf.decimals };
       run(() => (useCell.sw.checked ? A.setCellFormat(app, spec) : A.setColumnFormat(app, spec)));
     };
-    const ftype = selectField({ label: "Number format", value: "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent"], ["compact", "Compact (1.2K)"], ["date", "Date"], ["text", "Text"]].map(([value, label]) => ({ value, label })), onChange: (v) => ((nf.type = v), pushFmt()) });
+    const ftype = selectField({ label: "Number format", value: "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent"], ["compact", N_("Compact (1.2K)")], ["date", "Date"], ["text", "Text"]].map(([value, label]) => ({ value, label })), onChange: (v) => ((nf.type = v), pushFmt()) });
     const fdec = numField({ label: tr("Decimals"), value: 2, min: 0, max: 8, precision: 0, wide: true, onChange: (v) => ((nf.decimals = Math.round(v)), pushFmt()) });
     const fcur = selectField({ label: "Currency", value: "USD", options: CUR.map((c) => ({ value: c, label: c })), onChange: (v) => ((nf.currency = v), pushFmt()) });
     const fpre = textField({ label: "Prefix", onCommit: (v) => ((nf.prefix = v), pushFmt()) });
@@ -190,13 +200,15 @@ export function createDataPanel(app) {
       fpre.set(nf.prefix);
       fsuf.set(nf.suffix);
       fneg.set(nf.negative === "parens");
+      fneg.sw.disabled = nf.type === "auto" || nf.type === "text" || nf.type === "date"; // these have no decimals
+      fneg.el.title = fneg.sw.disabled ? tr("Choose a number format first.") : "";
     });
     const body = h(
       "div.of-form",
       status,
       formula.el,
       h("div.of-row", align.el, valign.el),
-      h("div.of-btnrow", toggle("B", "bold", "Bold"), toggle("I", "italic", "Italic"), toggle("U", "underline", "Underline"), button("Merge", () => app.run("table.merge"), { cls: "of-btn--small" }), button("Split", () => app.run("table.split"), { cls: "of-btn--small" })),
+      h("div.of-btnrow", toggle("B", "bold", "Bold"), toggle("I", "italic", "Italic"), toggle("U", "underline", "Underline"), button("Merge Cells", () => app.run("table.merge"), { cls: "of-btn--small" }), button("Split Cells", () => app.run("table.split"), { cls: "of-btn--small" })),
       h("div.of-row", tcolor.el, fill.el, button("No fill", () => fmt({ fill: null }, N_("Cell Fill")), { cls: "of-btn--small" })),
       h("div.of-row", size.el, pad.el),
       h("div.of-row", where.el, width.el, bcolor.el),
@@ -213,8 +225,8 @@ export function createDataPanel(app) {
   // ------------------------------------------------------------------ chart
   function chartSection(node) {
     const chart = () => normalizeChart(node.chart);
-    const opt = (key, value, label = "Chart Option") => run(() => editChart(app.doc, node, (c) => (c.options[key] = value), label, { coalesce: `copt:${key}` }));
-    const top = (key, value, label = "Chart") => run(() => editChart(app.doc, node, (c) => (c[key] = value), label, { coalesce: `ctop:${key}` }));
+    const opt = (key, value, label = N_("Chart Option")) => run(() => editChart(app.doc, node, (c) => void (c.options[key] = value), label, { coalesce: `copt:${key}` }));
+    const top = (key, value, label = "Chart") => run(() => editChart(app.doc, node, (c) => void (c[key] = value), label, { coalesce: `ctop:${key}` }));
     const sel = (label, key, options) => {
       const f = selectField({ label, value: String(chart().options[key]), options, onChange: (v) => opt(key, v) });
       bind(() => f.set(String(chart().options[key])));
@@ -243,7 +255,7 @@ export function createDataPanel(app) {
       bind(() => f.set(get()));
       return f.el;
     };
-    const type = selectField({ label: "Type", value: chart().type, options: TYPES, onChange: (v) => run(() => editChart(app.doc, node, (c) => (c.type = v), "Chart Type")) });
+    const type = selectField({ label: "Type", value: chart().type, options: TYPES, onChange: (v) => run(() => editChart(app.doc, node, (c) => void (c.type = v), N_("Chart Type"))) });
     bind(() => type.set(chart().type));
     const linked = h("div.of-hint");
     bind(() => {
@@ -253,7 +265,7 @@ export function createDataPanel(app) {
     });
     const fnum = (key) => (chart().options.numFmt || {})[key];
     const setFmt = (patch) => opt("numFmt", { ...(chart().options.numFmt || { type: "number" }), ...patch }, t("Chart Number Format"));
-    const ftype = selectField({ label: "Number format", value: (chart().options.numFmt || {}).type || "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", "Percent (×100)"], ["compact", "Compact"]].map(([value, label]) => ({ value, label })), onChange: (v) => (v === "auto" ? opt("numFmt", null, t("Chart Number Format")) : setFmt({ type: v })) });
+    const ftype = selectField({ label: "Number format", value: (chart().options.numFmt || {}).type || "auto", options: [["auto", "Automatic"], ["number", "Number"], ["currency", "Currency"], ["percent", N_("Percent (×100)")], ["compact", "Compact"]].map(([value, label]) => ({ value, label })), onChange: (v) => (v === "auto" ? opt("numFmt", null, t("Chart Number Format")) : setFmt({ type: v })) });
     const fdec = numField({ label: tr("Decimals"), value: fnum("decimals") ?? 0, min: 0, max: 6, precision: 0, wide: true, onChange: (v) => setFmt({ decimals: Math.round(v) }) });
     const fpre = textField({ label: "Prefix", value: fnum("prefix") || "", onCommit: (v) => setFmt({ prefix: v }) });
     const fsuf = textField({ label: tr("Suffix"), value: fnum("suffix") || "", onCommit: (v) => setFmt({ suffix: v }) });
@@ -272,8 +284,8 @@ export function createDataPanel(app) {
       if (pieLike) return;
       data.series.slice(0, 12).forEach((s, i) => {
         const cur = c.data.series[i]?.color || paletteOf(c.options)[i % paletteOf(c.options).length];
-        const f = colorField({ label: s.name, value: cur, alpha: false, onChange: (col) => run(() => editChart(app.doc, node, (cc) => { if (cc.data.series[i]) cc.data.series[i].color = col; }, "Series Color", { coalesce: `scol:${i}` })) });
-        seriesBox.append(h("div.of-row", f.el, button("Reset", () => run(() => editChart(app.doc, node, (cc) => { if (cc.data.series[i]) delete cc.data.series[i].color; }, "Series Color")), { cls: "of-btn--small" })));
+        const f = colorField({ label: s.name, value: cur, alpha: false, onChange: (col) => run(() => editChart(app.doc, node, (cc) => { if (cc.data.series[i]) cc.data.series[i].color = col; }, N_("Series Color"), { coalesce: `scol:${i}` })) });
+        seriesBox.append(h("div.of-row", f.el, button("Reset", () => run(() => editChart(app.doc, node, (cc) => { if (cc.data.series[i]) delete cc.data.series[i].color; }, N_("Series Color"))), { cls: "of-btn--small" })));
       });
     };
     bind(() => (pal.set(typeof chart().options.palette === "string" ? chart().options.palette : "default"), drawSeries()));
@@ -294,7 +306,7 @@ export function createDataPanel(app) {
       pal.el,
       strip,
       seriesBox,
-      sel(N_("Legend"), "legend", ["auto", "bottom", "top", "right", "left", "none"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))),
+      sel(N_("Legend"), "legend", ["auto", "bottom", "top", "right", "left", "none"].map((v) => ({ value: v, label: PLACES[v] }))),
       sel("Theme", "theme", [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]),
       h("div.of-row", bg.el, button("Transparent", () => opt("background", null, N_("Chart Background")), { cls: "of-btn--small" })),
       num(N_("Text size"), "fontScale", { min: 0.5, max: 3, step: 0.1, precision: 1 }),
@@ -306,7 +318,7 @@ export function createDataPanel(app) {
       sw(N_("Gridlines"), "gridlines"),
       h("div.of-row", optionalNum("Min", "min"), optionalNum("Max", "max")),
       sw(t("Logarithmic value axis"), "log"),
-      sel(N_("Sort categories"), "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
+      sel(N_("Sort"), "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
     );
     const marks = h(
       "div.of-form",
@@ -328,6 +340,11 @@ export function createDataPanel(app) {
 
   // ------------------------------------------------------------------ assembly
   let key = "";
+  function panelKey() {
+    const sel = app.selection;
+    const one = sel.length === 1 ? sel[0] : null;
+    return `${app.doc?.id}|${A.activeTable(app)?.id}|${isChart(one) ? one.id : one?.type === "text"}`;
+  }
   function rebuild() {
     syncs = [];
     empty(el);
@@ -335,22 +352,23 @@ export function createDataPanel(app) {
     const node = A.activeTable(app);
     const sel = app.selection;
     const chartNode = sel.length === 1 && isChart(sel[0]) ? sel[0] : null;
-    key = `${app.doc.id}|${node?.id}|${chartNode?.id}`;
-    if (node) el.append(...tableSection(node));
+    key = panelKey();
+    const text = !node && !chartNode && sel.length === 1 && sel[0].type === "text";
+    const merge = chartNode ? null : createMergeSection(app, { open: !node });
+    if (node) el.append(...tableSection(node), merge.el);
     else if (chartNode) el.append(...chartSection(chartNode));
-    else el.append(insertSection());
+    else {
+      const insert = section(tr("Tables and charts"), insertSection(), { open: !text });
+      el.append(...(text ? [merge.el, insert] : [insert, merge.el]));
+    }
+    if (merge) bind(merge.sync);
     syncAll();
   }
-  const sched = frameScheduler(() => {
-    const node = A.activeTable(app);
-    const sel = app.selection;
-    const chartNode = sel.length === 1 && isChart(sel[0]) ? sel[0] : null;
-    const k = `${app.doc?.id}|${node?.id}|${chartNode?.id}`;
-    if (k !== key) rebuild();
-    else syncAll();
-  });
+  // rebuilt only for another object: a field somebody is typing in stays
+  const update = () => (panelKey() !== key ? rebuild() : syncAll());
+  const sched = frameScheduler(update);
   for (const ev of ["selection", "doc", "tablesel", "docchange"]) app.on(ev, sched);
   rebuild();
-  return { el, show: rebuild };
+  return { el, show: update };
 }
 

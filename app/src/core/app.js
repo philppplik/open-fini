@@ -353,7 +353,12 @@ export class App extends Emitter {
         this.emit("selection");
       }
       if (st.group && doc.find(st.group.id) !== st.group) st.group = null;
-      if (!doc.pages.includes(st.page) && !doc.masters.includes(st.page)) st.page = doc.pages[0];
+      if (!doc.pages.includes(st.page) && !doc.masters.includes(st.page)) {
+        const away = (p) => Math.hypot(p.x - st.page.x, p.y - st.page.y);
+        st.page = doc.pages.reduce((a, b) => (away(b) < away(a) ? b : a));
+        this.cv?.showPage(st.page);
+        this.emit("page", st.page);
+      }
     }
     this.emit("docchange", ev);
     this.emit("render");
