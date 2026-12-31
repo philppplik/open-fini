@@ -34,7 +34,8 @@ const RULES = [
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [redacted]"],
   // well-known key formats
   [/\bsk-[A-Za-z0-9_-]{12,}/g, "[redacted-key]"],
-  [/\b(?:xai|gsk|pplx|r8|hf|key)[-_][A-Za-z0-9]{20,}/g, "[redacted-key]"],
+  [/\b(?:xai|gsk|pplx|r8|hf|key|npm|[srp]k_live|[srp]k_test|whsec)[-_][A-Za-z0-9]{20,}/g, "[redacted-key]"],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[redacted-key]"],
   [/\bAIza[0-9A-Za-z_-]{30,}/g, "[redacted-key]"],
   [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/g, "[redacted-key]"],
   [/\bglpat-[A-Za-z0-9_-]{16,}/g, "[redacted-key]"],

@@ -76,9 +76,10 @@ export async function resetLocalData(app, { settings = false, store = false, ai 
       for (const { key } of await kvEntries()) if (/^(session|recents|fonts|applock|diag.errors)$/.test(key) || key.startsWith("recent:")) await kvDelete(key);
       localStorage.removeItem("openfini.lock");
     }
+    if (ai) for (const k of Object.keys(localStorage)) if (k.startsWith("of-vibe-")) localStorage.removeItem(k);
     if (ai) for (const { key } of await kvEntries()) if (key.startsWith("vibe.")) await kvDelete(key);
     if (settings) {
-      for (const k of Object.keys(localStorage)) if (k.startsWith("openfini")) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (/^(openfini|of[-.])/.test(k)) localStorage.removeItem(k);
     } else if (store) {
       // the lock record is gone, so the saved settings must not claim it is on
       const saved = JSON.parse(localStorage.getItem("openfini.prefs.v1") || "{}");
