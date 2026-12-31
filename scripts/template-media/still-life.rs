@@ -36,6 +36,36 @@ fn hex(h: u32) -> V {
     V(f(h >> 16), f(h >> 8), f(h))
 }
 
+// Sine, arc tangent and the exponential as short polynomials: the ones of the C library are many times slower here.
+trait Fast { fn sn(self) -> f32; fn cs(self) -> f32; fn at2(self, x: f32) -> f32; fn ex(self) -> f32; fn acs(self) -> f32; }
+impl Fast for f32 {
+    fn sn(self) -> f32 {
+        let k = (self * (0.5 / PI)).round();
+        let x = self - k * 2.0 * PI;
+        let x = if x > PI / 2.0 { PI - x } else if x < -PI / 2.0 { -PI - x } else { x };
+        let q = x * x;
+        x * (1.0 + q * (-0.16666667 + q * (0.0083333310 + q * (-0.00019840874 + q * 0.0000027525562))))
+    }
+    fn cs(self) -> f32 { (self + PI / 2.0).sn() }
+    fn at2(self, x: f32) -> f32 {
+        let (a, b) = (self.abs(), x.abs());
+        let t = a.min(b) / a.max(b).max(1e-20);
+        let q = t * t;
+        let r = t * (0.99997726 + q * (-0.33262347 + q * (0.19354346 + q * (-0.11643287 + q * (0.05265332 - q * 0.01172120)))));
+        let r = if a > b { PI / 2.0 - r } else { r };
+        let r = if x < 0.0 { PI - r } else { r };
+        if self < 0.0 { -r } else { r }
+    }
+    fn ex(self) -> f32 {
+        if self < -40.0 { return 0.0 }
+        let x = self * std::f32::consts::LOG2_E;
+        let i = x.floor();
+        let f = (x - i) * std::f32::consts::LN_2;
+        f32::from_bits((((i as i32) + 127) as u32) << 23) * (1.0 + f * (1.0 + f * (0.5 + f * (0.16666667 + f * (0.041666667 + f * 0.0088)))))
+    }
+    fn acs(self) -> f32 { (1.0 - self * self).max(0.0).sqrt().at2(self) }
+}
+
 struct Rng(u64);
 impl Rng {
     fn f(&mut self) -> f32 {
@@ -151,7 +181,7 @@ struct Scene { name: String, pots: Vec<Pot>, cam: Cam, lights: Vec<Light>, sky: 
 fn ribs(ang: f32, rad: f32, along: f32, n: f32, r: f32, depth: f32, step: f32) -> (f32, f32, f32) {
     let k = ang * n / (2.0 * PI);
     let cell = k - k.round(); // -0.5 … 0.5, 0 on the crest
-    let crest = (1.0 - (2.0 * cell).abs().powf(1.6)) * depth;
+    let crest = (1.0 - { let x = (2.0 * cell).abs(); x * x.sqrt() }) * depth;
     let a = along / step + if (k.round() as i32) & 1 == 0 { 0.0 } else { 0.5 };
     let t = (a - a.round()) * step;
     (rad - (r - depth + crest), cell * 2.0 * PI / n * rad, t)
@@ -162,7 +192,7 @@ fn spines(q: V, l: f32, seed: f32) -> f32 {
     if d > l * 1.6 { return d - l * 0.4 }
     for i in 0..7 {
         let a = i as f32 * 0.898 + seed * 6.0;
-        let out = if i == 6 { V(0.1, -0.15, 1.0) } else { V(a.cos(), a.sin(), 0.55 + 0.25 * (a * 3.0).sin()) };
+        let out = if i == 6 { V(0.1, -0.15, 1.0) } else { V(a.cs(), a.sn(), 0.55 + 0.25 * (a * 3.0).sn()) };
         d = d.min(capsule(q, V(0.0, 0.0, 0.0), norm(out) * l, l * 0.022));
     }
     d
@@ -251,9 +281,9 @@ impl Scene {
             let mut x = o.l.at(q);
             if x < 0.06 {
                 // the hand of the potter: throwing rings and a slightly uneven wall
-                let a = q.0.atan2(q.2) + o.turn;
-                let ring = ((q.1 * 34.0 + a * 0.6 + 1.5 * noise(V(q.1 * 3.0, o.turn, 0.0))).sin()) * 0.0035;
-                let uneven = 0.012 * (noise(V(a.cos() * 1.4 + o.turn, q.1 * 1.6, a.sin() * 1.4)) - 0.5);
+                let a = q.0.at2(q.2) + o.turn;
+                let ring = ((q.1 * 34.0 + a * 0.6 + 1.5 * noise(V(q.1 * 3.0, o.turn, 0.0))).sn()) * 0.0035;
+                let uneven = 0.012 * (noise(V(a.cs() * 1.4 + o.turn, q.1 * 1.6, a.sn() * 1.4)) - 0.5);
                 x = (x - if o.mat == 17 { uneven * 0.3 } else { ring + uneven }) * 0.9;
             }
             put(x, o.mat);
@@ -265,57 +295,61 @@ impl Scene {
                 let q = V(p.0 - c.0, (p.1 - c.1) / 0.93, p.2 - c.2);
                 let r = len(q);
                 if r > 1.95 { put(r - 1.75, 20) } else {
-                    let th = (q.1 / r.max(1e-4)).max(-1.0).min(1.0).acos(); // 0 at the top
-                    let ang = q.0.atan2(q.2) + 0.16;
+                    let th = (q.1 / r.max(1e-4)).max(-1.0).min(1.0).acs(); // 0 at the top
+                    let ang = q.0.at2(q.2) + 0.16;
                     let deep = 0.2 * smooth(0.0, 0.55, th);
                     let across = hyp(q.0, q.2);
                     let (d0, side, along) = ribs(ang, across, th * 1.32, 13.0, across, deep, 0.27);
                     let _ = d0;
                     let k = ang * 13.0 / (2.0 * PI);
                     let cell = k - k.round();
-                    let crest = (1.0 - (2.0 * cell).abs().powf(1.5)) * deep;
-                    let body = 1.32 - 0.17 * (-(th * th) * 14.0).exp() - deep + crest;
+                    let crest = (1.0 - { let x = (2.0 * cell).abs(); x * x.sqrt() }) * deep;
+                    let body = 1.32 - 0.17 * (-(th * th) * 14.0).ex() - deep + crest;
                     put((r - body) * 0.62, 20);
                     if th > 0.1 && th < 2.2 {
                         let kk = (k.round() + 13.0) * 7.0 + (along + th * 1.32 * 3.0).round();
                         put(spines(V(side, along, r - body - 0.005), 0.21 * smooth(0.02, 0.5, th).max(0.45), h3(kk as i32, 3, 1)) * 0.75, 21);
                     }
-                    if across < 0.24 && q.1 > 0.0 { put(len(V(q.0 * 1.0, (q.1 - 1.12) * 1.8, q.2)) - 0.17 - 0.03 * noise(q * 40.0), 22) }
+                    if across < 0.24 && q.1 > 0.8 { put(len(V(q.0 * 1.0, (q.1 - 1.12) * 1.8, q.2)) - 0.17 - 0.03 * noise(q * 40.0), 22) }
                 }
-                let g = 1.17 + 0.05 * fbm(p * 5.0, 3); // gravel
-                if hyp(p.0, p.2) < 1.03 { put((p.1 - g).max(hyp(p.0, p.2) - 1.0).max(1.05 - p.1) * 0.7, 23) }
+                if hyp(p.0, p.2) < 1.03 && p.1 < 1.35 && p.1 > 0.95 {
+                    let g = 1.17 + 0.05 * fbm(p * 5.0, 3); // gravel
+                    put((p.1 - g).max(hyp(p.0, p.2) - 1.0).max(1.05 - p.1) * 0.7, 23) }
             }
             "saguaro" => {
-                let mut part = |across: f32, ang: f32, along: f32, end: f32, r: f32, n: f32| {
+                let mut part = |across: f32, ang: (f32, f32), along: f32, end: f32, r: f32, n: f32| {
                     // `end`: how far beyond the round end
-                    let (d0, side, t) = ribs(ang, hyp(across, end.max(0.0)), along, n, r, r * 0.2 * (1.0 - smooth(0.0, r, end.max(0.0)) * 0.7), 0.17);
-                    if d0 < 0.3 { let v = spines(V(side, t, d0 - 0.002), 0.062, h3((ang * 9.0) as i32, (along * 6.0) as i32, 4)); put(v * 0.7, 21) }
+                    let rough = hyp(across, end.max(0.0)) - r;
+                    if rough > 0.3 { put(rough - 0.12, 20); return }
+                    let (d0, side, t) = ribs({ ang.0.at2(ang.1) }, hyp(across, end.max(0.0)), along, n, r, r * 0.2 * (1.0 - smooth(0.0, r, end.max(0.0)) * 0.7), 0.17);
+                    if d0 < 0.3 { let v = spines(V(side, t, d0 - 0.002), 0.062, h3(n as i32, (along * 6.0) as i32, 4)); put(v * 0.7, 21) }
                     put(d0 * 0.7, 20);
                 };
-                let r = 0.62 + 0.05 * (p.1 * 1.1).sin();
-                if p.1 > -0.5 { part(hyp(p.0, p.2), p.0.atan2(p.2), p.1, p.1 - 5.0, r, 17.0) }
+                let r = 0.62 + 0.05 * (p.1 * 1.1).sn();
+                if p.1 > -0.5 { part(hyp(p.0, p.2), (p.0, p.2), p.1, p.1 - 5.0, r, 17.0) }
                 for (sx, y0, reach, top, rr) in [(1.0f32, 1.7f32, 1.28f32, 4.1f32, 0.36f32), (-1.0, 2.35, 1.16, 3.75, 0.33)] {
                     let bend = 0.5f32;
                     let q = V(p.0 * sx, p.1 - y0, p.2);
                     // out of the trunk, round the corner, up
-                    if q.0 < reach - bend { if q.0 > 0.3 { part(hyp(q.1, q.2), q.1.atan2(q.2), q.0, 0.0, rr, 12.0) } }
+                    if q.0 < reach - bend { if q.0 > 0.3 { part(hyp(q.1, q.2), (q.1, q.2), q.0, 0.0, rr, 12.0) } }
                     else if q.1 < bend {
                         let c = V(q.0 - (reach - bend), q.1 - bend, 0.0);
                         let l = hyp(c.0, c.1);
-                        part(hyp(l - bend, q.2), (bend - l).atan2(q.2), (c.0.atan2(-c.1)) * bend + reach - bend, 0.0, rr, 12.0);
-                    } else { part(hyp(q.0 - reach, q.2), (reach - q.0).atan2(q.2), q.1 + 0.8, q.1 + y0 - top, rr, 12.0) }
+                        part(hyp(l - bend, q.2), (bend - l, q.2), (c.0.at2(-c.1)) * bend + reach - bend, 0.0, rr, 12.0);
+                    } else { part(hyp(q.0 - reach, q.2), (reach - q.0, q.2), q.1 + 0.8, q.1 + y0 - top, rr, 12.0) }
                 }
             }
+            "orange" if p.1 > 0.2 => put(p.1 - 0.08, 30),
             "orange" => {
-                let (r, a) = (hyp(p.0, p.2), p.2.atan2(p.0));
-                let wob = 1.0 + 0.012 * (a * 3.0 + 1.0).sin() + 0.008 * (a * 5.0).sin();
+                let (r, a) = (hyp(p.0, p.2), p.2.at2(p.0));
+                let wob = 1.0 + 0.012 * (a * 3.0 + 1.0).sn() + 0.008 * (a * 5.0).sn();
                 put(hyp((r / wob - 1.0).max(0.0), (p.1 + 0.12).abs() - 0.06).max(r / wob - 1.0) - 0.0, 30);
                 // eleven segments with round corners, a little higher than the pith
-                let k = (a + 0.1 + 0.06 * (a * 2.0).sin()) * 11.0 / (2.0 * PI);
+                let k = (a + 0.1 + 0.06 * (a * 2.0).sn()) * 11.0 / (2.0 * PI);
                 let c = (k - k.floor() - 0.5) * 2.0 * PI / 11.0;
-                let (x, z) = (r * c.cos(), r * c.sin().abs());
+                let (x, z) = (r * c.cs(), r * c.sn().abs());
                 let t = (PI / 11.0f32).tan();
-                let side = (z - x * t) * (PI / 11.0f32).cos() + 0.022;
+                let side = (z - x * t) * (PI / 11.0f32).cs() + 0.022;
                 let e = 0.045;
                 let (u, v) = ((side + e).max(0.0), (r - 0.875 * wob + e).max(0.0));
                 let flat = hyp(u, v) - e + (side + e).max(r - 0.875 * wob + e).min(0.0);
@@ -338,7 +372,7 @@ impl Scene {
             ("bowl", 3) => {
                 // linen: a weave with uneven threads
                 let q = V(p.0 * 0.92 + p.2 * 0.39, 0.0, p.2 * 0.92 - p.0 * 0.39);
-                let t = 0.5 + 0.25 * (q.0 * 190.0 + 1.2 * noise(V(q.2 * 7.0, 1.0, q.0 * 2.0))).sin() + 0.25 * (q.2 * 190.0 + 1.2 * noise(V(q.0 * 7.0, 4.0, q.2 * 2.0))).sin();
+                let t = 0.5 + 0.25 * (q.0 * 190.0 + 1.2 * noise(V(q.2 * 7.0, 1.0, q.0 * 2.0))).sn() + 0.25 * (q.2 * 190.0 + 1.2 * noise(V(q.0 * 7.0, 4.0, q.2 * 2.0))).sn();
                 Mat { c: g(0x33424a, 0.62 + 0.6 * t * (0.7 + 0.6 * noise(V(q.0 * 2.0, 0.0, q.2 * 22.0)))), rough: 0.95, f0: 0.02 }
             }
             ("stack", 1) => Mat { c: g(0x5f7a72, 0.95), rough: 0.8, f0: 0.02 },
@@ -359,10 +393,10 @@ impl Scene {
                 // inside: a glaze that ran to the middle; outside bare
                 let q = p - V(-0.15, 0.0, 0.1);
                 let r = hyp(q.0, q.2) / 1.6;
-                let a = q.0.atan2(q.2);
+                let a = q.0.at2(q.2);
                 if n.1 < 0.12 && r > 0.4 && q.1 < 1.0 { return Mat { c: speck(hex(0xb98d68), hex(0x54371f), 0.5), rough: 0.85, f0: 0.02 } }
-                let run = fbm(V(a.cos() * 3.4, r * 1.8, a.sin() * 3.4), 4);
-                let fine = noise(V(a.cos() * 30.0, r * 7.0, a.sin() * 30.0));
+                let run = fbm(V(a.cs() * 3.4, r * 1.8, a.sn() * 3.4), 4);
+                let fine = noise(V(a.cs() * 30.0, r * 7.0, a.sn() * 30.0));
                 let t = r + (run - 0.45) * 0.55 + (fine - 0.5) * 0.10;
                 let mut c = mixv(hex(0x12343b), hex(0x2f7f82), smooth(0.12, 0.45, t));
                 c = mixv(c, hex(0xb9d3c4), smooth(0.45, 0.66, t) * 0.9);
@@ -380,10 +414,10 @@ impl Scene {
             (_, 23) => Mat { c: mixv(hex(0x9a8e80), hex(0xd8cdbb), noise(p * 24.0)), rough: 0.9, f0: 0.02 },
             (_, 30) => { let r = hyp(p.0, p.2); let q = noise(V(p.0 * 30.0, 0.0, p.2 * 30.0)) * 0.012; Mat { c: mixv(hex(0xfdeccb), hex(0xf58a10), smooth(0.945, 0.972, r + q)), rough: 0.5, f0: 0.03 } }
             (_, 31) => {
-                let (r, a) = (hyp(p.0, p.2), p.2.atan2(p.0));
-                let k = (a + 0.1 + 0.06 * (a * 2.0).sin()) * 11.0 / (2.0 * PI);
+                let (r, a) = (hyp(p.0, p.2), p.2.at2(p.0));
+                let k = (a + 0.1 + 0.06 * (a * 2.0).sn()) * 11.0 / (2.0 * PI);
                 let c = (k - k.floor() - 0.5) * 2.0 * PI / 11.0;
-                let z = r * c.sin();
+                let z = r * c.sn();
                 let f = noise(V(r * 5.0, z * 26.0 + k.floor() * 9.0, 2.0)) * 0.6 + noise(V(r * 11.0, z * 55.0 + k.floor() * 5.0, 3.0)) * 0.4;
                 Mat { c: mixv(hex(0xf2690a), hex(0xffc04a), smooth(0.25, 0.85, f)), rough: 0.18, f0: 0.04 }
             }
@@ -440,7 +474,7 @@ impl Scene {
                 let (u1, u2) = (r.f(), r.f() * 2.0 * PI);
                 let (tx, ty) = basis(l.dir);
                 let rad = u1.sqrt() * l.spread;
-                let w = norm(l.dir + tx * (rad * u2.cos()) + ty * (rad * u2.sin()));
+                let w = norm(l.dir + tx * (rad * u2.cs()) + ty * (rad * u2.sn()));
                 let nl = dot(n, w);
                 if nl <= 0.0 || (l.window && !self.window(q, w)) || self.trace(q, w, 40.0).is_some() { continue }
                 let h = norm(w + v);
@@ -461,13 +495,13 @@ impl Scene {
             if r.f() < ps {
                 let ct = ((1.0 - u1) / (1.0 + (a * a - 1.0) * u1)).sqrt();
                 let st = (1.0 - ct * ct).max(0.0).sqrt();
-                let h = norm(tx * (st * u2.cos()) + ty * (st * u2.sin()) + n * ct);
+                let h = norm(tx * (st * u2.cs()) + ty * (st * u2.sn()) + n * ct);
                 d = d - h * (2.0 * dot(d, h));
                 if dot(d, n) <= 0.0 { break }
                 thr = thr * (f / ps);
             } else {
                 let s = u1.sqrt();
-                d = norm(tx * (s * u2.cos()) + ty * (s * u2.sin()) + n * (1.0 - u1).sqrt());
+                d = norm(tx * (s * u2.cs()) + ty * (s * u2.sn()) + n * (1.0 - u1).sqrt());
                 thr = thr * mt.c * ((1.0 - f) / (1.0 - ps));
             }
             o = q;
@@ -482,7 +516,7 @@ fn basis(n: V) -> (V, V) { let t = norm(cross(if n.0.abs() > 0.8 { V(0.0, 1.0, 0
 fn tone(c: V) -> [u8; 3] {
     let f = |x: f32| {
         let x = x.max(0.0);
-        let y = if x < 0.55 { x } else { 0.55 + 0.45 * (1.0 - (-(x - 0.55) / 0.45).exp()) };
+        let y = if x < 0.55 { x } else { 0.55 + 0.45 * (1.0 - (-(x - 0.55) / 0.45).ex()) };
         let s = if y <= 0.0031308 { y * 12.92 } else { 1.055 * y.powf(1.0 / 2.4) - 0.055 };
         (sat(s) * 255.0 + 0.5) as u8
     };
@@ -518,7 +552,7 @@ fn main() {
                 let py = (0.5 - (y as f32 + jy) / h as f32 + c.shift.1) * k;
                 let dir = norm(f + right * px + up * py);
                 let (lr, la) = (r.f().sqrt() * c.lens, r.f() * 2.0 * PI);
-                let off = right * (lr * la.cos()) + up * (lr * la.sin());
+                let off = right * (lr * la.cs()) + up * (lr * la.sn());
                 let focus = c.eye + dir * (c.focus / dot(dir, f));
                 let mut one: Aov = (-dir, V(1.0, 1.0, 1.0), 60.0, 0.0);
                 let l = sc.light(c.eye + off, norm(focus - c.eye - off), &mut r, &mut one);
@@ -568,7 +602,7 @@ fn main() {
                     let zd = (ar[i].2 - ar[j].2).abs() / (0.02 * step as f32);
                     let ld = (lum(cr[j]) - l0).abs() / (sigma * (l0 + 0.05).sqrt() * 2.0 + 1e-4);
                     let ld = ld.min(4.0);
-                    let g = b[dx.unsigned_abs() as usize] * b[dy.unsigned_abs() as usize] * (-nd * nd * 90.0 - zd * zd * 0.5 - ld * ld * 0.35).exp();
+                    let g = b[dx.unsigned_abs() as usize] * b[dy.unsigned_abs() as usize] * (-nd * nd * 90.0 - zd * zd * 0.5 - ld * ld * 0.35).ex();
                     sum += cr[j] * g; ws += g;
                 } }
                 unsafe { *(op as *mut V).add(i) = sum * (1.0 / ws.max(1e-6)) }
