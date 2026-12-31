@@ -1,6 +1,6 @@
 // The Data panel (right dock, Layout studio): table, cell and chart controls for the selection, plus the
 // insert shortcuts when nothing is selected.
-import { t as tr, t } from "../../i18n/index.js";
+import { t as tr, t, N_ } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { numField, selectField, switchField, button, segmented, colorField, section } from "../controls.js";
 import { isChart, editChart } from "../../core/data-nodes.js";
@@ -89,14 +89,14 @@ export function createDataPanel(app) {
       "div.of-form",
       h("div.of-row", preset.el),
       h("div.of-row", save, del),
-      h("div.of-row", num("Header rows", () => node.headerRows, (v) => A.tableEdit(app, "Header Rows", (m) => (m.headerRows = Math.round(v))), { min: 0, max: 5 }).el, num("Header cols", () => node.headerCols, (v) => A.tableEdit(app, "Header Columns", (m) => (m.headerCols = Math.round(v))), { min: 0, max: 5 }).el),
+      h("div.of-row", num("Header rows", () => node.headerRows, (v) => A.tableEdit(app, "Header Rows", (m) => (m.headerRows = Math.round(v))), { min: 0, max: 5 }).el, num(N_("Header cols"), () => node.headerCols, (v) => A.tableEdit(app, "Header Columns", (m) => (m.headerCols = Math.round(v))), { min: 0, max: 5 }).el),
       sw(t("Alternate row shading (zebra)"), () => !!st().zebra, (v) => A.patchStyle(app, { zebra: v })).el,
-      h("div.of-row", sw("Row lines", () => st().hLines, (v) => A.patchStyle(app, { hLines: v })).el, sw("Column lines", () => st().vLines, (v) => A.patchStyle(app, { vLines: v })).el),
-      sw("Outer frame", () => st().outer, (v) => A.patchStyle(app, { outer: v })).el,
-      h("div.of-row", ps("headFill", "Header fill"), ps("headColor", "Header text")),
-      h("div.of-row", ps("altFill", "Zebra fill"), ps("borderColor", "Lines")),
+      h("div.of-row", sw(N_("Row lines"), () => st().hLines, (v) => A.patchStyle(app, { hLines: v })).el, sw(N_("Column lines"), () => st().vLines, (v) => A.patchStyle(app, { vLines: v })).el),
+      sw(N_("Outer frame"), () => st().outer, (v) => A.patchStyle(app, { outer: v })).el,
+      h("div.of-row", ps("headFill", N_("Header fill")), ps("headColor", "Header text")),
+      h("div.of-row", ps("altFill", N_("Zebra fill")), ps("borderColor", "Lines")),
       h("div.of-row", ps("color", "Text"), num("Line", () => st().borderWidth, (v) => A.patchStyle(app, { borderWidth: v }), { min: 0, max: 12, precision: 1, step: 0.5 }).el),
-      h("div.of-row", num("Font size", () => st().size, (v) => A.patchStyle(app, { size: v }, "Table Font Size", { coalesce: "tsize" }), { min: 6, max: 96 }).el, num("Pad X", () => st().padX, (v) => A.patchStyle(app, { padX: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el, num("Pad Y", () => st().padY, (v) => A.patchStyle(app, { padY: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el),
+      h("div.of-row", num("Font size", () => st().size, (v) => A.patchStyle(app, { size: v }, "Table Font Size", { coalesce: "tsize" }), { min: 6, max: 96 }).el, num(N_("Pad X"), () => st().padX, (v) => A.patchStyle(app, { padX: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el, num(N_("Pad Y"), () => st().padY, (v) => A.patchStyle(app, { padY: v }, "Table Padding", { coalesce: "tpad" }), { min: 0, max: 60 }).el),
       sw(t("Rows grow with their text"), () => node.autoHeight !== false, (v) => A.tableEdit(app, "Row Height", (m) => (m.autoHeight = v))).el,
       sw(t("Repeat header rows when split across pages"), () => node.repeatHeader !== false, (v) => app.doc.set(node, { repeatHeader: v }, "Repeat Header")).el,
     );
@@ -152,14 +152,14 @@ export function createDataPanel(app) {
       bind(() => b.setAttribute("aria-pressed", String(!!first()[key])));
       return b;
     };
-    const align = segmented([{ value: "left", label: "Align left", icon: "text-left" }, { value: "center", label: "Align center", icon: "text-center" }, { value: "right", label: "Align right", icon: "text-right" }], first().align || "", (v) => fmt({ align: v }, "Cell Alignment"));
-    const valign = segmented([{ value: "top", label: "Align top", icon: "align-top" }, { value: "middle", label: tr("Align middle"), icon: "align-middle" }, { value: "bottom", label: "Align bottom", icon: "align-bottom" }], first().valign || "middle", (v) => fmt({ valign: v }, "Cell Alignment"));
+    const align = segmented([{ value: "left", label: "Align left", icon: "text-left" }, { value: "center", label: "Align center", icon: "text-center" }, { value: "right", label: "Align right", icon: "text-right" }], first().align || "", (v) => fmt({ align: v }, N_("Cell Alignment")));
+    const valign = segmented([{ value: "top", label: "Align top", icon: "align-top" }, { value: "middle", label: tr("Align middle"), icon: "align-middle" }, { value: "bottom", label: "Align bottom", icon: "align-bottom" }], first().valign || "middle", (v) => fmt({ valign: v }, N_("Cell Alignment")));
     bind(() => (align.set(first().align || ""), valign.set(first().valign || "middle")));
     const tcolor = colorField({ label: "Text", value: first().color || "#111827", alpha: false, onChange: (c) => fmt({ color: c }, t("Cell Text Color")) });
-    const fill = colorField({ label: "Fill", value: first().fill || "#ffffff", alpha: false, onChange: (c) => fmt({ fill: c }, "Cell Fill") });
+    const fill = colorField({ label: "Fill", value: first().fill || "#ffffff", alpha: false, onChange: (c) => fmt({ fill: c }, N_("Cell Fill")) });
     bind(() => (tcolor.set(first().color || "#111827"), fill.set(first().fill || "#ffffff")));
     const size = numField({ label: "Size", value: first().size || 0, min: 0, max: 200, precision: 0, wide: true, title: tr("Font size for these cells (0 = table default)"), onChange: (v) => fmt({ size: v || null }, t("Cell Font Size")) });
-    const pad = numField({ label: "Padding", value: first().pad ?? 0, min: 0, max: 60, precision: 0, wide: true, title: tr("Padding for these cells (0 = table default)"), onChange: (v) => fmt({ pad: v || null }, "Cell Padding") });
+    const pad = numField({ label: "Padding", value: first().pad ?? 0, min: 0, max: 60, precision: 0, wide: true, title: tr("Padding for these cells (0 = table default)"), onChange: (v) => fmt({ pad: v || null }, N_("Cell Padding")) });
     bind(() => (size.set(first().size || 0), pad.set(first().pad || 0)));
     // borders
     const bw = { where: "all", width: 1, color: "#111827" };
@@ -197,7 +197,7 @@ export function createDataPanel(app) {
       formula.el,
       h("div.of-row", align.el, valign.el),
       h("div.of-btnrow", toggle("B", "bold", "Bold"), toggle("I", "italic", "Italic"), toggle("U", "underline", "Underline"), button("Merge", () => app.run("table.merge"), { cls: "of-btn--small" }), button("Split", () => app.run("table.split"), { cls: "of-btn--small" })),
-      h("div.of-row", tcolor.el, fill.el, button("No fill", () => fmt({ fill: null }, "Cell Fill"), { cls: "of-btn--small" })),
+      h("div.of-row", tcolor.el, fill.el, button("No fill", () => fmt({ fill: null }, N_("Cell Fill")), { cls: "of-btn--small" })),
       h("div.of-row", size.el, pad.el),
       h("div.of-row", where.el, width.el, bcolor.el),
       applyB,
@@ -259,7 +259,7 @@ export function createDataPanel(app) {
     const fsuf = textField({ label: tr("Suffix"), value: fnum("suffix") || "", onCommit: (v) => setFmt({ suffix: v }) });
     bind(() => (ftype.set((chart().options.numFmt || {}).type || "auto"), fdec.set(fnum("decimals") ?? 0), fpre.set(fnum("prefix") || ""), fsuf.set(fnum("suffix") || "")));
     // colors
-    const pal = selectField({ label: tr("Palette"), value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: tr(PALETTE_LABELS[id] || id) })), onChange: (v) => opt("palette", v, "Chart Palette") });
+    const pal = selectField({ label: tr("Palette"), value: typeof chart().options.palette === "string" ? chart().options.palette : "default", options: PALETTE_IDS.map((id) => ({ value: id, label: tr(PALETTE_LABELS[id] || id) })), onChange: (v) => opt("palette", v, N_("Chart Palette")) });
     const strip = h("div.of-datadlg__swatches");
     const seriesBox = h("div.of-form");
     const drawSeries = () => {
@@ -277,7 +277,7 @@ export function createDataPanel(app) {
       });
     };
     bind(() => (pal.set(typeof chart().options.palette === "string" ? chart().options.palette : "default"), drawSeries()));
-    const bg = colorField({ label: "Background", value: chart().options.background || "#ffffff", alpha: false, onChange: (c) => opt("background", c, "Chart Background") });
+    const bg = colorField({ label: "Background", value: chart().options.background || "#ffffff", alpha: false, onChange: (c) => opt("background", c, N_("Chart Background")) });
     bind(() => bg.set(chart().options.background || "#ffffff"));
     const alt = textField({ label: tr("Alt text (SVG title / description)"), value: node.alt || "", multiline: true, placeholder: describeChart(chart(), resolveData(chart(), () => null).data), onCommit: (v) => app.doc.set(node, { alt: v }, "Alt Text") });
     bind(() => alt.set(node.alt || ""));
@@ -286,37 +286,37 @@ export function createDataPanel(app) {
       h("div.of-row", button(tr("Edit data…"), () => app.run("chart.editData"), { variant: "primary" }), button(tr("Gallery…"), () => app.run("chart.gallery"))),
       linked,
       type.el,
-      txt("Title", () => chart().title, (v) => top("title", v, "Chart Title")),
-      txt("Subtitle", () => chart().subtitle, (v) => top("subtitle", v, "Chart Subtitle")),
+      txt("Title", () => chart().title, (v) => top("title", v, N_("Chart Title"))),
+      txt("Subtitle", () => chart().subtitle, (v) => top("subtitle", v, N_("Chart Subtitle"))),
     );
     const style = h(
       "div.of-form",
       pal.el,
       strip,
       seriesBox,
-      sel("Legend", "legend", ["auto", "bottom", "top", "right", "left", "none"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))),
+      sel(N_("Legend"), "legend", ["auto", "bottom", "top", "right", "left", "none"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))),
       sel("Theme", "theme", [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]),
-      h("div.of-row", bg.el, button("Transparent", () => opt("background", null, "Chart Background"), { cls: "of-btn--small" })),
-      num("Text size", "fontScale", { min: 0.5, max: 3, step: 0.1, precision: 1 }),
+      h("div.of-row", bg.el, button("Transparent", () => opt("background", null, N_("Chart Background")), { cls: "of-btn--small" })),
+      num(N_("Text size"), "fontScale", { min: 0.5, max: 3, step: 0.1, precision: 1 }),
     );
     const axes = h(
       "div.of-form",
-      txt(t("Horizontal axis title"), () => chart().options.xTitle, (v) => opt("xTitle", v, "Axis Title")),
-      txt(t("Vertical axis title"), () => chart().options.yTitle, (v) => opt("yTitle", v, "Axis Title")),
-      sw("Gridlines", "gridlines"),
+      txt(t("Horizontal axis title"), () => chart().options.xTitle, (v) => opt("xTitle", v, N_("Axis Title"))),
+      txt(t("Vertical axis title"), () => chart().options.yTitle, (v) => opt("yTitle", v, N_("Axis Title"))),
+      sw(N_("Gridlines"), "gridlines"),
       h("div.of-row", optionalNum("Min", "min"), optionalNum("Max", "max")),
       sw(t("Logarithmic value axis"), "log"),
-      sel("Sort categories", "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
+      sel(N_("Sort categories"), "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
     );
     const marks = h(
       "div.of-form",
-      sw("Data labels", "dataLabels"),
+      sw(N_("Data labels"), "dataLabels"),
       ftype.el,
       h("div.of-row", fdec.el, h("div.of-row", fpre.el, fsuf.el)),
-      sw("Smooth lines", "smooth"),
+      sw(N_("Smooth lines"), "smooth"),
       sw("Markers", "markers"),
       sw(t("Color each category (single series)"), "varyColors"),
-      h("div.of-row", num("Corner radius", "radius", { min: 0, max: 40 }), num("Gap %", "gap", { min: 0, max: 90, scaleIn: (v) => Math.round((v ?? 0.35) * 100), scaleOut: (v) => v / 100 })),
+      h("div.of-row", num("Corner radius", "radius", { min: 0, max: 40 }), num(N_("Gap %"), "gap", { min: 0, max: 90, scaleIn: (v) => Math.round((v ?? 0.35) * 100), scaleOut: (v) => v / 100 })),
       num(t("Bar overlap %"), "overlap", { min: -50, max: 100, scaleIn: (v) => Math.round((v ?? 0) * 100), scaleOut: (v) => v / 100 }),
       h("div.of-row", num(t("Donut hole %"), "innerRadius", { min: 20, max: 90, scaleIn: (v) => Math.round((v ?? 0.62) * 100), scaleOut: (v) => v / 100 }), num("Start angle", "startAngle", { min: -360, max: 360 })),
       txt(t("Center text (donut / ring)"), () => chart().options.centerLabel, (v) => opt("centerLabel", v, t("Chart Center Text"))),

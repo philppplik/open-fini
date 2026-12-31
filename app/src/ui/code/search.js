@@ -34,7 +34,7 @@ export function createSearchPanel(ws) {
   const el = h(
     "div.of-side__pane.of-searchpane",
     head,
-    h("div.of-searchform", h("div.of-searchrow", toggleRepl, find, opt("caseSensitive", "Match case", "Aa"), opt("word", "Whole word", "ab"), opt("regex", "Regular expression", ".*")), h("div.of-searchrow.of-searchrow--repl", h("span.of-searchspacer"), repl), replBtns),
+    h("div.of-searchform", h("div.of-searchrow", toggleRepl, find, opt("caseSensitive", t("Match case"), "Aa"), opt("word", t("Whole word"), "ab"), opt("regex", t("Regular expression"), ".*")), h("div.of-searchrow.of-searchrow--repl", h("span.of-searchspacer"), repl), replBtns),
     summary,
     results,
   );

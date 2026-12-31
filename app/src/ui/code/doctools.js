@@ -39,13 +39,13 @@ function linePrefix(view, prefix, { toggle = true, numbered = false } = {}) {
   view.focus();
 }
 
-function insertBlock(view, text, cursorOffset = null) {
+function insertBlock(view, source, cursorOffset = null) {
   const s = view.state.selection.main;
   const line = view.state.doc.lineAt(s.from);
   const atStart = s.from === line.from && line.text.trim() === "";
-  const insert = (atStart ? "" : "\n\n") + text + "\n";
+  const insert = (atStart ? "" : "\n\n") + source + "\n";
   const from = atStart ? s.from : line.to;
-  view.dispatch({ changes: { from: atStart ? s.from : line.to, to: atStart ? s.to : line.to, insert }, selection: { anchor: from + (atStart ? 0 : 2) + (cursorOffset ?? text.length) }, userEvent: "input.format" });
+  view.dispatch({ changes: { from: atStart ? s.from : line.to, to: atStart ? s.to : line.to, insert }, selection: { anchor: from + (atStart ? 0 : 2) + (cursorOffset ?? source.length) }, userEvent: "input.format" });
   view.focus();
 }
 
@@ -103,7 +103,7 @@ function insertFootnote(view) {
 const TEX = (ws) => {
   const v = () => ws.editors.view;
   const cmd = (name, ph) => () => wrap(v(), `\\${name}{`, "}", ph);
-  const env = (name, body = "  ") => () => insertBlock(v(), `\\begin{${name}}\n${body}\n\\end{${name}}`, `\\begin{${name}}\n`.length + body.length);
+  const env = (name, inner = "  ") => () => insertBlock(v(), `\\begin{${name}}\n${inner}\n\\end{${name}}`, `\\begin{${name}}\n`.length + inner.length);
   return [
     { label: "B", title: t("Bold (\\textbf)"), cls: "b", run: cmd("textbf", "bold") },
     { label: "I", title: t("Italic (\\emph)"), cls: "i", run: cmd("emph", "text") },

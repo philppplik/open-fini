@@ -42,7 +42,7 @@ const MAX = 200;
 export function isSmallJob(text) {
   const own = String(text || "").split("\n\n[Vibe context]\n")[0].trim();
   // words in quotation marks are the new text, not the job
-  const s = own.replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, "“…”");
+  const s = own.replace(/"[^"]*"|“[^“”]*”|„[^„“”]*[“”]|«[^«»]*»/g, "“…”");
   if (!s || s.length > MAX || s.includes("\n") || isBigJob(s) || NOT_SMALL.test(s)) return false;
   // a comma before "as", "wie" or "und" only divides a sentence, which German asks for: it adds no second job
   const parts = s.replace(/,(?=\s*(and|as|so that|please|und|wie|dass|damit|wenn|was|bitte)\b)/gi, "");
@@ -52,10 +52,23 @@ export function isSmallJob(text) {
 
 /** Things a document has, or "make this blue": general knowledge, small talk and other places have none of them. */
 const THING = /\b(page|site|headline|heading|title|text|paragraph|button|link|image|picture|logo|icon|box|shape|layer|circle|rectangle|line|frame|section|header|footer|menu|colou?r|font|background|border|spacing|margin|padding|comment|note|feedback|remark|thread|file|document|artboard|selection|element|card|column|row|star|arrow)s?\b|(?<!\p{L})(seiten?|überschrift\w*|titel|texte?s?|absatz|absätze|knopf|knöpfe|link|bild\w*|logo|symbol|kasten|kästchen|formen?|ebenen?|kreise?s?|rechtecke?s?|linien?|rahmen|abschnitt\w*|kopfzeile|fußzeile|menü|farben?|schrift\w*|hintergrund\w*|rand|abstand|abstände|kommentare?s?|anmerkung\w*|notiz\w*|hinweise?|datei\w*|dokument\w*|auswahl|elemente?s?|karten?|spalten?|zeilen?|stern\w*|pfeile?)(?!\p{L})/iu;
-const THIS = new RegExp(`\\b(make|color|colour)\\b.*\\b(it|this|that|these)\\b.*\\b(${COLORS}|${DEGREES})|(^|[^\\p{L}])(mach\\w*|färb\\w*)\\s+(es|das|dies\\w*|ihn|sie)(?!\\p{L}).*(${COLORS}|${DEGREES})`, "iu");
+/** “make this one blue”: the words in this order in one line. Three searches, because one pattern with two gaps takes forever on a long line. */
+const THIS = [
+  [/\b(make|color|colour)\b/giu, /\b(it|this|that|these)\b/giu, new RegExp(`\\b(${COLORS}|${DEGREES})`, "giu")],
+  [/(?<!\p{L})(mach\w*|färb\w*)\s+(es|das|dies\w*|ihn|sie)(?!\p{L})/giu, new RegExp(`(${COLORS}|${DEGREES})`, "giu")],
+];
+function inOrder(line, words) {
+  let at = 0;
+  return words.every((re) => {
+    re.lastIndex = at;
+    const m = re.exec(line);
+    at = re.lastIndex;
+    return !!m;
+  });
+}
 export function aboutDocument(text) {
-  const s = String(text || "").split("\n\n[Vibe context]\n")[0].replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/g, "“…”");
-  return THING.test(s) || THIS.test(s);
+  const s = String(text || "").split("\n\n[Vibe context]\n")[0].replace(/"[^"]*"|“[^“”]*”|„[^„“”]*[“”]|«[^«»]*»/g, "“…”");
+  return THING.test(s) || s.split("\n").some((line) => THIS.some((words) => inOrder(line, words)));
 }
 
 /** Tools that look for more: another tool, a skill. Whoever calls them has too little. */

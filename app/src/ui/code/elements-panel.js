@@ -1,5 +1,5 @@
 // "Add" pane: the element and section catalog. Click inserts at the selection, dragging drops onto the canvas.
-import { t } from "../../i18n/index.js";
+import { t, tm } from "../../i18n/index.js";
 import { h, empty } from "../../core/util.js";
 import { ELEMENT_CATEGORIES, FRAMEWORK_ELEMENT_CATEGORIES } from "../../engine/web/index.js";
 import { fuzzyScore } from "./util.js";
@@ -12,15 +12,15 @@ export function createElementsPanel(ws) {
   const el = h("div.of-side__pane.of-addpane", head, h("div.of-side__searchrow", search), body, hint);
 
   function tile(def) {
-    const t = h("button.of-addtile", { type: "button", title: def.description, "data-id": def.id }, h("sl-icon", { name: def.icon || "square" }), h("span", def.label));
-    t.addEventListener("pointerdown", (ev) => startDrag(ev, def, t));
-    t.addEventListener("keydown", (ev) => {
+    const el = h("button.of-addtile", { type: "button", title: tm(def.description || ""), "data-id": def.id }, h("sl-icon", { name: def.icon || "square" }), h("span", tm(def.label)));
+    el.addEventListener("pointerdown", (ev) => startDrag(ev, def, el));
+    el.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
         ws.insertElement(def);
       }
     });
-    return t;
+    return el;
   }
 
   function render() {
@@ -30,9 +30,9 @@ export function createElementsPanel(ws) {
     const fw = ws.model.frameworks();
     const cats = [...ELEMENT_CATEGORIES, ...FRAMEWORK_ELEMENT_CATEGORIES.filter((c) => fw.has(c.framework))];
     for (const cat of cats) {
-      const items = q ? cat.items.filter((i) => fuzzyScore(q, `${i.label} ${cat.label} ${i.id}`) >= 0) : cat.items;
+      const items = q ? cat.items.filter((i) => fuzzyScore(q, `${i.label} ${tm(i.label)} ${cat.label} ${t(cat.label)} ${i.id}`) >= 0) : cat.items;
       if (!items.length) continue;
-      body.append(h("details.of-addcat", { open: true }, h("summary", cat.label), h("div.of-addgrid", items.map(tile))));
+      body.append(h("details.of-addcat", { open: true }, h("summary", t(cat.label)), h("div.of-addgrid", items.map(tile))));
     }
     if (!body.children.length) body.append(h("div.of-empty", t("No elements match “{value}”.", { value: q })));
   }

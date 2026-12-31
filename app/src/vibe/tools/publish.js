@@ -2,8 +2,6 @@
 import { tool, S } from "./helpers.js";
 import { publishServiceFor } from "../../ui/code/publish-service.js";
 import { getSecret } from "../../ui/code/secrets.js";
-import { confirmDialog } from "../../ui/dialogs.js";
-import { vibeStore } from "../store.js";
 
 export function publishTools(app) {
   const svc = () => {
@@ -54,10 +52,6 @@ export function publishTools(app) {
       const plan = await s.plan(p);
       const errors = plan.issues.filter((i) => i.severity === "error");
       if (errors.length && !a.ignoreErrors) return { published: false, reason: `${errors.length} error(s) in the checks`, errors: errors.slice(0, 10).map((e) => `${e.path}: ${e.message}`) };
-      await vibeStore.load();
-      if (vibeStore.settings.approval === "auto" || vibeStore.settings.autoAllow.includes("publish_site")) {
-        if (!(await confirmDialog({ title: "Assistant request", message: `Publish ${plan.summary.count} files to ${p.label} (${s.destination(p)})? This makes the site public.`, ok: "Publish" }))) throw new Error("The person declined.");
-      }
       let secret;
       if (p.kind === "helper") secret = JSON.stringify({ token: await getSecret(s.secretKey(p)), password: "" });
       const res = await s.run(p, { plan, secret });
@@ -67,6 +61,6 @@ export function publishTools(app) {
       const s = web ? publishServiceFor(app, web) : null;
       const p = s ? s.profile(a.target) || (s.profiles().length === 1 ? s.profiles()[0] : null) : null;
       return `Publish the website (about ${web?.files.size ?? "?"} project files) to ${p ? `${p.label} (${[s.destination(p), p.config?.repo, p.config?.branch, p.config?.siteName].filter(Boolean).join(", ")})` : "a publish target"}? This makes it public.`;
-    } }),
+    }, alwaysAsk: true }),
   ];
 }

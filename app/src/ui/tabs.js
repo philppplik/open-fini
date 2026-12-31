@@ -7,7 +7,22 @@ import { displayName } from "../core/source-format.js";
 export function createDocTabs(app) {
   const el = h("div.of-doctabs", { role: "tablist", "aria-label": t("Documents") });
 
+  let shown = null; // the document whose tab was scrolled into view last
+  /** The tab of the open document is in the strip, also when there are more tabs than room. */
+  function reveal() {
+    const tab = el.querySelector(".of-doctab.active");
+    if (!tab || !el.clientWidth) return;
+    const box = el.getBoundingClientRect();
+    const r = tab.getBoundingClientRect();
+    const css = getComputedStyle(el); // room for the buttons of the docks lies in the padding
+    const left = box.left + parseFloat(css.paddingLeft);
+    const right = box.right - parseFloat(css.paddingRight);
+    if (r.left < left || r.width > right - left) el.scrollLeft += r.left - left;
+    else if (r.right > right) el.scrollLeft += r.right - right;
+  }
+
   function render() {
+    const was = el.scrollLeft;
     empty(el);
     for (const doc of app.docs) {
       const active = doc === app.doc;
@@ -29,7 +44,11 @@ export function createDocTabs(app) {
     }
     el.append(h("button.of-doctab__new", { type: "button", "aria-label": t("New document"), "data-tip": t("New document"), onclick: () => app.run("file.new") }, h("sl-icon", { name: "plus-lg" })));
     el.classList.toggle("empty", !app.docs.length);
+    el.scrollLeft = was; // the strip was emptied: stay where the person scrolled it
+    if (app.doc !== shown) reveal();
+    shown = app.doc;
   }
+  new ResizeObserver(reveal).observe(el);
   for (const ev of ["docs", "doc", "prefs"]) app.on(ev, render);
   app.on("docchange", () => {
     // only refresh the unsaved indicator

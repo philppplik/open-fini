@@ -65,7 +65,12 @@ export function runCustomTool(tool, args, callTool, { timeoutMs = 30000, onLog, 
       frame.remove();
       fn(v);
     };
-    const timer = setTimeout(() => finish(reject, new Error(`The tool “${tool.name}” took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.`)), timeoutMs);
+    let timer = 0;
+    let open = 0; // calls that run: their time, and the time a person thinks about one, does not count
+    const arm = () => {
+      clearTimeout(timer);
+      if (!done && !open) timer = setTimeout(() => finish(reject, new Error(`The tool “${tool.name}” took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.`)), timeoutMs);
+    };
     async function onMessage(e) {
       const m = e.data;
       if (e.source !== frame.contentWindow || !m || m.vc !== 1) return;
@@ -73,15 +78,20 @@ export function runCustomTool(tool, args, callTool, { timeoutMs = 30000, onLog, 
       else if (m.type === "error") finish(reject, new Error(m.message));
       else if (m.type === "log") onLog?.(m.text);
       else if (m.type === "call") {
+        open++;
+        clearTimeout(timer);
         try {
           const result = await callTool(m.name, m.args);
           frame.contentWindow?.postMessage({ vc: 1, id: m.id, result: JSON.parse(JSON.stringify(result ?? null)) }, "*");
         } catch (err) {
           frame.contentWindow?.postMessage({ vc: 1, id: m.id, error: String(err.message || err) }, "*");
         }
+        open--;
+        arm();
       }
     }
     window.addEventListener("message", onMessage);
+    arm();
     document.body.append(frame);
     frame.srcdoc = buildDoc(tool.code, args, isolated);
   });
@@ -95,6 +105,7 @@ export function customToolDefs(list, callTool, onLog) {
       name: t.name,
       description: `${t.description} (custom tool)`,
       inputSchema: t.inputSchema?.type ? t.inputSchema : { type: "object", properties: {} },
+      custom: true, // what it calls can wait for the person's OK (session.js), so it has no time limit from outside
       needsApproval: () => `Run your custom tool “${t.name}”?`,
       run: (input) => runCustomTool(t, input, callTool, { onLog }),
     }));

@@ -19,6 +19,7 @@ and CSV / TSV, and exports PDF and PNG. Everything runs locally.
 | --- | --- |
 | Enter a value or formula | Select a cell and type; `Enter` / `Tab` commit and move. `=` starts a formula (click cells to insert references) |
 | Edit | `F2` or double-click; `Alt+Enter` adds a line break; `Escape` cancels |
+| Save while you type | `Ctrl+S` saves what you typed and keeps the cell open. A formula that is not finished stays in the cell: OpenFini says that it is not in the file yet |
 | Move and select | Arrow keys, `Ctrl`+arrow (edge of a block), `Shift` extends, `Ctrl+A`, click headers for whole rows / columns |
 | Copy, cut, paste | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` (tab-separated text, so other spreadsheets understand it); *Edit ▸ Paste Values Only* |
 | Fill | Drag the small square at the bottom right of the selection; `Ctrl+D` / `Ctrl+R`. Number series continue |

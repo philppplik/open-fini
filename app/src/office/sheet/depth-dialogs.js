@@ -40,7 +40,7 @@ export function tableDialog(view) {
   const total = check(N_("Total row"), existing?.total || false);
   if (existing) rangeIn.disabled = true;
   const buttons = [{ label: "Cancel", onClick: (c) => c() }];
-  if (existing) buttons.push({ label: "Remove table", onClick: (close) => attempt(view, close, "Remove Table", () => D.removeTable(view.model, view.sid, existing.id)) });
+  if (existing) buttons.push({ label: "Remove table", onClick: (close) => attempt(view, close, N_("Remove Table"), () => D.removeTable(view.model, view.sid, existing.id)) });
   buttons.push({
     label: existing ? "Apply" : "Format as table",
     variant: "primary",
@@ -96,13 +96,13 @@ export function validationDialog(view) {
     width: 440,
     body: h("div.of-oform", field(N_("Apply to range"), rangeIn), field(N_("Allow"), type), field(N_("Items or source range"), items), field(N_("Minimum"), min), field(N_("Maximum"), max), field(N_("Error message"), msg), blank.el),
     buttons: [
-      { label: "Clear validation", onClick: (close) => attempt(view, close, "Clear Validation", () => D.clearValidation(view.model, view.sid, rangeIn.value)) },
+      { label: "Clear validation", onClick: (close) => attempt(view, close, N_("Clear Validation"), () => D.clearValidation(view.model, view.sid, rangeIn.value)) },
       { label: "Cancel", onClick: (c) => c() },
       {
         label: "Apply",
         variant: "primary",
         onClick: (close) =>
-          attempt(view, close, "Data Validation", () => {
+          attempt(view, close, N_("Data Validation"), () => {
             const text = items.value.trim();
             const isRange = /^(?:'[^']+'!|[\w.]+!)?\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?$/.test(text);
             return D.addValidation(view.model, view.sid, {
@@ -185,7 +185,7 @@ export function namesDialog(view) {
     body: h("div.of-oform", names.length ? h("div", h("strong", t("Names of this workbook")), list) : h("p", t("Names make formulas easier to read: =SUM(Sales)*TaxRate.")), field(N_("Name"), nameIn), field(N_("Refers to"), refIn)),
     buttons: [
       { label: "Close", onClick: (c) => c() },
-      { label: "Save name", variant: "primary", onClick: (close) => attempt(view, close, "Define Name", () => D.setName(view.model, nameIn.value.trim(), refIn.value.trim())) },
+      { label: "Save name", variant: "primary", onClick: (close) => attempt(view, close, N_("Define Name"), () => D.setName(view.model, nameIn.value.trim(), refIn.value.trim())) },
     ],
   });
 }
@@ -208,7 +208,7 @@ export function pasteSpecialDialog(view) {
         variant: "primary",
         onClick: (close) => {
           const at = { r: view.range.r0, c: view.range.c0 };
-          attempt(view, close, "Paste Special", () => {
+          attempt(view, close, N_("Paste Special"), () => {
             const next = D.pasteSpecial(view.model, view.sid, at.r, at.c, clip, { paste: what.value === "formulas" ? "formulas" : what.value, op: op.value, skipBlanks: skip.box.checked, transpose: transpose.box.checked });
             const bad = D.invalidWrites(view.model, next, view.sid, (sid, r, c) => view.calc.get(sid, r, c), 6);
             if (bad.length) throw new Error(t("Nothing was pasted: {cells} break data validation. {message}", { cells: bad.map((b) => b.cell).join(", "), message: bad[0].message }));
@@ -284,7 +284,7 @@ export function pivotDialog(view) {
         label: "Create",
         variant: "primary",
         onClick: (close) =>
-          attempt(view, close, "Pivot Table", () => {
+          attempt(view, close, N_("Pivot Table"), () => {
             const table = D.pivot(view.model, view.sheet, (sid, r, c) => view.calc.get(sid, r, c), { range: rangeIn.value, rows: rows.value, columns: cols.value || null, values: vals.value, agg: agg.value });
             const next = D.writePivot(view.model, view.sid, table, { name: "Pivot", spec: { range: rangeIn.value, rows: rows.value, columns: cols.value || null, values: vals.value, agg: agg.value } });
             queueMicrotask(() => view.showSheet(next.active));
@@ -312,8 +312,8 @@ export function sparklineDialog(view) {
   const color = h("input", { type: "color", value: "#2563eb", "aria-label": t("Color") });
   const existing = D.sparklineAt(view.sheet, view.sel.r, view.sel.c);
   const buttons = [{ label: "Cancel", onClick: (c) => c() }];
-  if (existing) buttons.unshift({ label: "Remove sparkline", onClick: (close) => attempt(view, close, "Remove Sparkline", () => D.removeSparklines(view.model, view.sid, existing.cell)) });
-  buttons.push({ label: "Insert", variant: "primary", onClick: (close) => attempt(view, close, "Insert Sparkline", () => D.addSparkline(view.model, view.sid, { cell: at.value, range: rangeIn.value, type: type.value, color: color.value })) });
+  if (existing) buttons.unshift({ label: "Remove sparkline", onClick: (close) => attempt(view, close, N_("Remove Sparkline"), () => D.removeSparklines(view.model, view.sid, existing.cell)) });
+  buttons.push({ label: "Insert", variant: "primary", onClick: (close) => attempt(view, close, N_("Insert Sparkline"), () => D.addSparkline(view.model, view.sid, { cell: at.value, range: rangeIn.value, type: type.value, color: color.value })) });
   openDialog({ title: "Sparkline", width: 400, body: h("div.of-oform", field(N_("Data range"), rangeIn), field(N_("Location"), at), field(N_("Type"), type), field(N_("Color"), color)), buttons });
 }
 

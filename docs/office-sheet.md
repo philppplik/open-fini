@@ -20,6 +20,9 @@ is registered when the Office suite loads, the implementation when the first spr
   OpenFini), Ctrl+D / Ctrl+R fill down / right, Ctrl+B / I / U, Ctrl+5 (strikethrough), Ctrl+F / Ctrl+H find and
   replace, Ctrl+; today's date, Ctrl+wheel zoom. Drag the square at the bottom right of the selection to fill (numbers
   continue a series).
+* **Saving while a cell is open**: Ctrl+S takes the typed text and keeps the editor. Half a formula (`=sum(`) is not
+  written: it stays in the editor, a notice names the cell, and the document stays unsaved. Leaving the cell, closing and
+  a restart take the text as it is, so nothing typed is lost. A text that a list rule refuses stays in the cell, too.
 * **Format** (ribbon and Format menu): font, size, bold / italic / underline / strikethrough, text and fill colors,
   alignment, wrap, merge, number formats (presets and custom codes such as `#,##0.00`, `0.0%`, `yyyy-mm-dd`,
   `"$"#,##0.00_);("$"#,##0.00)`), decimals, borders, column width / row height (drag a header border, double-click it
