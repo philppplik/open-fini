@@ -10194,7 +10194,7 @@
   "Budget split": "Budgetaufteilung",
   "Cell Font Size": "Schriftgröße der Zellen",
   "Cells: {rangeName}": "Zellen: {rangeName}",
-  "Cells: the whole table (click a cell on the canvas to select)": "Zellen: die ganze Tabelle (klicke auf der Zeichenfläche in eine Zelle, um sie auszuwählen)",
+  "Cells: the whole table (double-click a cell to choose it)": "Zellen: die ganze Tabelle (Doppelklick auf eine Zelle wählt sie aus)",
   "Charts (their cached text may remain).": "Diagramme (ihr gespeicherter Text kann übrig bleiben).",
   "Charts and conditional formatting are not written to OpenDocument files yet.": "Diagramme und bedingte Formatierung werden noch nicht in OpenDocument-Dateien geschrieben.",
   "Charts keep their data as cached values, without an embedded workbook.": "Diagramme behalten ihre Daten als gespeicherte Werte, ohne eingebettete Arbeitsmappe.",

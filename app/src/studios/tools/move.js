@@ -179,13 +179,26 @@ export class MoveTool extends Tool {
     this.altCopy = e.alt;
     this.items = nodes.map((n) => ({ n, snap: captureTransform(n), before: doc.snapshot(n, transformKeys(n)) }));
     this.startBounds = pageBoundsOf(nodes);
-    const v = app.view;
-    const vis = v.visibleRect();
-    this.targets = collectTargets(doc, app.page, {
-      exclude: new Set(nodes),
-      group: app.state.group,
-      area: { x: vis.x - app.page.x, y: vis.y - app.page.y, w: vis.w, h: vis.h },
+    this.#aim(app.page);
+  }
+
+  /** Collects what the dragged objects snap to on `page`. */
+  #aim(page) {
+    const { app } = this;
+    const vis = app.view.visibleRect();
+    this.aimed = page;
+    this.targets = collectTargets(app.doc, page, {
+      exclude: new Set(this.items.map((i) => i.n)),
+      group: page === app.page ? app.state.group : null,
+      area: { x: vis.x - page.x, y: vis.y - page.y, w: vis.w, h: vis.h },
     });
+  }
+
+  /** The page the dragged objects go to when they are dropped, or null when they stay. */
+  #dropPage(e) {
+    const { app } = this;
+    const here = app.page;
+    return e?.over && e.over !== here && !app.state.group && app.doc.pages.includes(here) && this.items.every((i) => i.n._parent === here.root) ? e.over : null;
   }
 
   #beginTransform(h, e, fr) {
@@ -252,11 +265,14 @@ export class MoveTool extends Tool {
         }
         this.guides = [];
         if (app.doc.settings.snap !== false && !e.ctrl) {
-          const r = { x: this.startBounds.x + dx, y: this.startBounds.y + dy, w: this.startBounds.w, h: this.startBounds.h };
+          const { page } = app;
+          const to = this.#dropPage(e) || page;
+          if (this.aimed !== to) this.#aim(to);
+          const r = { x: this.startBounds.x + dx + page.x - to.x, y: this.startBounds.y + dy + page.y - to.y, w: this.startBounds.w, h: this.startBounds.h };
           const s = snapRect(r, this.targets, 6 / app.view.zoom);
           dx += s.dx;
           dy += s.dy;
-          this.guides = s.mark ? [{ mark: s.mark }] : s.lines;
+          this.guides = to !== page ? [] : s.mark ? [{ mark: s.mark }] : s.lines;
         }
         const D = translate(dx, dy);
         for (const it of this.items) {
@@ -330,7 +346,7 @@ export class MoveTool extends Tool {
     app.requestRender();
   }
 
-  pointerUp() {
+  pointerUp(e) {
     const app = this.app;
     const doc = app.doc;
     const mode = this.mode;
@@ -348,9 +364,20 @@ export class MoveTool extends Tool {
     }
     if ((mode === "move" && this.dragged) || mode === "scale" || mode === "rotate") {
       const label = mode === "move" ? "Move" : mode === "scale" ? "Resize" : "Rotate";
+      const to = mode === "move" ? this.#dropPage(e) : null;
       doc.tx(label, () => {
         for (const it of this.items) doc.recordSet(it.n, it.before, label);
+        if (!to) return;
+        for (const { n } of this.items) {
+          doc.set(n, { m: mul(translate(app.page.x - to.x, app.page.y - to.y), n.m) }, label);
+          doc.move(n, to.root);
+        }
       });
+      if (to) {
+        const nodes = this.items.map((i) => i.n);
+        app.setActivePage(to);
+        app.select(nodes);
+      }
       app.status("");
     } else if (mode === "move" && this.clickHit && app.selection.length > 1) {
       app.select([this.clickHit]); // plain click on one of several selected objects narrows the selection
@@ -365,7 +392,13 @@ export class MoveTool extends Tool {
     const app = this.app;
     const hit = pick(app.context, e.x, e.y, 5 / app.view.zoom);
     if (!hit) return;
-    if (hit.type === "group") {
+    if (hit.imageFrame) {
+      // the picture inside is what one wants to move; Escape leads back to the frame
+      const picture = hit.children?.find((n) => n.type === "image");
+      if (picture) app.enterGroup(hit);
+      app.select([picture || hit]);
+      if (!picture) app.run("file.place");
+    } else if (hit.type === "group") {
       app.enterGroup(hit);
       const child = pick(hit, e.x, e.y, 5 / app.view.zoom);
       app.select(child ? [child] : []);

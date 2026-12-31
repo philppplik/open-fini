@@ -26,6 +26,7 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | Layout: master pages cannot be found or edited in the interface (#393) | repaired | `fix/layout-tools` | journeys `master-pages`, `pages-panel-stays` |
 | Layout: the Data panel ignores settings, data merge finds no field and loses its list (#391) | repaired | `fix/layout-tools` | `tests/layout/merge-source.test.js`, journeys `layout-data-merge`, `layout-data-settings` |
 | Layout: updating a style does not reach other texts and overwrites it with defaults; autoflow stops after one frame; tiny text at 300 dpi (#389) | repaired | `fix/layout-tools` | `tests/layout/styles-flow.test.js`, journeys `layout-styles`, `layout-autoflow` |
+| Layout: objects, dropped pictures and guides stay on the active page instead of the page under the pointer (#389) | repaired | `fix/layout-tools` | journey `layout-pages-drag` |
 | Layout: the contrast check changes text that was readable (#305) | repaired | `fix/layout-tools` | `tests/vibe/text-contrast.test.js`, journey `layout-contrast` (compares with the pixels) |
 | Code Studio, window 1024 × 700: the bottom dock is drawn 112 px high, but 110 px are stored, so it is 2 px lower after a restart | open | the journey allows 4 px | `dock-bottom-code-1024` with 0 px |
 | Show me, "Round the corners", window 1080 × 675: the field is hidden below the edge of the panel, the ring sits on the Layers tabs, the panel does not scroll to it | open | | the guide in a window of this size: the ring is on the visible field |

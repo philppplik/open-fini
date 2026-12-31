@@ -315,6 +315,11 @@ export class TableTool extends Tool {
         A.clearSelection(app);
         return true;
       case "Escape":
+        if (s.all) {
+          A.clearSelection(app); // the next step out: the table as an object
+          app.setTool("move");
+          return true;
+        }
         A.setTableSel(app, node, s.ar, s.ac, s.ar, s.ac, true);
         return true;
       default:

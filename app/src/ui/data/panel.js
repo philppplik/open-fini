@@ -151,7 +151,7 @@ export function createDataPanel(app) {
       const r = rect();
       const s = app.tableSel;
       const all = !s || s.all;
-      status.textContent = all ? tr("Cells: the whole table (click a cell on the canvas to select)") : tr("Cells: {rangeName}", { rangeName: rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 }) });
+      status.textContent = all ? tr("Cells: the whole table (double-click a cell to choose it)") : tr("Cells: {rangeName}", { rangeName: rangeName({ r0: r.r0, c0: r.c0, r1: r.r1, c1: r.c1 }) });
       formula.set(all ? "" : first().v);
       formula.input.disabled = all;
     });

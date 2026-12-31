@@ -1,4 +1,5 @@
 // Page operations on the document model that more than one capability (or tool) needs. Pure: no UI, runs in Node.
+import { t } from "../../../i18n/index.js";
 import { clone } from "../../../core/util.js";
 import { walk, remapLinks } from "../../../core/nodes.js";
 
@@ -41,7 +42,7 @@ export function keepLinks(doc, page, copy, copies) {
 export function duplicatePage(doc, page) {
   let copy;
   doc.tx("Duplicate Page", () => {
-    copy = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: `${page.name} copy` }, doc.pages.indexOf(page) + 1);
+    copy = doc.addPage({ w: page.w, h: page.h, bg: page.bg, margins: { ...page.margins }, columns: page.columns, gutter: page.gutter, bleed: page.bleed, masterId: page.masterId, name: t("{name} copy", { name: page.name }) }, doc.pages.indexOf(page) + 1);
     const copies = copyNodes(doc, page.root.children, copy.root);
     keepLinks(doc, page, copy, copies);
     doc.relayoutPages(doc.settings.facing);

@@ -16,12 +16,12 @@ The Layout studio is for brochures, books and print: pages with master pages, te
 | Task | How |
 | --- | --- |
 | Draw a text frame | `T` |
-| Flow overflow | A red **+** marks overflow. *Text ▸ Flow Text into a New Frame* adds a linked frame on the next page (creating it if needed); **Autoflow** creates as many pages as the story needs |
+| Flow overflow | A red **+** marks overflow. Click it, or use the *Text* menu: *Autoflow Text into New Pages* goes on until all of the text is visible, *Flow Text into a New Frame* adds one linked frame. Nothing is covered: when the next page is full at that place, a new page goes in between |
 | Link and unlink frames | *Text ▸ Link Text Frames* (in selection order), *Unlink* |
-| Styles | The **Styles** panel: Body, Heading 1-3, Caption and Quote can be added with one click; click to apply, the redo arrow redefines a style from the current formatting |
-| Table of contents | *Text ▸ Generate Table of Contents* builds a contents page from Heading 1-3 |
+| Styles | The **Styles** panel: Body, Heading 1-3, Caption and Quote can be added with one click; click to apply (Alt+click also removes all other formatting). A **+** behind the name means that the text was changed by hand; the round arrow gives the style the look of the selected text, and every text with the style follows |
+| Table of contents | *Text ▸ Generate Table of Contents* builds a contents page from the styles Heading 1-3; choose it again to update it |
 | Typography | Justification, hyphenation (US English only), tabs with leaders, bullets and numbering, drop caps, widow and orphan control |
-| Image frame | `I`; drop or place an image to crop-fill it |
+| Image frame | `I`; drop or place an image to crop-fill it; double-click it to move the picture inside, Escape leads back to the frame |
 
 ## Tables and charts
 

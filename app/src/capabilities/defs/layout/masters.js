@@ -1,5 +1,6 @@
 // Master pages: list, create, duplicate, change, apply, delete, and their items on single pages.
 // The operations are in engine/layout/master-ops.js.
+import { t } from "../../../i18n/index.js";
 import { CapabilityError } from "../../errors.js";
 import { PresetList } from "../../presets.js";
 import * as ops from "../../../engine/layout/master-ops.js";
@@ -183,7 +184,7 @@ export default [
     run(ctx, a) {
       const { doc } = ctx;
       const src = ctx.master(a.master);
-      const m = doc.addMaster(a.name || `${src.name} copy`, { w: src.w, h: src.h, margins: { ...src.margins }, columns: src.columns, gutter: src.gutter, bleed: src.bleed, spread: src.spread });
+      const m = doc.addMaster(a.name || t("{name} copy", { name: src.name }), { w: src.w, h: src.h, margins: { ...src.margins }, columns: src.columns, gutter: src.gutter, bleed: src.bleed, spread: src.spread });
       doc.set(m, { masterId: src.masterId, guides: src.guides });
       keepLinks(doc, src, m, copyNodes(doc, src.root.children, m.root));
       ctx.reveal(m);

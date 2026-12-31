@@ -49,7 +49,7 @@ export const journeys = [{
     await j.run("layout.toc");
     await j.until(() => window.openfini.doc.pages.length === 3, "a new page for the contents");
     await j.run("layout.toc");
-    await j.pause(300);
+    await j.settle();
     j.equal(await j.eval(() => window.openfini.doc.pages.map((p) => p.root.children.filter((n) => n.toc).length)), [0, 1, 0], "there is one table of contents");
     await j.shot("contents");
   },
@@ -64,7 +64,7 @@ export const journeys = [{
     await j.click(await onPage(j, 0, 100, 100));
     await j.settle();
     await j.click({ x: at.x, y: at.y - 20 }); // the red plus
-    await j.until(() => /Flow/.test(document.querySelector(".of-ctx, [role=menu]")?.textContent || ""), "the plus offers what to do");
+    await j.settle();
     await j.shot("menu");
     await j.click("text=Autoflow Text into New Pages");
     await j.until(() => window.openfini.doc.pages.length > 4, "pages are added");

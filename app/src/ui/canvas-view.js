@@ -142,7 +142,7 @@ export class CanvasView {
       const files = [...(e.dataTransfer?.files || [])];
       if (files.length) {
         const ev = this.makeEvent(e);
-        app.emit("dropfiles", { files, x: ev.x, y: ev.y });
+        app.emit("dropfiles", { files, x: ev.x, y: ev.y, page: ev.page });
       }
     });
     // hold space to pan, even when a tool is active
@@ -268,6 +268,23 @@ export class CanvasView {
     const ty = v.panY - r.panY * k;
     const t = Math.abs(k - 1) < 1e-6 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01 ? "" : `matrix(${k},0,0,${k},${tx},${ty})`;
     this.main.style.transform = this.overlay.style.transform = t;
+  }
+
+  #sees(p) {
+    const v = this.app.view.visibleRect();
+    return p.x < v.x + v.w && p.x + p.w > v.x && p.y < v.y + v.h && p.y + p.h > v.y;
+  }
+  /** Brings a page into view when nothing of it is visible. */
+  showPage(page) {
+    if (!this.#sees(page)) this.fitPage(page);
+  }
+  /** The page somebody is looking at: the active one, or when that is out of view the one nearest to the middle. */
+  pageInView() {
+    const { app } = this;
+    if (this.#sees(app.page)) return app.page;
+    const v = app.view.visibleRect();
+    const far = (p) => Math.hypot(p.x + p.w / 2 - v.x - v.w / 2, p.y + p.h / 2 - v.y - v.h / 2);
+    return this.shownPages().filter((p) => this.#sees(p)).sort((a, b) => far(a) - far(b))[0] || app.page;
   }
 
   /** Pages on the pasteboard — or just the master page while one is being edited. */
@@ -605,7 +622,7 @@ export class CanvasView {
     ctx.strokeStyle = overlayColors(this.app.prefs).guidePreview;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    const page = this.app.page;
+    const page = g.axis === "a" ? g.page : g.to || g.page;
     if (g.axis === "a") {
       const eng = gridEngineNow();
       if (!eng) return void ctx.restore();
@@ -737,25 +754,26 @@ export class CanvasView {
   // ------------------------------------------------------------------ input
 
   /** Builds the event object handed to tools. */
-  makeEvent(ev) {
+  makeEvent(ev, fixed = this.drag?.page) {
     const app = this.app;
     const r = this.stage.getBoundingClientRect();
     const sx = ev.clientX - r.left;
     const sy = ev.clientY - r.top;
     const st = app.state;
     let page = app.page;
+    let over = null; // the page under the pointer
     let x = 0;
     let y = 0;
     if (st) {
       const [dx, dy] = st.view.toDoc(sx, sy);
-      const hit = this.shownPages().find((p) => dx >= p.x && dy >= p.y && dx <= p.x + p.w && dy <= p.y + p.h);
-      page = hit || app.page;
+      over = this.shownPages().find((p) => dx >= p.x && dy >= p.y && dx <= p.x + p.w && dy <= p.y + p.h) || null;
+      page = fixed || over || app.page; // a drag counts from the page it began on, also across other pages
       x = dx - page.x;
       y = dy - page.y;
     }
     const mouse = ev.pointerType === "mouse";
     return {
-      x, y, sx, sy, page,
+      x, y, sx, sy, page, over,
       pressure: mouse ? (ev.buttons ? 1 : 0) || 1 : ev.pressure || 0.5,
       tiltX: ev.tiltX || 0,
       tiltY: ev.tiltY || 0,
@@ -827,7 +845,7 @@ export class CanvasView {
     }
     if (e.page !== app.page) app.setActivePage(e.page);
     const tool = this.#toolFor(ev);
-    this.drag = { pointer: ev.pointerId, tool };
+    this.drag = { pointer: ev.pointerId, tool, page: app.page };
     this.#capture(ev.pointerId);
     tool.pointerDown(this.makeEvent(ev));
   }
@@ -878,10 +896,10 @@ export class CanvasView {
     }
     if (this.guideDrag) return this.#endGuide(ev);
     if (this.drag && this.drag.pointer === ev.pointerId) {
-      const tool = this.drag.tool;
+      const { tool, page } = this.drag;
       this.drag = null;
       this.#release(ev.pointerId);
-      tool.pointerUp(this.makeEvent(ev));
+      tool.pointerUp(this.makeEvent(ev, page));
       this.app.requestRender(); // full-quality frame after the drag
     }
   }
@@ -976,8 +994,8 @@ export class CanvasView {
   }
 
   #moveGuide(ev) {
-    const e = this.makeEvent(ev);
     const g = this.guideDrag;
+    const e = this.makeEvent(ev, g.axis === "a" ? g.page : undefined);
     if (g.axis === "a") {
       // a new angled guide turns around its ruler point; an existing one moves parallel through the pointer
       const snap = this.app.doc.settings.snap !== false;
@@ -988,6 +1006,7 @@ export class CanvasView {
       this.invalidateOverlay();
       return;
     }
+    g.to = e.page; // a guide belongs to the page it is dropped on
     g.pos = Math.round((g.axis === "v" ? e.x : e.y) * 100) / 100;
     if (this.app.doc.settings.snap) g.pos = Math.round(g.pos);
     this.invalidateOverlay();
@@ -1014,8 +1033,12 @@ export class CanvasView {
       const i = list.indexOf(g.existing);
       if (i >= 0) list.splice(i, 1);
     }
-    if (inside) list.push(g.pos);
-    doc.set(page, { guides: { ...page.guides, [key]: list } }, "Guide");
+    const to = g.to || page;
+    if (inside && to === page) list.push(g.pos);
+    doc.tx("Guide", () => {
+      if (to === page || g.existing !== null) doc.set(page, { guides: { ...page.guides, [key]: list } }, "Guide");
+      if (inside && to !== page) doc.set(to, { guides: { ...to.guides, [key]: [...to.guides[key], g.pos] } }, "Guide");
+    });
     this.invalidateOverlay();
   }
 }

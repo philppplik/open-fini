@@ -36,7 +36,7 @@ export class ImageFrameTool extends Tool {
     const r = this.moved ? rectFromPoints(this.start[0], this.start[1], e.x, e.y) : { x: this.start[0] - 120, y: this.start[1] - 90, w: 240, h: 180 };
     this.start = null;
     if (r.w < 4 || r.h < 4) return;
-    const node = createNode("rect", { name: "Image Frame", w: r.w, h: r.h, r: [0, 0, 0, 0], m: translate(r.x, r.y), fill: solid("#e5e7eb"), stroke: { ...defaultStroke("#9ca3af", 1) } });
+    const node = createNode("rect", { name: t("Image Frame"), w: r.w, h: r.h, r: [0, 0, 0, 0], m: translate(r.x, r.y), fill: solid("#e5e7eb"), stroke: { ...defaultStroke("#9ca3af", 1) } });
     node.imageFrame = true;
     addNodes(this.app, node, { label: "Add Image Frame" });
     this.app.status(t("Place an image into the frame with File ▸ Place Image, or drop a file onto it."));

@@ -2222,7 +2222,7 @@
   "Cells": "Cells",
   "Cells (one row per line; separate cells with Tab, comma or |)": "Cells (one row per line; separate cells with Tab, comma or |)",
   "Cells: {rangeName}": "Cells: {rangeName}",
-  "Cells: the whole table (click a cell on the canvas to select)": "Cells: the whole table (click a cell on the canvas to select)",
+  "Cells: the whole table (double-click a cell to choose it)": "Cells: the whole table (double-click a cell to choose it)",
   "center": "center",
   "Center": "Center",
   "Center Cross": "Center Cross",
