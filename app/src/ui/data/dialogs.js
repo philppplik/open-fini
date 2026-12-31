@@ -13,6 +13,7 @@ import { PRESET_IDS, TABLE_PRESETS } from "../../engine/layout/table-styles.js";
 import { PALETTE_LABELS } from "./palette-labels.js";
 import { CHART_PRESETS, PALETTE_IDS, PALETTES, chartFromPreset, dataToMatrix, matrixToData, resolveData, normalizeChart } from "../../engine/layout/chart-data.js";
 import { renderChart } from "../../engine/layout/chart-render.js";
+import { docUnit } from "../../core/text-ops.js";
 import { addTableNode, addChartNode, editChart, listTables, linkChart, setChartMatrix, isTable } from "../../core/data-nodes.js";
 import * as A from "../../core/table-actions.js";
 import { platform } from "../../platform/index.js";
@@ -40,7 +41,7 @@ function tableStyleOptions(app) {
 // ------------------------------------------------------------------------------------------------ insert
 
 export function insertDialog(app, tab = "table") {
-  const st = { tab, rows: 4, cols: 3, headerRows: 1, headerCols: 0, width: Math.min(app.page.w - 80, 560), style: "clean", preset: "column", palette: "default", link: false };
+  const st = { tab, rows: 4, cols: 3, headerRows: 1, headerCols: 0, width: Math.round(Math.min(app.page.w - 80, 560 * docUnit(app.doc))), style: "clean", preset: "column", palette: "default", link: false };
   const sel = app.selection.length === 1 && isTable(app.selection[0]) ? app.selection[0] : null;
   const body = h("div.of-datadlg");
   const pane = h("div.of-datadlg__pane");

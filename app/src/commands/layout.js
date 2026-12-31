@@ -1,11 +1,8 @@
 // Layout-studio commands: pages, linked text frames, fields, tables, table of contents.
 import { t } from "../i18n/index.js";
-import { h, clone, uid } from "../core/util.js";
-import { createNode, walk } from "../core/nodes.js";
-import { addNodes } from "../core/ops.js";
+import { clone, uid } from "../core/util.js";
 import * as T from "../engine/layout/text-model.js";
-import { getStoryLayout } from "../engine/dl.js";
-import { addTextNode } from "../core/text-ops.js";
+import { addTextNode, docUnit } from "../core/text-ops.js";
 import { installSliceOverlay } from "../studios/tools/layout.js";
 import { registerCapabilityCommands } from "../capabilities/adapters/command.js";
 
@@ -66,80 +63,31 @@ export function registerLayoutCommands(app) {
     });
   }, { enabled: (a) => textFrames(a).some((n) => n.linked) });
 
-  const addFlow = (a, f) => {
-    const doc = a.doc;
-    let node;
-    doc.tx("Flow into New Frame", () => {
-      const page = f._page;
-      let idx = doc.pages.indexOf(page);
-      if (idx < 0) idx = 0;
-      let target = doc.pages[idx + 1];
-      if (!target) {
-        target = doc.addPage({}, idx + 1);
-        doc.relayoutPages(doc.settings.facing);
-      }
-      const chain = doc.framesOfStory(f.storyId);
-      node = createNode("text", {
-        name: "Text Frame",
-        storyId: f.storyId,
-        w: f.w,
-        h: f.h,
-        mode: "frame",
-        columns: f.columns,
-        gutter: f.gutter,
-        insets: clone(f.insets),
-        vAlign: f.vAlign,
-        m: f.m.slice(),
-        fill: clone(f.fill),
-        linked: true,
-        flowIndex: chain.length,
-      });
-      doc.insert(node, target.root, target.root.children.length);
-      if (!f.linked) doc.set(f, { linked: true });
-    });
-    return node;
-  };
-
-  def("layout.addFlowFrame", "Flow Text into a New Frame", (a) => {
-    const f = textFrames(a).find((n) => n.w != null);
-    if (!f) return a.toast(t("Select a text frame first."), "warning");
-    const node = addFlow(a, f);
-    a.setActivePage(node._page);
-    a.select([node]);
-    a.cv?.fitPage(node._page);
-  }, { enabled: (a) => textFrames(a).some((n) => n.w != null) });
-
-  def("layout.autoflow", "Autoflow Text into New Pages", (a) => {
-    let f = textFrames(a).find((n) => n.w != null);
-    if (!f) return a.toast(t("Select the last text frame of a story."), "warning");
-    let guard = 0;
-    while (guard++ < 60) {
-      const chain = a.doc.framesOfStory(f.storyId);
-      const last = chain[chain.length - 1];
-      getStoryLayout(a.doc, last);
-      if (!last._overflow) break;
-      f = addFlow(a, last);
-      getStoryLayout(a.doc, f);
-    }
-    a.toast(t("Story now spans {n, plural, one {# frame} other {# frames}}.", { n: a.doc.framesOfStory(f.storyId).length }), "success");
-  }, { enabled: (a) => textFrames(a).some((n) => n.w != null) });
+  // the parts that flow text over pages and write the table of contents load when they are used
+  const flow = () => import("../core/text-flow.js");
+  const canFlow = (a) => textFrames(a).some((n) => n.w != null);
+  def("layout.addFlowFrame", "Flow Text into a New Frame", async (a) => (await flow()).flowText(a, { once: true }), { enabled: canFlow });
+  def("layout.autoflow", "Autoflow Text into New Pages", async (a) => (await flow()).flowText(a), { enabled: canFlow });
 
   // ---- fields
   const insertField = (field, label) => (a) => {
+    a.tool?.startPending?.(); // a frame was just drawn
     const ed = a.textEditor;
     if (ed) {
       const doc = a.doc;
       const story = doc.stories[ed.node.storyId].story;
       const at = Math.min(ed.caret, ed.anchor);
-      const next = T.insertText(T.deleteRange(story, at, Math.max(ed.caret, ed.anchor)), at, field === "date" ? "00/00/0000" : "#", { field });
+      const next = T.insertText(T.deleteRange(story, at, Math.max(ed.caret, ed.anchor)), at, field === "date" ? "00/00/0000" : "#", { ...T.getAttrsAt(story, at), field });
       doc.setStory(ed.node.storyId, next, `Insert ${label}`);
       ed.caret = ed.anchor = at + (field === "date" ? 10 : 1);
       a.emit("textcaret");
       return;
     }
     const p = a.page;
+    const u = docUnit(a.doc);
+    const w = (field === "date" ? 120 : 60) * u;
     a.doc.tx(`Insert ${label}`, () => {
-      const node = addTextNode(a, { text: "#", x: p.w / 2 - 20, y: p.h - (p.margins.bottom || 40) - 24, w: 60, h: 28, defaults: { char: { fontSize: 14 }, para: { align: "center" } }, label: t("Insert {label}", { label }) });
+      const node = addTextNode(a, { text: "#", x: (p.w - w) / 2, y: p.h - (p.margins.bottom || 40) - 24 * u, w, h: 28 * u, defaults: { char: { fontSize: 14 * u }, para: { align: "center" } }, label: t("Insert {label}", { label }) });
       const entry = a.doc.stories[node.storyId];
       a.doc.setStory(node.storyId, T.applyCharAttrs(entry.story, 0, T.storyLength(entry.story), { field }), `Insert ${label}`);
     });
@@ -151,62 +99,10 @@ export function registerLayoutCommands(app) {
   // tables and charts: see commands/data.js
 
   // ---- table of contents
-  def("layout.toc", "Generate Table of Contents", (a) => generateToc(a), { enabled: hasDoc });
+  def("layout.toc", "Generate Table of Contents", async (a) => (await flow()).generateToc(a), { enabled: hasDoc });
 
   // ---- data merge
   def("layout.dataMerge", "Data Merge…", (a) => import("../ui/data/merge-section.js").then((m) => m.openMerge(a)), { enabled: hasDoc });
-}
-
-function generateToc(app) {
-  const doc = app.doc;
-  const headings = Object.entries(doc.styles.paragraph).filter(([, s]) => /^heading\s*[1-3]$/i.test(s.name));
-  if (!headings.length) return app.toast(t("Define paragraph styles named “Heading 1–3” first (Styles panel ▸ Add defaults)."), "warning", 6000);
-  const level = new Map(headings.map(([id, s]) => [id, parseInt(s.name.replace(/\D/g, ""), 10)]));
-  const entries = [];
-  const seen = new Set();
-  doc.pages.forEach((page, pi) => {
-    walk(page.root, (n) => {
-      if (n.type !== "text" || !n.storyId || seen.has(n.storyId) || n.toc) return;
-      seen.add(n.storyId);
-      const entry = doc.stories[n.storyId];
-      if (!entry) return;
-      const lay = getStoryLayout(doc, n, pi + 1);
-      entry.story.paragraphs.forEach((p, i) => {
-        const lv = level.get(p.styleId);
-        if (!lv) return;
-        const title = p.runs.map((r) => r.text).join("").trim();
-        if (!title) return;
-        let pageNo = pi + 1;
-        if (lay) {
-          for (const fr of lay.result.frames) {
-            const line = fr.lines.find((l) => l.para === i);
-            if (line) {
-              const node = lay.frames[fr.index];
-              pageNo = doc.pages.indexOf(node?._page) + 1 || pageNo;
-              break;
-            }
-          }
-        }
-        entries.push({ title, level: lv, page: pageNo });
-      });
-    });
-  });
-  if (!entries.length) return app.toast(t("No headings found in the document."), "warning");
-  const page = app.page;
-  const m = page.margins || {};
-  const width = page.w - (m.left || 40) - (m.right || 40);
-  const paragraphs = entries.map((e) => ({
-    runs: [{ text: e.title, attrs: e.level === 1 ? { fontWeight: 650 } : {} }, { text: "\t" }, { text: String(e.page) }],
-    attrs: { indentLeft: (e.level - 1) * 20, tabs: [{ pos: width, align: "right", leader: "." }], lineHeight: 1.5, align: "left" },
-  }));
-  doc.tx("Table of Contents", () => {
-    for (const n of [...page.root.children]) if (n.toc) doc.remove(n);
-    const title = { runs: [{ text: t("Contents"), attrs: { fontSize: 32, fontWeight: 700 } }], attrs: { spaceAfter: 14 } };
-    const node = addTextNode(app, { text: "", x: m.left || 40, y: m.top || 40, w: width, h: page.h - (m.top || 40) - (m.bottom || 40), label: "Table of Contents", defaults: { char: { fontSize: 15 }, para: { align: "left" } } });
-    doc.setStory(node.storyId, { paragraphs: [title, ...paragraphs] }, "Table of Contents");
-    doc.set(node, { toc: true, name: "Table of Contents" });
-  });
-  app.toast(t("Table of contents with {n} entries created.", { n: entries.length }), "success");
 }
 
 export { uid };

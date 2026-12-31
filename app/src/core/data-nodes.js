@@ -4,9 +4,11 @@ import { clone } from "./util.js";
 import { createNode } from "./nodes.js";
 import { translate } from "./math.js";
 import { addNodes } from "./ops.js";
+import { docUnit } from "./text-ops.js";
+import { t } from "../i18n/index.js";
 import { createTable, normalizeMerges } from "../engine/layout/table-model.js";
-import { resolveStyle } from "../engine/layout/table-styles.js";
-import { CHART_PRESETS, chartFromPreset, normalizeChart, resolveData, matrixToData } from "../engine/layout/chart-data.js";
+import { resolveStyle, scaleStyle } from "../engine/layout/table-styles.js";
+import { CHART_PRESETS, chartFromPreset, localSample, normalizeChart, resolveData, matrixToData } from "../engine/layout/chart-data.js";
 
 export const TABLE_KEYS = ["cols", "rows", "cells", "headerRows", "headerCols", "tstyle", "colFmt", "autoHeight", "styleId"];
 
@@ -58,12 +60,15 @@ function centered(app, w, h) {
  */
 export function addTableNode(app, o = {}) {
   const doc = app.doc;
-  const model = createTable({ ...o, savedStyles: doc.tableStyles });
+  const u = docUnit(doc);
+  const cols = o.cols ?? (o.data?.length ? Math.max(...o.data.map((r) => r.length), 1) : 3);
+  const model = createTable({ ...o, width: o.width ?? Math.min(560 * u, cols * 140 * u, Math.max(120, app.page.w - 40 * u)), rowHeight: o.rowHeight ?? 34 * u, columnName: (n) => t("Column {n}", { n }), savedStyles: doc.tableStyles });
   if (typeof o.style === "string" && doc.tableStyles?.[o.style]) model.tstyle = resolveStyle(o.style, doc.tableStyles);
+  else scaleStyle(model.tstyle, u, typeof o.style === "object" ? o.style : null);
   const width = model.cols.reduce((a, b) => a + b, 0);
   const height = model.rows.reduce((a, b) => a + b, 0);
   const pos = centered(app, width, height);
-  const node = createNode("table", { ...model, name: o.name || "Table", alt: o.alt || "", m: translate(o.x ?? pos.x, o.y ?? pos.y) });
+  const node = createNode("table", { ...model, name: o.name || t("Table"), alt: o.alt || "", m: translate(o.x ?? pos.x, o.y ?? pos.y) });
   addNodes(app, node, { label: "Insert Table", parent: o.parent || app.context, select: o.select !== false });
   return node;
 }
@@ -75,27 +80,29 @@ export function addTableNode(app, o = {}) {
  *   x?:number, y?:number, w?:number, h?:number, name?:string, alt?:string, parent?:object, select?:boolean}} [o]
  */
 export function addChartNode(app, o = {}) {
+  const { doc } = app;
   const over = {};
   for (const k of ["title", "subtitle", "data", "source", "options"]) if (o[k] !== undefined) over[k] = o[k];
   let chart;
   if (o.preset) {
-    chart = chartFromPreset(o.preset, over);
+    chart = chartFromPreset(o.preset, over, t);
     if (o.type) chart.type = normalizeChart({ type: o.type }).type;
   } else {
     // a plain type: sample data of the first preset of that type, but none of the preset's styling
     const sample = CHART_PRESETS.find((p) => p.type === o.type) || CHART_PRESETS[0];
-    chart = normalizeChart({ type: o.type || "column", title: o.title || "", subtitle: o.subtitle, data: o.data || sample.data, source: o.source, options: o.options || {} });
+    chart = normalizeChart({ type: o.type || "column", title: o.title || "", subtitle: o.subtitle, data: o.data || localSample(sample.data, t), source: o.source, options: o.options || {} });
   }
   const single = chart.type === "kpi" || chart.type === "progress" || chart.type === "ring" || chart.type === "sparkline";
-  const w = o.w ?? (single ? 260 : Math.min(520, app.page.w - 40));
-  const h = o.h ?? (single ? (chart.type === "ring" ? 220 : chart.type === "sparkline" ? 80 : chart.type === "progress" ? 90 : 150) : Math.round(w * 0.62));
+  const u = docUnit(doc);
+  const w = o.w ?? (single ? 260 * u : Math.min(520 * u, app.page.w - 40));
+  const h = o.h ?? (single ? (chart.type === "ring" ? 220 : chart.type === "sparkline" ? 80 : chart.type === "progress" ? 90 : 150) * u : Math.round(w * 0.62));
   const pos = centered(app, w, h);
   const node = createNode("chart", { w, h, chart, name: o.name || chartName(chart), alt: o.alt || "", m: translate(o.x ?? pos.x, o.y ?? pos.y) });
   addNodes(app, node, { label: "Insert Chart", parent: o.parent || app.context, select: o.select !== false });
   return node;
 }
 
-export const chartName = (chart) => chart.title || { kpi: "Big number", progress: "Progress bar", ring: "Progress ring", sparkline: "Sparkline" }[chart.type] || "Chart";
+export const chartName = (chart) => chart.title || { kpi: t("Big number"), progress: t("Progress bar"), ring: t("Progress ring"), sparkline: t("Sparkline") }[chart.type] || t("Chart");
 
 /** `{id, name, rows, cols}` of every table in the document (for the "link chart to table" menu). */
 export function listTables(doc) {

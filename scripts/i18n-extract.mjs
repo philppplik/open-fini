@@ -119,6 +119,8 @@ const DATA = [
   { test: (p) => p === "engine/pixel/effects-catalog.js", re: /^ {4}(?=(\w+): \{)/gm },
   { test: (p) => p === "engine/pixel/histogram-analysis.js", re: new RegExp(String.raw`\bissues\.push\(\s*${Q}`, "g") },
   { test: (p) => p === "engine/layout/table-styles.js" || p === "engine/layout/chart-data.js", re: new RegExp(String.raw`(?<=^\s*(?:\w+: )?\{ (?:id: '[\w-]+', )?)name: ${Q}`, "gm") },
+  // the sample data of the chart gallery (translated when a chart is made from it); years, numbers and Q1 stay
+  { test: (p) => p === "engine/layout/chart-data.js", re: /(?:\btitle: |\bname: (?=[^{}\n]*values: )|(?<=(?:categories: |^const MONTHS = )\[(?:'[^']*', )*))('(?=[^'\n]*[a-z]{2})[^'\n]*')/gm },
   { test: (p) => p === "engine/web/texttools-catalog.js", re: new RegExp(String.raw`\bI\("\w+", ${Q}(?:[^\n]*\bneedsArg: ${Q})?`, "g") },
   { test: (p) => p === "engine/web/charcodec.js", re: new RegExp(String.raw`^ {2}(?:"[\w-]+"|\w+): ${Q},$`, "gm") },
   { test: (p) => p === "engine/web/starters.js", re: new RegExp(String.raw`\bS\("[\w-]+", ${Q}, ${Q}, ${Q}`, "g") },

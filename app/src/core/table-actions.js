@@ -3,9 +3,10 @@
 import { t } from "../i18n/index.js";
 import { clone } from "./util.js";
 import { editTable, addTableNode, isTable } from "./data-nodes.js";
+import { docUnit } from "./text-ops.js";
 import { measurer } from "./fonts.js";
 import * as M from "../engine/layout/table-model.js";
-import { resolveStyle, presetStyle } from "../engine/layout/table-styles.js";
+import { resolveStyle, presetStyle, scaleStyle } from "../engine/layout/table-styles.js";
 
 /** The table the actions apply to: the one with a cell selection, else the single selected table. */
 export function activeTable(app) {
@@ -161,7 +162,11 @@ export function applyStylePreset(app, id) {
   const node = activeTable(app);
   if (!node) return false;
   return tableEdit(app, "Table Style", (m) => {
-    m.tstyle = presetStyle(id, app.doc.tableStyles);
+    const saved = app.doc.tableStyles;
+    // the table keeps the text size it has: a print document needs more pixels, and a size set by hand stays as well
+    const k = resolveStyle(m.tstyle).size / (saved?.[m.styleId] ? 14 : resolveStyle(m.styleId || "clean").size);
+    m.tstyle = presetStyle(id, saved);
+    if (!saved?.[id]) scaleStyle(m.tstyle, k);
     m.styleId = id;
   });
 }
@@ -197,7 +202,7 @@ export function replaceTableData(app, matrix, { header = true } = {}) {
 /** New table from text (CSV / TSV / HTML table text already parsed into a matrix). */
 export function tableFromMatrix(app, matrix, { header = true, style = "clean", name } = {}) {
   const cols = Math.max(...matrix.map((r) => r.length), 1);
-  const width = Math.min(app.page.w - 80, Math.max(240, cols * 130));
+  const width = Math.min(app.page.w - 80, Math.max(240, cols * 130) * docUnit(app.doc));
   return addTableNode(app, { data: matrix, headerRows: header ? 1 : 0, width, style, name });
 }
 

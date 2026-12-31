@@ -46,6 +46,15 @@ function plainGridGeometry(g, rect, zoom, out) {
 
 const css =(name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
+/** Center on the screen of the red plus of a frame with hidden text, above its bottom-right corner; null without one. */
+export function overflowMark(app, n) {
+  const b = n.type === "text" && n._overflow && n.w != null && n._page && localBounds(n);
+  if (!b) return null;
+  const [x, y] = apply(worldMatrix(n), b.x + b.w, b.y + b.h);
+  const [sx, sy] = app.view.toScreen(x + n._page.x, y + n._page.y);
+  return [Math.round(sx), Math.round(sy) - 20];
+}
+
 export class CanvasView {
   constructor(app) {
     this.app = app;
@@ -440,16 +449,15 @@ export class CanvasView {
     });
     ctx.closePath();
     ctx.stroke();
-    // text frame overflow marker (red square at the bottom-right corner)
-    if (n.type === "text" && n._overflow && n.w != null) {
-      const [ox, oy] = apply(W, b.x + b.w, b.y + b.h);
-      const [sx, sy] = view.toScreen(ox + page.x, oy + page.y);
+    const mark = overflowMark(this.app, n);
+    if (mark) {
+      const [sx, sy] = mark;
       ctx.save();
       ctx.fillStyle = "#ef4444";
-      ctx.fillRect(Math.round(sx) - 9, Math.round(sy) - 9, 12, 12);
+      ctx.fillRect(sx - 7, sy - 7, 14, 14);
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px Inter, sans-serif";
-      ctx.fillText("+", Math.round(sx) - 6, Math.round(sy) + 1);
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.fillText("+", sx - 4, sy + 4);
       ctx.restore();
     }
   }

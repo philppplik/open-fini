@@ -34,9 +34,12 @@ export const journeys = [{
     // a field goes where the person types
     await j.key("T");
     await j.drag(await j.point(60, 80), await j.point(540, 300));
-    await j.until(() => !!window.openfini.textEditor, "typing starts in the new frame");
-    await j.type("Hallo ");
+    await j.until(() => !!window.openfini.tool.pending, "the new frame waits for text");
     await j.click('.of-fieldchip[aria-label="Vorname einfügen"]');
+    j.equal(await shown(j), "<<Vorname>>", "a field goes into the frame that was just drawn");
+    await j.key("Home");
+    await j.type("Hallo ");
+    await j.key("End");
     await j.type(" von ");
     await j.click('.of-fieldchip[aria-label="Firma einfügen"]');
     j.equal(await shown(j), "Hallo <<Vorname>> von <<Firma>>", "the fields are in the text, typing goes on behind them");

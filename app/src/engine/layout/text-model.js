@@ -420,6 +420,9 @@ export function plainText(story) {
 // style lookup at a position
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Attributes without the field mark: text typed next to a page number is not part of the page number. */
+const plainAttrs = (attrs) => (attrs && attrs.field !== undefined ? canonAttrs({ ...attrs, field: undefined }) : attrs);
+
 /**
  * The run that new text typed at paragraph-local position `local` should inherit from: the character to the left,
  * else the first run of the paragraph, else the last run of the nearest preceding non-empty paragraph.
@@ -455,7 +458,7 @@ function inheritRun(story, pi, local) {
 export function getAttrsAt(story, offset) {
   const l = locate(story, offset);
   const r = inheritRun(story, l.pi, l.local);
-  return r && r.attrs ? { ...r.attrs } : {};
+  return r && r.attrs ? { ...plainAttrs(r.attrs) } : {};
 }
 
 /**
@@ -505,7 +508,7 @@ export function insertText(story, offset, text, attrs, opts) {
   let sid;
   if (attrs === undefined || attrs === null) {
     const r = inheritRun(story, pi, local);
-    ca = r ? r.attrs : undefined;
+    ca = r ? plainAttrs(r.attrs) : undefined;
     sid = r ? r.styleId : undefined;
   } else {
     ca = canonAttrs({ ...attrs });

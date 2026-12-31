@@ -86,5 +86,14 @@ export function resolveStyle(spec, saved) {
   return out;
 }
 
+/** Multiplies the sizes of a complete style by `k` (print documents have more pixels per inch); `keep` names given values. */
+export function scaleStyle(style, k, keep) {
+  if (k === 1) return style;
+  const by = (v) => Math.round(v * k * 100) / 100;
+  for (const key of ['size', 'padX', 'padY', 'borderWidth']) if (keep?.[key] === undefined) style[key] = by(style[key]);
+  if (style.headLine && !keep?.headLine) style.headLine = { ...style.headLine, width: by(style.headLine.width) };
+  return style;
+}
+
 /** Fully expanded copy of a preset (safe to store in a node and edit). */
 export const presetStyle = (id, saved) => JSON.parse(JSON.stringify(resolveStyle(id, saved)));

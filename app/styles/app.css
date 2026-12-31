@@ -942,6 +942,7 @@ sl-dialog::part(title) { font-size: var(--of-fs-lg); font-weight: 600; }
 .of-styles__list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; }
 .of-stylerow { display: flex; align-items: center; gap: 1px; border-radius: 6px; }
 .of-stylerow:hover { background: var(--of-hover); }
+.of-stylerow:has([aria-pressed="true"]) { background: var(--of-active, var(--of-hover)); }
 .of-stylerow__name { flex: 1; text-align: left; padding: 5px 8px; font-size: var(--of-fs-md); }
 .of-styles > .of-hint { padding: 0 12px; }
 

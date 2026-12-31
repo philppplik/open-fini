@@ -3,12 +3,14 @@ import { h, empty, clone, uid, frameScheduler, debounce } from "../../core/util.
 import { buildPageDL } from "../../engine/dl.js";
 import { renderToCanvas } from "../../engine/backends/canvas.js";
 import { iconButton, button, selectField, switchField, section } from "../controls.js";
-import { promptDialog } from "../dialogs.js";
+import { promptDialog, confirmDialog } from "../dialogs.js";
 import { openContextMenu } from "../context-menu/service.js";
 import { initMasterCanvas, openMaster } from "../master-canvas.js";
 import { t } from "../../i18n/index.js";
 import { currentFormat, textTargets } from "../../studios/tools/text.js";
 import * as T from "../../engine/layout/text-model.js";
+import { applyParagraphStyle, applyCharacterStyle, stylesAt, PARA_KEYS, CHAR_KEYS } from "../../engine/layout/style-ops.js";
+import { docUnit } from "../../core/text-ops.js";
 
 const N_ = (s) => s; // marks texts for the i18n catalog
 
@@ -229,7 +231,7 @@ export function createStylesPanel(app) {
       h("div", paraList, h("div.of-row", button(t("New from selection"), () => createStyle("paragraph")), button(t("Add defaults"), addDefaults))),
     ),
     section(t("Character styles"), h("div", charList, h("div.of-row", button(t("New from selection"), () => createStyle("character"))))),
-    h("p.of-hint", t("Select text (or a text frame), then click a style to apply it. Use “Update” to redefine a style from the current formatting.")),
+    h("p.of-hint", t("Select text or a text frame and click a style. Change the look of the text and press ⟳ to give the style that look; all texts with the style follow.")),
   );
 
   function stylesCopy() {
@@ -239,49 +241,87 @@ export function createStylesPanel(app) {
   async function createStyle(kind) {
     const f = currentFormat(app);
     if (!f) return app.toast(t("Select some text first."), "warning");
-    const name = await promptDialog({ title: kind === "paragraph" ? t("New paragraph style") : t("New character style"), label: "Name", value: kind === "paragraph" ? t("Paragraph Style") : t("Character Style") });
+    const name = await promptDialog({ title: kind === "paragraph" ? t("New paragraph style") : t("New character style"), label: "Name", value: free(kind, kind === "paragraph" ? t("Paragraph Style") : t("Character Style")) });
     if (!name) return;
     const styles = stylesCopy();
     const id = uid("st");
     if (kind === "paragraph") styles.paragraph[id] = { name, attrs: pickPara(f.para), char: pickChar(f.char) };
     else styles.character[id] = { name, attrs: pickChar(f.char) };
-    app.doc.setStyles(styles, "New Style");
+    app.doc.tx("New Style", () => {
+      app.doc.setStyles(styles, "New Style");
+      applyStyle(kind, id); // the text it was made from uses it
+    });
     render();
   }
 
+  /** `name`, or with a number when a style has it already. */
+  function free(kind, name) {
+    const used = new Set(Object.values(app.doc.styles[kind]).map((s) => s.name));
+    let n = 1;
+    while (used.has(n > 1 ? `${name} ${n}` : name)) n++;
+    return n > 1 ? `${name} ${n}` : name;
+  }
+
   function addDefaults() {
+    const u = docUnit(app.doc);
     const styles = stylesCopy();
-    const add = (name, attrs, char) => {
-      if (Object.values(styles.paragraph).some((s) => s.name === name)) return;
-      styles.paragraph[uid("st")] = { name, attrs, char };
+    const add = (names, attrs, char) => {
+      if (Object.values(styles.paragraph).some((s) => names.includes(s.name))) return;
+      const px = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) ? Math.round(v * u * 10) / 10 : v]));
+      styles.paragraph[uid("st")] = { name: names[1], attrs: px(attrs, ["spaceBefore", "spaceAfter", "indentLeft"]), char: px(char, ["fontSize"]) };
     };
-    add("Body", { lineHeight: 1.45, spaceAfter: 8, align: "left", hyphenate: true }, { fontSize: 14, fontWeight: 400 });
-    add("Heading 1", { lineHeight: 1.1, spaceBefore: 18, spaceAfter: 10, keepWithNext: true }, { fontSize: 40, fontWeight: 700 });
-    add("Heading 2", { lineHeight: 1.15, spaceBefore: 14, spaceAfter: 8, keepWithNext: true }, { fontSize: 28, fontWeight: 650 });
-    add("Heading 3", { lineHeight: 1.2, spaceBefore: 10, spaceAfter: 6, keepWithNext: true }, { fontSize: 20, fontWeight: 600 });
-    add("Caption", { lineHeight: 1.3, spaceAfter: 6 }, { fontSize: 11, fontStyle: "italic" });
-    add("Quote", { lineHeight: 1.5, indentLeft: 28, spaceBefore: 8, spaceAfter: 8 }, { fontSize: 18, fontStyle: "italic" });
+    add(["Body", t("Body text")], { lineHeight: 1.45, spaceAfter: 8, align: "left", hyphenate: true }, { fontSize: 14, fontWeight: 400 });
+    add(["Heading 1", t("Heading 1")], { lineHeight: 1.1, spaceBefore: 18, spaceAfter: 10, keepWithNext: true }, { fontSize: 40, fontWeight: 700 });
+    add(["Heading 2", t("Heading 2")], { lineHeight: 1.15, spaceBefore: 14, spaceAfter: 8, keepWithNext: true }, { fontSize: 28, fontWeight: 650 });
+    add(["Heading 3", t("Heading 3")], { lineHeight: 1.2, spaceBefore: 10, spaceAfter: 6, keepWithNext: true }, { fontSize: 20, fontWeight: 600 });
+    add(["Caption", t("Caption")], { lineHeight: 1.3, spaceAfter: 6 }, { fontSize: 11, fontStyle: "italic" });
+    add(["Quote", t("Quote")], { lineHeight: 1.5, indentLeft: 28, spaceBefore: 8, spaceAfter: 8 }, { fontSize: 18, fontStyle: "italic" });
     app.doc.setStyles(styles, "Add Default Styles");
     render();
   }
 
-  function applyStyle(kind, id) {
+  function applyStyle(kind, id, all = false) {
     const { session, nodes } = textTargets(app);
     const doc = app.doc;
     if (!nodes.length) return app.toast(t("Select some text first."), "warning");
-    const fn = kind === "paragraph" ? T.applyParaStyle : T.applyCharStyle;
+    if (kind === "character" && session && session.caret === session.anchor) return app.toast(t("Select the characters that should get this style."), "warning");
+    const fn = kind === "paragraph" ? applyParagraphStyle : applyCharacterStyle;
     doc.tx("Apply Style", () => {
       for (const n of nodes) {
         const story = doc.stories[n.storyId].story;
-        let from = 0;
-        let to = T.storyLength(story);
-        if (session && session.node === n) {
-          from = Math.min(session.caret, session.anchor);
-          to = Math.max(session.caret, session.anchor);
-        }
-        doc.setStory(n.storyId, fn(story, from, to, id), "Apply Style");
+        const own = session?.node === n;
+        const from = own ? Math.min(session.caret, session.anchor) : 0;
+        const to = own ? Math.max(session.caret, session.anchor) : T.storyLength(story);
+        doc.setStory(n.storyId, fn(story, from, to, id, { all }), "Apply Style");
       }
     });
+    app.emit("textcaret");
+  }
+
+  /** Gives a style the look of the selected text, which then follows the style. All texts with the style change. */
+  function updateStyle(kind, id) {
+    const f = currentFormat(app);
+    if (!f) return app.toast(t("Select text that looks as the style should look."), "warning");
+    const styles = stylesCopy();
+    const { basedOn, next } = styles[kind][id];
+    const keep = { name: styles[kind][id].name, ...(basedOn && { basedOn }), ...(next && { next }) };
+    styles[kind][id] = kind === "paragraph" ? { ...keep, attrs: pickPara(f.para), char: pickChar(f.char) } : { ...keep, attrs: pickChar(f.char) };
+    const here = stylesAt(app.doc.stories[f.node.storyId].story, f.session ? Math.min(f.session.caret, f.session.anchor) : 0);
+    app.doc.tx("Update Style", () => {
+      app.doc.setStyles(styles, "Update Style");
+      if (here[kind] === id && kind === "paragraph") applyStyle(kind, id);
+    });
+    app.toast(t("“{name}” updated. All texts with this style have changed.", { name: keep.name }), "success");
+  }
+
+  async function deleteStyle(kind, id) {
+    const { name } = app.doc.styles[kind][id];
+    const uses = Object.values(app.doc.stories).filter(({ story }) => story.paragraphs.some((p) => (kind === "paragraph" ? p.styleId === id : p.runs.some((r) => r.styleId === id)))).length;
+    if (uses && !(await confirmDialog({ title: t("Delete style “{name}”?", { name }), message: t("{n, plural, one {# text uses} other {# texts use}} this style and will lose its look.", { n: uses }), ok: "Delete", danger: true }))) return;
+    const styles = stylesCopy();
+    delete styles[kind][id];
+    app.doc.setStyles(styles, "Delete Style");
+    render();
   }
 
   function listFor(kind, list) {
@@ -289,21 +329,20 @@ export function createStylesPanel(app) {
     const defs = app.doc?.styles[kind] || {};
     const ids = Object.keys(defs);
     if (!ids.length) list.append(h("div.of-empty", kind === "paragraph" ? t("No paragraph styles yet.") : t("No character styles yet.")));
+    const target = textTargets(app);
+    const node = target.nodes[0];
+    const here = node ? stylesAt(app.doc.stories[node.storyId].story, target.session ? Math.min(target.session.caret, target.session.anchor) : 0) : null;
     for (const id of ids) {
       const st = defs[id];
-      const row = h("div.of-stylerow", h("button.of-stylerow__name", { type: "button", title: t("Apply style") }, st.name));
-      row.firstChild.addEventListener("click", () => applyStyle(kind, id));
-      row.append(
-        iconButton({ icon: "arrow-repeat", label: "Update style from current formatting", onClick: () => {
-          const f = currentFormat(app);
-          if (!f) return;
-          const styles = stylesCopy();
-          if (kind === "paragraph") {
-            styles.paragraph[id].attrs = pickPara(f.para);
-            styles.paragraph[id].char = pickChar(f.char);
-          } else styles.character[id].attrs = pickChar(f.char);
-          app.doc.setStyles(styles, "Update Style");
-        } }),
+      const on = here?.[kind] === id;
+      const changed = on && here.local;
+      const apply = h("button.of-stylerow__name", {
+        type: "button", "aria-pressed": String(on),
+        title: changed ? t("The text differs from this style. Alt+click removes the differences.") : t("Click to apply. Alt+click also removes all other formatting."),
+      }, st.name, changed ? h("span", { "aria-label": t("changed by hand") }, " +") : null);
+      apply.addEventListener("click", (e) => applyStyle(kind, id, e.altKey));
+      list.append(h("div.of-stylerow", apply,
+        iconButton({ icon: "arrow-repeat", label: t("Update “{name}” to look like the selected text", { name: st.name }), onClick: () => updateStyle(kind, id) }),
         iconButton({ icon: "pencil", label: "Rename", onClick: async () => {
           const name = await promptDialog({ title: "Rename style", label: "Name", value: st.name });
           if (!name) return;
@@ -312,29 +351,23 @@ export function createStylesPanel(app) {
           app.doc.setStyles(styles, "Rename Style");
           render();
         } }),
-        iconButton({ icon: "trash3", label: "Delete style", onClick: () => {
-          const styles = stylesCopy();
-          delete styles[kind][id];
-          app.doc.setStyles(styles, "Delete Style");
-          render();
-        } }),
-      );
-      list.append(row);
+        iconButton({ icon: "trash3", label: "Delete style", onClick: () => deleteStyle(kind, id) }),
+      ));
     }
   }
 
   function render() {
+    const at = [...el.querySelectorAll("button")].indexOf(document.activeElement);
     listFor("paragraph", paraList);
     listFor("character", charList);
+    if (at >= 0) el.querySelectorAll("button")[at]?.focus(); // the rows are new, the keyboard stays where it was
   }
   const sched = frameScheduler(render);
-  for (const ev of ["doc", "docchange"]) app.on(ev, sched);
+  for (const ev of ["doc", "docchange", "selection", "textcaret"]) app.on(ev, sched);
   render();
   return { el, show: render };
 }
 
-const PARA_KEYS = ["align", "lineHeight", "spaceBefore", "spaceAfter", "indentFirst", "indentLeft", "indentRight", "hyphenate", "keepWithNext", "keepLinesTogether", "bullet", "dropCap"];
-const CHAR_KEYS = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "color", "underline", "strike", "tracking", "baselineShift", "caps"];
 const pickKeys = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== false && o[k] !== 0).map((k) => [k, o[k]]));
 const pickPara = (a) => pickKeys(a, PARA_KEYS);
 const pickChar = (a) => pickKeys(a, CHAR_KEYS);

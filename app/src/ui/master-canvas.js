@@ -5,7 +5,8 @@ import { registerContextProvider, openContextMenu } from "./context-menu/service
 import { h } from "../core/util.js";
 import { button } from "./controls.js";
 import { pick } from "../engine/hit.js";
-import { boundsInParent } from "../core/nodes.js";
+import { boundsInParent, walk } from "../core/nodes.js";
+import { overflowMark } from "./canvas-view.js";
 import { masterItemAt } from "../engine/layout/master-ops.js";
 import { masterChain } from "../engine/layout/masters.js";
 import { t } from "../i18n/index.js";
@@ -77,6 +78,23 @@ export function initMasterCanvas(app) {
     const hit = itemUnder(app, app.cv.makeEvent(e));
     if (hit) openContextMenu(app, { kind: "layout-master-item", x: e.clientX, y: e.clientY, event: e, data: hit, base: itemMenu(app, hit) });
   });
+  // the red plus of a text frame: what can be done with the text that does not fit
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || app.studio !== "layout" || !["move", "node", "text", "frame-text"].includes(app.tool?.id) || !app.cv?.stage.contains(e.target)) return;
+    const { sx, sy } = app.cv.makeEvent(e);
+    let frame = null;
+    for (const p of app.doc.pages.includes(app.page) ? app.doc.pages : [app.page]) {
+      walk(p.root, (n) => {
+        const at = overflowMark(app, n);
+        if (at && Math.abs(at[0] - sx) < 10 && Math.abs(at[1] - sy) < 10) frame = n;
+      });
+    }
+    if (!frame) return;
+    e.preventDefault();
+    e.stopPropagation();
+    app.select([frame]);
+    openContextMenu(app, { kind: "layout-overflow", x: e.clientX, y: e.clientY, event: e, data: frame, base: ["layout.autoflow", "layout.addFlowFrame"] });
+  }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !isMaster(app) || app.studio !== "layout") return;
     // Escape first ends what is in progress: typing, a tool, a selection, an open menu or dialog

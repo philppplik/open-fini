@@ -339,7 +339,7 @@ export function getStoryLayout(doc, node, pageNo = 1) {
   const frames = node.linked ? doc.framesOfStory(node.storyId) : [node];
   const used = fieldsOf(entry.story);
   const fields = used.size ? fieldValues(doc, pageNo, used, getStoryLayout) : null;
-  const key = `${fields ? JSON.stringify(fields) : ""}|${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${JSON.stringify(doc.styles).length}`;
+  const key = `${fields ? JSON.stringify(fields) : ""}|${idOf(entry.story)}|${fontState.version}|${pageNo}|${frames.map((f) => `${f.id}:${f._rev | 0}:${f.w}x${f.h}:${f.fill?.color}`).join(",")}|${JSON.stringify(entry.defaults || null)}|${idOf(doc.styles)}`;
   const cacheKey = `${node.storyId}|${pageNo}`;
   const hit = layoutCache.get(cacheKey);
   if (hit && hit.key === key) return { ...hit, index: frames.indexOf(node) };
@@ -385,7 +385,7 @@ function placeText(doc, node, pageNo) {
     node._bounds = { x: 0, y: 0, w, h };
     invalidateBounds(node);
   }
-  node._overflow = !!fr.overflow;
+  node._overflow = !!fr.overflow && lay.index === lay.frames.length - 1; // between linked frames the text just runs on
   return fr;
 }
 

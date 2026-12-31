@@ -50,6 +50,7 @@ export function createMergeSection(app, { open = true } = {}) {
   /** Puts a field where the person types, behind the selected text, or into a new text frame. */
   function insert(name) {
     const mark = `<<${name}>>`;
+    app.tool?.startPending?.(); // a frame was just drawn
     const ed = app.textEditor;
     const d = doc();
     d.mergeView?.off();
