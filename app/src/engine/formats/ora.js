@@ -90,7 +90,7 @@ export function readOra(bytes) {
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function writeOra({ width, height, layers, mergedPng, thumbnailPng }) {
+export function writeOra({ width, height, layers, mergedPng, thumbnailPng, date = new Date() }) {
   const files = { mimetype: [strToU8('image/openraster'), { level: 0 }] };
   const rows = [];
   layers.forEach((l, i) => {
@@ -105,5 +105,5 @@ export function writeOra({ width, height, layers, mergedPng, thumbnailPng }) {
   files['stack.xml'] = strToU8(stack);
   if (mergedPng) files['mergedimage.png'] = mergedPng;
   if (thumbnailPng) files['Thumbnails/thumbnail.png'] = thumbnailPng;
-  return zipSync(files, { level: 6 });
+  return zipSync(files, { level: 6, mtime: date });
 }

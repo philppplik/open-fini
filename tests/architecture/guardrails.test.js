@@ -32,7 +32,7 @@ export const LAZY_AREAS = [
   "src/proto/", "src/engine/proto/import/", "src/engine/proto/ops.js", "src/engine/proto/resolve.js", "src/engine/proto/css.js", "src/engine/proto/layout.js", // Proto Studio (proto/host.js)
   "src/capabilities/defs/", "src/capabilities/registry.js", "src/capabilities/run.js", "src/capabilities/catalog.gen.js", // adapters/command.js loads them
   "src/i18n/locales/",
-  "src/ui/export-dialog.js",
+  "src/ui/export-dialog.js", "src/ui/export/", "src/engine/export/",
   "src/core/doctor/", "src/ui/doctor-dialog.js", // Help ▸ Doctor and the "Repair with Doctor" offer load them
   "src/engine/web/charcodec.js", "src/engine/web/texttools.js", // the palette loads texttools-catalog.js instead
   "src/engine/layout/hyphenation.js", "src/engine/layout/hyphenation-en-us.js", // ensureHyphenation() in engine/dl.js

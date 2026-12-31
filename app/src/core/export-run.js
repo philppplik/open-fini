@@ -6,6 +6,7 @@
 //   detectEncoders()                 -> Promise<Set<mime>>  image types the browser can encode (WebP, AVIF vary)
 //   exportEnv(app)                   -> env for normalizeExportSettings / visibleOptions (document facts)
 //   exportInfo(app, name?)           -> info for planExport (pages, selection, layers); `name` instead of the document's
+//   prepareExport(app, settings)     -> { st, info, plan, … }; renderJob(app, prep, job) -> one file of it (the preview)
 //   renderExport(app, settings)      -> { files: [{ name, bytes, mime }], warnings, preflight }
 //   runExport(app, settings)         -> renders and saves; single flight per document (a double click joins the run)
 // Invariants
@@ -22,12 +23,14 @@ import { canvasToBytes } from "./ofini.js";
 import { activity } from "./activity.js";
 import { singleFlight } from "./single-flight.js";
 import { exportRaster } from "./io.js";
+import { runJob } from "./workers/index.js";
 import { pdfPageLists, writePdf } from "./export-vector.js";
 import { prepareVectorDL } from "./vector-dl.js";
 import { buildPageDL, ensureHyphenation, ensurePaintEngines, conicImageUrl } from "../engine/dl.js";
 import { displayListToSVGResult } from "../engine/backends/svg.js";
 import { normalizeExportSettings, planExport, formatInfo, spreadGroups } from "../engine/export/options.js";
 import { xmpPacket, keywordList } from "../engine/export/bytes.js";
+import { opaque } from "../engine/export/raster-encode.js";
 import { combineSpread, imagePlacements, downsampleTarget, replaceImage } from "../engine/export/pdf-prep.js";
 
 let encoders = null;
@@ -67,6 +70,9 @@ export function exportEnv(app) {
     hasSelection: app.selection.length > 0,
     layers: app.page ? topLayers(app.page).filter((l) => l.bounds).length : 0,
     facing: !!doc.settings?.facing,
+    page: app.page ? { w: app.page.w, h: app.page.h } : null,
+    pageColor: app.page?.bg || null,
+    dpi: doc.dpi || 96,
     cmykDoc: color.mode === "cmyk",
     wideGamut: !!color.rgb && color.rgb !== "srgb",
     encoders: encoders || new Set(["image/png", "image/jpeg", "image/webp"]),
@@ -92,9 +98,9 @@ export function exportInfo(app, name) {
 }
 
 /** Metadata of these settings, or null when metadata is off. */
-function metaOf(app, st) {
+function metaOf(app, st, date) {
   if (!st.metadata) return null;
-  return { title: st.metaTitle || app.doc.name || "", author: st.metaAuthor, rights: st.metaCopyright, description: st.metaDescription, keywords: keywordList(st.metaKeywords), creatorTool: "OpenFini", date: new Date() };
+  return { title: st.metaTitle || app.doc.name || "", author: st.metaAuthor, rights: st.metaCopyright, description: st.metaDescription, keywords: keywordList(st.metaKeywords), creatorTool: "OpenFini", date };
 }
 
 const colorDoc = () => import("./color-doc.js");
@@ -108,64 +114,80 @@ function backgroundOf(st) {
   return undefined; // page color (white for formats without alpha)
 }
 
-async function rasterFile(app, st, job, info, meta) {
+const BIG = 20e6; // pixels from which a copy of the picture is worth avoiding
+
+/** The layer or page a job shows. */
+const pageOf = (doc, info, job) => {
+  const page = doc.pages[job.page];
+  return job.layer === null ? page : { ...page, root: { ...page.root, children: [info.layers[job.layer].node] } };
+};
+
+/** The picture of a job before it is encoded, as a canvas. */
+async function renderPixels(app, { st, info }, job, { width, height } = job.size) {
+  const canvasFormat = formatInfo(st.format).alpha ? "png" : "jpeg"; // decides only the fallback background of the render
+  return (await exportRaster(app, { page: pageOf(app.doc, info, job), format: canvasFormat, area: job.area, width, height, background: backgroundOf(st), encode: false })).canvas;
+}
+
+async function rasterFile(app, prep, job, { signal, warnings }) {
+  const { st, meta } = prep;
   const doc = app.doc;
   const f = formatInfo(st.format);
-  const page = doc.pages[job.page];
-  const renderPage = job.layer === null ? page : { ...page, root: { ...page.root, children: [info.layers[job.layer].node] } };
-  const alpha = st.background === "transparent";
-  const canvasFormat = f.alpha ? "png" : "jpeg"; // decides only the fallback background of the render
-  const r = await exportRaster(app, { page: renderPage, format: canvasFormat, area: job.area, width: job.size.width, height: job.size.height, background: backgroundOf(st), encode: false });
-  const { canvas, width, height } = r;
-  const ctx = ctx2d(canvas);
-  const img = ctx.getImageData(0, 0, width, height);
+  const canvas = await renderPixels(app, prep, job);
+  const { width, height } = canvas;
+  signal?.throwIfAborted();
+  const own = f.kind === "raster" && !f.encoder && f.id !== "jpeg"; // our encoders; the others are the browser's
   const gray = st.colorMode === "gray";
-  const ppi = job.size.ppi;
-  const cd = st.embedProfile && !gray ? await colorDoc() : null;
-  const rgbIcc = cd ? { name: doc.settings.color?.rgb || "sRGB", bytes: cd.getColorContext(doc).rgbIcc() } : null;
-
-  if (st.format === "png") {
-    const { encodePng } = await import("../engine/export/png.js");
-    const color = st.colorMode === "indexed" ? "indexed" : gray ? (alpha ? "graya" : "gray") : alpha ? "rgba" : "rgb";
-    const text = meta ? { Title: meta.title, Author: meta.author, Copyright: meta.rights, Description: meta.description, Software: "OpenFini", "Creation Time": meta.date.toUTCString(), "XML:com.adobe.xmp": xmpPacket(meta) } : {};
-    return encodePng(img, { color, colors: st.colors, dither: st.dither, interlace: st.interlace, level: st.pngLevel, ppi, icc: rgbIcc, text });
-  }
-  if (st.format === "tiff") {
-    const { encodeTiff } = await import("../engine/export/tiff.js");
-    let toCmyk = null;
-    let icc = rgbIcc?.bytes || null;
-    if (st.colorMode === "cmyk") {
-      const ctxColor = (await colorDoc()).getColorContext(doc);
-      toCmyk = ctxColor.imageToCmyk;
-      icc = st.embedProfile ? ctxColor.cmykIcc || null : null; // the built-in approximation has no profile to embed
-    }
-    const color = st.colorMode === "cmyk" ? "cmyk" : gray ? "gray" : alpha ? "rgba" : "rgb";
-    return encodeTiff(img, { color, toCmyk, compression: st.tiffCompression, ppi, icc, meta: meta ? { title: meta.title, description: meta.description, author: meta.author, rights: meta.rights, software: "OpenFini", date: meta.date, xmp: xmpPacket(meta) } : { software: "OpenFini" } });
-  }
-  if (st.format === "ico") {
-    const { icoFromImage } = await import("../engine/export/ico.js");
-    const { luma } = await import("../engine/export/png.js");
-    if (gray) for (let i = 0; i < img.data.length; i += 4) img.data[i] = img.data[i + 1] = img.data[i + 2] = luma(img.data[i], img.data[i + 1], img.data[i + 2]);
-    const sizes = String(st.icoSizes || "").split(/[\s,;]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 256);
-    return icoFromImage(img, { sizes });
+  const ppi = st.density && st.sizeMode !== "ppi" && !st.sizes ? st.density : job.size.ppi;
+  const cd = (st.embedProfile && !gray) || st.colorMode === "cmyk" ? await colorDoc() : null;
+  const icc = st.embedProfile && !gray ? { name: doc.settings.color?.rgb || "sRGB", bytes: cd.getColorContext(doc).rgbIcc() } : null;
+  if (own || gray || st.sharpen !== "none") {
+    const big = width * height > BIG;
+    if (big) await runJob("export.ready", null, { signal });
+    const img = ctx2d(canvas).getImageData(0, 0, width, height);
+    if (own) canvas.width = canvas.height = 0; // its memory is needed for the encoder
+    const settings = cd?.colorSettings(doc);
+    const options = { format: f.id, st, pageTransparent: !doc.pages[job.page].bg, ppi, icc, meta, cmyk: st.colorMode === "cmyk" ? { settings, profile: settings.cmyk ? doc.assets?.[settings.cmyk]?.bytes || null : null } : null };
+    const r = await runJob("export.encode", { img: { width, height, data: img.data }, options }, { signal, transfer: [img.data.buffer] });
+    if (r.bytes) return r.bytes;
+    ctx2d(canvas).putImageData(new ImageData(r.img.data, width, height), 0, 0);
   }
   // canvas encoders: JPEG, WebP, AVIF
-  if (gray) {
-    const { luma } = await import("../engine/export/png.js");
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = luma(d[i], d[i + 1], d[i + 2]);
-    ctx.putImageData(img, 0, 0);
+  const encode = async (quality) => {
+    signal?.throwIfAborted();
+    let bytes = await canvasToBytes(canvas, f.mime, quality / 100);
+    if (f.mime === "image/webp" && !(bytes[8] === 0x57 && bytes[9] === 0x45)) throw new Error(t("This browser cannot write WebP files."));
+    if (f.mime === "image/avif" && String.fromCharCode(...bytes.subarray(4, 12)) !== "ftypavif") throw new Error(t("This browser cannot write AVIF files."));
+    if (st.format === "jpeg") {
+      const { jpegSetDensity, jpegAddXmp } = await import("../engine/export/jpeg-meta.js");
+      bytes = jpegSetDensity(bytes, ppi);
+      if (meta) bytes = jpegAddXmp(bytes, xmpPacket(meta));
+      if (icc) bytes = (await import("../engine/color/embed.js")).embedIccJpeg(bytes, icc.bytes);
+    }
+    return bytes;
+  };
+  try {
+    const first = await encode(st.quality);
+    const limit = job.limit ?? (st.maxKB ? st.maxKB * 1000 : 0);
+    if (!limit || first.length <= limit) return first;
+    // the best quality whose file still fits
+    let best = null;
+    let smallest = first;
+    for (let lo = 1, hi = st.quality - 1; lo <= hi; ) {
+      const mid = (lo + hi) >> 1;
+      const bytes = await encode(mid);
+      if (bytes.length <= limit) {
+        best = bytes;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+        if (bytes.length < smallest.length) smallest = bytes;
+      }
+    }
+    if (!best) warnings.push(t("Even the lowest quality is larger than {size}. Choose a smaller width.", { size: formatBytes(limit) }));
+    return best || smallest;
+  } finally {
+    canvas.width = canvas.height = 0;
   }
-  let bytes = await canvasToBytes(canvas, f.mime, st.quality / 100);
-  if (f.mime === "image/webp" && !(bytes[8] === 0x57 && bytes[9] === 0x45)) throw new Error(t("This browser cannot write WebP files."));
-  if (f.mime === "image/avif" && String.fromCharCode(...bytes.subarray(4, 12)) !== "ftypavif") throw new Error(t("This browser cannot write AVIF files."));
-  if (st.format === "jpeg") {
-    const { jpegSetDensity, jpegAddXmp } = await import("../engine/export/jpeg-meta.js");
-    bytes = jpegSetDensity(bytes, ppi);
-    if (meta) bytes = jpegAddXmp(bytes, xmpPacket(meta));
-    if (rgbIcc) bytes = (await import("../engine/color/embed.js")).embedIccJpeg(bytes, rgbIcc.bytes);
-  }
-  return bytes;
 }
 
 // ------------------------------------------------------------------ SVG
@@ -177,10 +199,10 @@ function base64(bytes) {
   return btoa(s);
 }
 
-function svgFile(app, st, job, info, meta) {
+function svgFile(app, { st, info, meta }, job) {
   const doc = app.doc;
   const page = doc.pages[job.page];
-  const renderPage = job.layer === null ? page : { ...page, root: { ...page.root, children: [info.layers[job.layer].node] } };
+  const renderPage = pageOf(doc, info, job);
   const bg = st.svgBackground && job.layer === null ? page.bg : null;
   const dl = prepareVectorDL(buildPageDL(doc, renderPage), { rasterScale: Math.max(1, st.rasterDpi / (doc.dpi || 96)), bg });
   const cache = new Map();
@@ -235,11 +257,6 @@ async function resampled(ref, width, height) {
   return { id: uid("r"), width, height, source: c, rgba: g.getImageData(0, 0, width, height).data, flat: true };
 }
 
-const opaque = (rgba) => {
-  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 255) return false;
-  return true;
-};
-
 /** Downsampling and image compression on prepared lists (new image references; the document's stay untouched). */
 async function optimizeImages(lists, st, dpi, cmyk) {
   const cache = new Map();
@@ -272,7 +289,7 @@ function cloneTree(dl) {
   return { ...dl, items: walk(dl.items) };
 }
 
-async function pdfFile(app, st, job, meta) {
+async function pdfFile(app, { st, meta, date }, job) {
   const doc = app.doc;
   const dpi = doc.dpi || 96;
   await ensureHyphenation();
@@ -294,10 +311,10 @@ async function pdfFile(app, st, job, meta) {
   const cmyk = !!std || st.pdfColor === "cmyk" || doc.settings.color?.mode === "cmyk";
   if (st.downsample || st.imageCompression !== "auto") await optimizeImages(lists, st, dpi, cmyk);
   const fileName = `${job.name}.pdf`;
-  const date = new Date();
   const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   const pdf = {
     title: meta ? meta.title : "",
+    creationDate: date,
     author: meta?.author || undefined,
     subject: meta?.description || undefined,
     keywords: meta?.keywords.length ? meta.keywords : undefined,
@@ -310,7 +327,7 @@ async function pdfFile(app, st, job, meta) {
     ...(st.embedFonts || std ? {} : { fontProvider: null }),
   };
   if (cmyk) {
-    const r = await (await colorDoc()).printPdf(app, groupPages, { standard: std, bleed: st.bleed === "document", bleedPx, cropMarks: st.cropMarks, rasterDpi: st.rasterDpi, lists, pdf });
+    const r = await (await colorDoc()).printPdf(app, groupPages, { standard: std, convert: true, bleed: st.bleed === "document", bleedPx, cropMarks: st.cropMarks, rasterDpi: st.rasterDpi, lists, pdf });
     return { bytes: r.bytes, preflight: r.preflight, warnings };
   }
   const bleed = bleedPx !== undefined ? bleedPx : Math.max(...groupPages.map((p) => p.bleed || 0));
@@ -320,20 +337,63 @@ async function pdfFile(app, st, job, meta) {
 // ------------------------------------------------------------------ run
 
 /**
- * Renders every file of an export. `settings.fileName`: the name to use instead of the document's.
- * @returns {Promise<{files:{name:string, bytes:Uint8Array, mime:string}[], warnings:string[], preflight:object|null, ext:string, mime:string}>}
+ * What an export will do: normalized settings, facts of the document, one job per file. The dialog prepares once and
+ * renders single jobs for its preview, so the preview is the file. Throws when the settings cannot be exported.
+ * @param {object} settings `fileName`: the name to use instead of the document's
+ * @param {{date?: Date}} [o] the time written into the files
  */
-export async function renderExport(app, settings, { signal, task } = {}) {
-  const doc = app.doc;
-  if (!doc?.pages?.length) throw new Error(t("There is nothing to export."));
+export async function prepareExport(app, settings, { date = new Date() } = {}) {
+  if (!app.doc?.pages?.length) throw new Error(t("There is nothing to export."));
   await detectEncoders();
   await ensurePaintEngines(); // mesh gradients and gradient extras render through on-demand engines
   const st = normalizeExportSettings(settings, exportEnv(app));
-  const info = exportInfo(app, settings.fileName);
+  const info = { ...exportInfo(app, settings.fileName), date };
   const plan = planExport(st, info);
   if (plan.warningKeys.length) throw new Error(plan.warningKeys.map(([k, p]) => t(k, p)).join(" "));
-  const f = formatInfo(st.format);
-  const meta = metaOf(app, st);
+  return { st, info, plan, date, format: formatInfo(st.format), meta: metaOf(app, st, date) };
+}
+
+/**
+ * Renders one file of a prepared export.
+ * @returns {Promise<{name:string, bytes:Uint8Array, mime:string, warnings:string[], preflight:object|null}>}
+ */
+export async function renderJob(app, prep, job, { signal } = {}) {
+  const { st, format: f } = prep;
+  const doc = app.doc;
+  const warnings = [];
+  let preflight = null;
+  let bytes;
+  if (f.kind === "pdf") {
+    const r = await pdfFile(app, prep, job);
+    ({ bytes, preflight } = r);
+    warnings.push(...r.warnings);
+  } else if (f.kind === "svg") {
+    const r = svgFile(app, prep, job);
+    bytes = r.bytes;
+    warnings.push(...r.warnings);
+  } else if (f.kind === "psd") {
+    const r = await (await import("./export-psd.js")).exportPsd(app, doc.pages[job.page]);
+    bytes = r.bytes;
+    warnings.push(...r.warnings);
+  } else if (f.kind === "ora") {
+    const r = await (await import("./import-raster.js")).exportOraFile(app, doc.pages[job.page], prep.date);
+    bytes = r.bytes;
+    if (r.skipped) warnings.push(t("{n, plural, one {# non-pixel or transformed layer is} other {# non-pixel or transformed layers are}} only in the merged image.", { n: r.skipped }));
+  } else bytes = await rasterFile(app, prep, job, { signal, warnings });
+  signal?.throwIfAborted();
+  return { name: `${job.name}.${f.ext}`, bytes, mime: f.mime, warnings: [...new Set(warnings)], preflight };
+}
+
+/** The picture of a job as a canvas, before any loss: what the preview compares with. */
+export const renderOriginal = (app, prep, job, size) => renderPixels(app, { ...prep, st: { ...prep.st, format: "png" } }, job, size);
+
+/**
+ * Renders every file of an export. `made(name)` may return a file that the preview has already made.
+ * @returns {Promise<{files:{name:string, bytes:Uint8Array, mime:string}[], warnings:string[], preflight:object|null, ext:string, mime:string}>}
+ */
+export async function renderExport(app, settings, { signal, task, date, made } = {}) {
+  const prep = await prepareExport(app, settings, { date });
+  const { plan, format: f } = prep;
   const files = [];
   const warnings = [];
   let preflight = null;
@@ -343,29 +403,18 @@ export async function renderExport(app, settings, { signal, task } = {}) {
       await task.painted(); // so that the bar moves and Cancel is heard between two files
     }
     signal?.throwIfAborted();
-    const name = `${job.name}.${f.ext}`;
-    if (f.kind === "pdf") {
-      const r = await pdfFile(app, st, job, meta);
-      preflight = r.preflight;
-      warnings.push(...r.warnings);
-      files.push({ name, bytes: r.bytes, mime: f.mime });
-    } else if (f.kind === "svg") {
-      const r = svgFile(app, st, job, info, meta);
-      warnings.push(...r.warnings);
-      files.push({ name, bytes: r.bytes, mime: f.mime });
-    } else if (f.kind === "psd") {
-      const { exportPsd } = await import("./export-psd.js");
-      const r = await exportPsd(app, doc.pages[job.page]);
-      warnings.push(...r.warnings);
-      files.push({ name, bytes: r.bytes, mime: f.mime });
-    } else files.push({ name, bytes: await rasterFile(app, st, job, info, meta), mime: f.mime });
+    const r = made?.(`${job.name}.${f.ext}`) || (await renderJob(app, prep, job, { signal }));
+    preflight = r.preflight || preflight;
+    warnings.push(...r.warnings);
+    files.push({ name: r.name, bytes: r.bytes, mime: r.mime });
   }
   signal?.throwIfAborted();
   return { files, warnings: [...new Set(warnings)], preflight, ext: f.ext, mime: f.mime, label: f.id.toUpperCase() };
 }
 
 /**
- * Renders and saves an export. `settings.deliver(files)` replaces saving (Send by email). One run per document at a
+ * Renders and saves an export. `settings.deliver(files)` replaces saving (Send by email); `settings.date` and
+ * `settings.made`: see renderExport. One run per document at a
  * time: a double click on Export or a repeated shortcut joins the running export instead of opening a second dialog.
  * @returns {Promise<{saved:string|null, files:number, bytes:number}>}
  */
@@ -376,7 +425,7 @@ async function runExportNow(app, settings) {
   const stop = new AbortController();
   app.status?.(t("Exporting…"));
   try {
-    const out = await activity.run({ label: t("Exporting “{name}”…", { name: docName }), cancel: () => stop.abort() }, (task) => renderExport(app, settings, { signal: stop.signal, task }));
+    const out = await activity.run({ label: t("Exporting “{name}”…", { name: docName }), cancel: () => stop.abort() }, (task) => renderExport(app, settings, { signal: stop.signal, task, date: settings.date, made: settings.made }));
     if (out.warnings.length) app.toast(out.warnings.join(" "), "warning", 6000);
     if (settings.deliver) {
       await settings.deliver(out.files);

@@ -121,8 +121,11 @@ export function encodePng(img, o = {}) {
   } else samples = toSamples(data, w * h, mode);
   const bpp = Math.max(1, (ch * depth) >> 3);
   const adaptive = !palette && depth === 8;
-  const rows = [];
-  for (const [x0, y0, dx, dy] of o.interlace ? ADAM7 : [[0, 0, 1, 1]]) {
+  // the filtered rows go straight into one buffer: a large picture must not be in memory several times
+  const passes = o.interlace ? ADAM7 : [[0, 0, 1, 1]];
+  const raw = new Uint8Array(passes.reduce((sum, [x0, y0, dx, dy]) => (x0 < w && y0 < h ? sum + Math.ceil((h - y0) / dy) * (1 + Math.ceil((Math.ceil((w - x0) / dx) * ch * depth) / 8)) : sum), 0));
+  let at = 0;
+  for (const [x0, y0, dx, dy] of passes) {
     const pw = Math.ceil((w - x0) / dx);
     if (pw <= 0 || y0 >= h) continue;
     const rowBytes = Math.ceil((pw * ch * depth) / 8);
@@ -141,12 +144,14 @@ export function encodePng(img, o = {}) {
           row[bit >> 3] |= samples[y * w + x] << (8 - depth - (bit & 7));
         }
       }
-      rows.push(filterRow(row, prev, bpp, adaptive));
+      const filtered = filterRow(row, prev, bpp, adaptive);
+      raw.set(filtered, at);
+      at += filtered.length;
       prev = row;
     }
   }
   const level = Math.max(0, Math.min(9, Math.round(o.level ?? 6)));
-  const idat = zlibSync(concat(rows), { level });
+  const idat = zlibSync(raw, { level });
 
   const ihdr = new Uint8Array(13);
   const dv = new DataView(ihdr.buffer);

@@ -377,7 +377,11 @@ color names in the Color panel; *File ▸ Convert Colors* converts to CMYK or RG
 ## Export (popup)
 
 Export is **not a studio** — it is a popup that is available from every studio: press the **Export** button in
-the header, or `Mod+Shift+E` (*File ▸ Export…*). Its tabs:
+the header, or `Mod+Shift+E` (*File ▸ Export…*).
+
+**Pixel** has a window of its own: goals (*For the web*, *For Instagram*, *For print* …) and your presets in the sidebar, the
+finished file beside the original in the middle, the settings at the right ([export.md](export.md#the-export-window-of-pixel)).
+The other studios and documents with a website still use the common window with these tabs:
 
 * **Image & PDF** — PNG, JPEG, WebP, AVIF, TIFF, SVG, PDF or PSD of the current page, all pages, a page range, the
   selection or each top-level layer, with presets, basic options and an **Advanced** section (sizes and resolution,

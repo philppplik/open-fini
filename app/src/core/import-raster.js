@@ -194,9 +194,8 @@ export async function exportPaletteText(app, format = "gpl") {
 // ------------------------------------------------------------------ OpenRaster export
 
 /** Writes the top-level pixel layers of the active Pixel document as an OpenRaster file. */
-export async function exportOraFile(app) {
+export async function exportOraFile(app, page = app.page, date = undefined) {
   const doc = app.doc;
-  const page = app.page;
   const { canvasToBytes } = await import("./ofini.js");
   const { exportRaster } = await import("./io.js");
   const { writeOra } = await import("../engine/formats/ora.js");
@@ -211,9 +210,10 @@ export async function exportOraFile(app) {
     }
     layers.push({ name: n.name, x: m[4], y: m[5], opacity: n.opacity ?? 1, visible: n.visible !== false, blend: n.blend || "normal", png: await canvasToBytes(c) });
   }
-  if (!layers.length) throw new Error("This document has no plain pixel layers to write (shapes, text and transformed layers are not exported as ORA layers).");
-  const merged = await exportRaster(app, { format: "png" });
-  const bytes = writeOra({ width: Math.round(page.w), height: Math.round(page.h), layers, mergedPng: merged.bytes });
+  const merged = await exportRaster(app, { page, format: "png" });
+  // a page of shapes and text only: the picture as one layer, so that every program shows it
+  if (!layers.length) layers.push({ name: page.name || t("Layer"), x: 0, y: 0, opacity: 1, visible: true, blend: "normal", png: merged.bytes });
+  const bytes = writeOra({ width: Math.round(page.w), height: Math.round(page.h), layers, mergedPng: merged.bytes, ...(date ? { date } : {}) });
   return { bytes, layers: layers.length, skipped };
 }
 

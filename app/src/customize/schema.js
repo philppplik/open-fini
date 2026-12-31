@@ -61,6 +61,7 @@ export function customizationDefaults() {
     exportDefaults: {},
     exportPresets: [], // user export presets [{ name, settings }] (engine/export/options.js)
     exportLast: {}, // last export settings per studio (only the values that differ from the defaults)
+    exportDocs: {}, // the choice in the export dialog per document { id: { goal, preset, format, edits, at } } (engine/export/choice.js)
     exportAdvancedOpen: false, // the Advanced section of the Export dialog
     textDefaults: {},
     chatBubbles: null, // Vibe chat bubbles (shape, colors, width ...): null = defaults, see customize/bubbles.js

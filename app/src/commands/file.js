@@ -222,8 +222,8 @@ export function registerFileCommands(app) {
   def("file.saveAs", "Save As…", (a) => save(a, true), { shortcut: "Mod+Shift+S", enabled: hasDoc });
 
   // The export dialog (and its zip, slices, website and publish tabs) loads on first use, not at start-up.
-  const exportUI = () => import("../ui/export-dialog.js");
-  def("file.export", "Export…", (a, format) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export") : a.studio === "sound" && a.soundUI ? a.run("sound.export") : a.studio === "proto" && a.protoUI ? a.run("proto.exportImage", format === "jpeg" ? "jpg" : format) : a.studio === "office" && a.doc?.office ? a.run("office.export", format) : exportUI().then((m) => m.exportDialog(a, format ? { format, tab: "image" } : {}))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
+  const exportUI = () => import("../ui/export/index.js");
+  def("file.export", "Export…", (a, format) => (a.studio === "scene" && a.sceneUI ? a.run("scene.export") : a.studio === "world" && a.worldUI ? a.run("world.export") : a.studio === "sound" && a.soundUI ? a.run("sound.export") : a.studio === "proto" && a.protoUI ? a.run("proto.exportImage", format === "jpeg" ? "jpg" : format) : a.studio === "office" && a.doc?.office ? a.run("office.export", format) : exportUI().then((m) => m.openExport(a, format ? { format, tab: "image" } : {}))), { shortcut: "Mod+Shift+E", enabled: hasDoc, icon: "box-arrow-up" });
   for (const [fmt, label] of [["png", N_("Export as PNG…")], ["jpeg", N_("Export as JPEG…")], ["webp", N_("Export as WebP…")], ["svg", N_("Export as SVG…")], ["pdf", N_("Export as PDF…")]]) {
     def(`file.export${fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}`, label, (a) => a.run("file.export", fmt), { enabled: hasDoc });
   }

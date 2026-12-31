@@ -69,7 +69,7 @@ export const IMPLICIT = [
   // color management: button() labels (translated by ui/controls.js) and the preflight message templates of the pure
   // engine and the Doctor checks (core/doctor/), which mark them with a local N_ (they cannot import the i18n runtime)
   { test: (p) => p === "ui/color-settings.js", re: new RegExp(String.raw`\bbutton\(\s*${STR}`, "g") },
-  { test: (p) => p === "engine/color/preflight.js" || p === "engine/export/options.js" || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
+  { test: (p) => p === "engine/color/preflight.js" || p.startsWith("engine/export/") || p.startsWith("ui/export/") || p.startsWith("core/doctor/"), re: new RegExp(String.raw`\bN_\(\s*${STR}`, "g") },
   // confirmation dialogs with literal texts on one line (confirmDialog and the dialog buttons translate them)
   { test: () => true, re: new RegExp(String.raw`(?<=confirmDialog\(\{[^\n]*)\b(?:title|message|ok|extra):\s*${STR}`, "g") },
   // AI actions of the context menus: name of the action, title and field of its question (translated by runQuickAction and promptDialog)
