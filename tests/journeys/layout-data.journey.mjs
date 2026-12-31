@@ -111,6 +111,7 @@ export const journeys = [{
     const start = [c0.title, c0.type, c0.options.gridlines, c0.options.legend];
 
     await j.click('.of-data input[aria-label="Title"]');
+    await j.until(() => document.activeElement?.getAttribute("aria-label") === "Title", "the title can be typed");
     await j.key("Ctrl+A");
     await j.type("Turnover");
     await j.key("Enter");

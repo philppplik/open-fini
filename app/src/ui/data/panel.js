@@ -364,12 +364,11 @@ export function createDataPanel(app) {
     if (merge) bind(merge.sync);
     syncAll();
   }
-  const sched = frameScheduler(() => {
-    if (panelKey() !== key) rebuild();
-    else syncAll();
-  });
+  // rebuilt only for another object: a field somebody is typing in stays
+  const update = () => (panelKey() !== key ? rebuild() : syncAll());
+  const sched = frameScheduler(update);
   for (const ev of ["selection", "doc", "tablesel", "docchange"]) app.on(ev, sched);
   rebuild();
-  return { el, show: rebuild };
+  return { el, show: update };
 }
 
