@@ -10,7 +10,7 @@
 //
 // Large pictures (more than BIG pixels) show a smaller version first and say so; "Make the real file" makes the whole one.
 import { h } from "../../core/util.js";
-import { t, formatNumber } from "../../i18n/index.js";
+import { t, N_, formatNumber } from "../../i18n/index.js";
 import { iconEl } from "../toolbox.js";
 import { prepareExport, renderJob, renderOriginal } from "../../core/export-run.js";
 import { closeIdleWorkers } from "../../core/workers/index.js";
@@ -56,8 +56,8 @@ export function createPicturePreview(app, { date, onState }) {
   const fitBtn = h("button", { type: "button", onclick: () => setZoom("fit") }, t("Fit"));
   const small = (icon, label, fn) => h("button", { type: "button", "aria-label": t(label), title: t(label), onclick: fn }, iconEl(icon));
   const place = h("span.of-exp__page");
-  const pager = h("span.of-exp__pager", { hidden: true }, small("chevron-left", "Previous", () => page(-1)), place, small("chevron-right", "Next", () => page(1)), h("i"));
-  const bar = h("div.of-exp__bar", { role: "toolbar", "aria-label": t("Preview") }, cmp, h("i"), pager, small("dash-lg", "Zoom out", () => step(-1)), fitBtn, small("plus-lg", "Zoom in", () => step(1)));
+  const pager = h("span.of-exp__pager", { hidden: true }, small("chevron-left", N_("Previous"), () => page(-1)), place, small("chevron-right", N_("Next"), () => page(1)), h("i"));
+  const bar = h("div.of-exp__bar", { role: "toolbar", "aria-label": t("Preview") }, cmp, h("i"), pager, small("dash-lg", N_("Zoom out"), () => step(-1)), fitBtn, small("plus-lg", N_("Zoom in"), () => step(1)));
   const el = h("div.of-exp__stage", scroll, divider, tagA, tagB, busy, message, bar);
 
   const report = (patch) => onState((state = { ...state, ...patch }));
