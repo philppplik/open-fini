@@ -149,6 +149,19 @@ export const journeys = [
     },
   },
   {
+    name: "welcome-vibe",
+    options: { query: "welcome", prefs: { aiEnabled: true, toursSeen: { welcome: true } } },
+    async run(j) {
+      await j.until(ready, "the templates");
+      await j.type("a flyer for our summer party");
+      await j.key("Mod+Enter");
+      await j.until(() => window.openfini.studio === "vibe" && !document.querySelector(".of-wl"), "Vibe");
+      // no model is set up here: the words wait in the field, nothing is sent
+      await j.until(() => window.jt.all().some((e) => (e.matches?.("textarea") ? e.value : e.isContentEditable && e.textContent)?.includes?.("a flyer for our summer party")), "the words in the field of Vibe");
+      await j.shot("words");
+    },
+  },
+  {
     name: "welcome-close",
     options: { query: "welcome", prefs: { toursSeen: { welcome: true } } },
     async run(j) {
