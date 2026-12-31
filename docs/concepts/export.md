@@ -1,6 +1,7 @@
 # Concept: export for every purpose
 
-Status: **plan**, working decisions made, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`.
+Status: **plan**, working decisions made, not built. Checked on 2026-12-25 against `main` at `1e0d20e5`. **The window itself is planned anew** in
+[export-dialogs.md](export-dialogs.md) (one dialog per studio, goals in the sidebar), which replaces EX1 and EX2; everything else here stays.
 
 Export is the end of every project. It must be easy ("a picture for the web, please") and exact ("PDF/X-4, FOGRA51, 3 mm bleed, black
 overprints"). Related: [export.md](../export.md) (today's reference), [color-management.md](../color-management.md),
