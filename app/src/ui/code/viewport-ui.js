@@ -169,8 +169,8 @@ export function createViewportBar(pv) {
     input.addEventListener("change", () => onChange(input.checked));
     return { input, el: h("label.of-vp__check", input, tspan(label)) };
   };
-  const detailsChk = check("Spacing values", (v) => pv.setMeasureOptions({ details: v }));
-  const dprChk = check("Device pixels", (v) => pv.setMeasureOptions({ dprAware: v }));
+  const detailsChk = check(N_("Spacing values"), (v) => pv.setMeasureOptions({ details: v }));
+  const dprChk = check(N_("Device pixels"), (v) => pv.setMeasureOptions({ dprAware: v }));
   dprChk.el.title = t("Count physical screen pixels (CSS pixels × device pixel ratio) for mm, cm, in and pt. Off = CSS reference pixels.");
   const readout = h("button.of-vp__readout", { type: "button", ...ta({ "aria-label": t("Copy the measured size") }) });
   readout.addEventListener("click", () => {

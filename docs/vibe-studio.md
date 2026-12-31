@@ -742,9 +742,12 @@ Skills (pack `world`): `world-scene-building`, `world-product-shot`, `world-low-
 | --- | --- |
 | **Careful** | Asks before every tool that changes something. |
 | **Balanced** (default) | Reads and edits your document freely; asks before risky actions (deleting files, overwriting, running custom tools or MCP tools). |
-| **Auto** | Runs everything except custom tools it just wrote and MCP tools, which still ask. |
+| **Auto** | Runs everything in the document. Still asks for custom tools it just wrote, MCP and extension tools, pictures from an image service, the TeX engine, transcription online, comments that a room sees, changing the model route, and deleting memories or knowledge. |
 
-Any tool can be set to *Always allow*. The approval card shows the exact arguments. Whatever the mode, the assistant
+Most tools can be set to *Always allow*.
+Publishing, pushing, pulling, messages to a room, sharing a document, commands,
+web addresses that are not allowed yet and local files ask every time, in every mode and
+also in *Work through*, inside a plan (`run_plan`) or a custom tool. The approval card shows the exact arguments. Whatever the mode, the assistant
 only touches OpenFini documents: it has no access to your files, shell or network except through the connections and
 MCP servers you add.
 

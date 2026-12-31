@@ -17,7 +17,7 @@ import { validateSchema } from "../../ai/agent.js";
 import { explain, prepareCall, repairCall } from "../../ai/tool-args.js";
 import { historyMark, mergeSince } from "../../extensions/history.js";
 import { resultValue, nearest, queryFacts } from "../query.js";
-import { pageFacts } from "./power.js";
+import { pageFacts, scriptGate } from "./power.js";
 
 const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -99,8 +99,8 @@ export function scriptTools(app, ctx) {
     args = repairCall(t, args || {}).input;
     const problems = validateSchema(args || {}, t.inputSchema, "args");
     if (problems.length) throw new Error(explain(name, args || {}, t.inputSchema, problems, "args"));
+    await scriptGate(t, args || {}, ctx);
     if (!t.readOnly) {
-      if (t.alwaysAsk || t.needsApproval?.(args || {})) throw new Error(`“${name}” needs the user's approval for each call, so it cannot run inside a script. Return the values and call ${name} directly.`);
       if (dryRun && (!DRY_RUN_GROUPS.includes(groups.get(name)) || DRY_RUN_BLOCKED.has(name))) throw new Error(`“${name}” cannot be dry-run (its changes are not recorded in the document history). Dry runs cover layer, table, chart and layout tools.`);
     }
     return resultValue(await t.run(args || {}, { ...(c || {}), id: `${c?.id || "script"}.${name}`, name }));

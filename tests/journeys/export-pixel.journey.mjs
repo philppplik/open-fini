@@ -250,6 +250,12 @@ export const journeys = [
         });
         j.ok(r.message && (r.alpha > 0 || id === "ico") && /1 file · [\d.]+ [KM]B$/.test(r.sum), `${id}: ${JSON.stringify(r)}`);
         await j.shot(id);
+        if (id === "psd") {
+          const notes = (bg) => j.eval(async (c) => { const { doc, page } = window.openfini; doc.tx("Color", () => { page.bg = c; }); await new Promise((r) => setTimeout(r, 500)); }, bg).then(() => ready(j)).then(() => j.eval(() => document.querySelector(".of-exp__notes").textContent));
+          j.ok(!(await notes(null)).includes("page color"), "a note about a page color that is not there");
+          j.ok((await notes("#ffcc00")).includes("The page color is not part of a PSD"), "nothing says that a PSD leaves out the page color");
+          await notes(null);
+        }
       }
       // CMYK looks like the picture, not like a formula
       await j.click('.of-exp__formats [data-format="tiff"]');

@@ -167,7 +167,7 @@ npm run publish:helper -- --port 4310 --token secret --origin https://my.app.exa
   They are sent only to the host of the target you configured; offline mode (`app.network`) blocks every outward
   call. Nothing is logged with a credential.
 * Every upload, push, pull and clone goes through a confirmation dialog that names the destination. The Vibe tools
-  add their own approval, and in "auto" approval mode `git_push`, `git_pull` and `publish_site` still show a dialog.
+  `git_push`, `git_pull` and `publish_site` ask for approval on every call, in every mode; there is no "Always allow".
 * The assistant never receives a token: `add_publish_target` stores settings only and asks the person to paste the
   secret into the dialog.
 

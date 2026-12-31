@@ -51,7 +51,7 @@ const ENGLISH_DATA = /^(engine|ai|collab|vscode|platform\/sound)\/|^core\/(impor
  * How the text gets translated: "mark" (t() or N_() in the source), "show" (English in the data or in a pure engine,
  * collected for the catalog and translated where it is shown) or null (not the interface).
  */
-export function handling(path, { sink }) {
+export function handling(path, { sink, helper, value }) {
   if (NOT_INTERFACE.some(([re]) => re.test(path))) return null;
   if (path === "ui/office/dialogs.js" && (sink === "text:" || sink === SENTENCE)) return null; // contents of document templates
   if (/^(ai|vibe)\/|\/manifest\.js$/.test(path) && sink === SENTENCE) return null; // instructions to the model
@@ -59,11 +59,13 @@ export function handling(path, { sink }) {
   if (sink === STEP) return path === "vibe/voice-control.js" ? null : "show"; // there: lines of a message to the model
   if (ERRORS.has(sink)) return SHOWN_ERRORS.test(path) ? "show" : null;
   if (sink === SENTENCE && path.startsWith("engine/")) return null;
+  // a helper of an engine with a parameter `message` or `text` builds reports for the model and the terminal
+  if (helper && ENGLISH_DATA.test(path) && !/^(label|title|hint|group|description):$/.test(sink)) return isSentence(value) ? handling(path, { sink: SENTENCE }) : null;
   return ENGLISH_DATA.test(path) ? "show" : "mark";
 }
 
 /** Names, formats and code that are the same in every language. */
-const NAMES = new Set(["OpenFini", "MIT", "README", "AI", "JSON", "Markdown", "Tailwind", "Bootstrap", "Google Fonts", "cdnjs", "Shift", "Alt", "Esc", "Backspace", "JPEG", "JPG", "PNG", "HTML", "OpenRaster", "WebP", "SVG", "GLB", "OBJ", "STL", "PLY", "ZIP", "RGB", "OKLab", "OpenRouter", "Vibe", "Proto", "Aa", "ID", "URL", "TaxRate", "BPM"]);
+const NAMES = new Set(["OpenFini", "MIT", "README", "AI", "JSON", "Markdown", "Tailwind", "Bootstrap", "Google Fonts", "cdnjs", "Shift", "Alt", "Esc", "Backspace", "JPEG", "JPG", "PNG", "HTML", "OpenRaster", "WebP", "SVG", "GLB", "OBJ", "STL", "PLY", "ZIP", "RGB", "OKLab", "OpenRouter", "Vibe", "Proto", "Aa", "ID", "URL", "TaxRate", "BPM", "HEX", "Hugging Face", "Open VSX", "CMYK", "HSL ", "SwiftUI", "React (Tailwind)"]);
 const FONTS = /, (sans-)?serif$|^(Comic Sans MS|Calibri|Segoe UI|Georgia|Verdana|Arial|Trebuchet MS|Cambria|Garamond|Times New Roman|Consolas|Courier New|Inter|Franklin Gothic[\w ]*|Century Gothic|Palatino Linotype|Candara|Corbel|Constantia|Tahoma|Bookman Old Style|Rockwell|Gill Sans MT|Book Antiqua)$/;
 export const isName = (value) => NAMES.has(value) || /^Mod\+/.test(value) || /^CC BY|^(HTML \+ (CSS|Tailwind)|React \(CSS Modules\)|System Volume Information|The Bootstrap Authors|BSD Zero Clause|MIT No Attribution|Open Font License 1\.1|HEIC \/ HEIF)$|^(RGB|HSL|HSB|Lab) \{/.test(value) || FONTS.test(value);
 
@@ -77,6 +79,45 @@ const children = (node) => {
 
 export function parse(text) {
   return parser.parse(text);
+}
+
+/**
+ * Helpers that take a text by position: `const range = (key, label, min, max) => …` is called as `range("reds", "Reds", …)`.
+ * A parameter named like a property that a person reads (TEXT_KEYS) makes that argument a text; the second half of the
+ * pairs given as `options` is one too. Helpers of the same file are found by themselves, those of other files are here.
+ */
+export const SHARED_HELPERS = {
+  "engine/pixel/effect.js": { defineEffect: ["id", "label", "group"], rangeControl: ["key", "label"], intControl: ["key", "label"], boolControl: ["key", "label"], colorControl: ["key", "label"], angleControl: ["key", "label"], pointControl: ["key", "label"], selectControl: ["key", "label", "options"] },
+};
+
+/** Map: name of a helper in this file → names of its parameters. */
+function helpersOf(text, tree) {
+  const out = new Map();
+  const src = (n) => text.slice(n.from, n.to);
+  for (const m of text.matchAll(/^import \{([^}]*)\} from "([^"]+)"/gm))
+    for (const [file, list] of Object.entries(SHARED_HELPERS)) {
+      if (file.split("/").pop() !== m[2].split("/").pop()) continue;
+      for (const one of m[1].split(",")) {
+        const [name, as = name] = one.trim().split(" as ");
+        if (Object.hasOwn(list, name)) out.set(as, list[name]);
+      }
+    }
+  tree.iterate({
+    enter({ node }) {
+      const fn = node.name === "FunctionDeclaration" ? node : node.name === "VariableDeclaration" && node.getChild("ArrowFunction");
+      const name = fn && node.getChild("VariableDefinition");
+      const params = fn && fn.getChild("ParamList");
+      if (!name || !params) return;
+      const names = [];
+      let depthAt = null;
+      for (const c of children(params)) {
+        if (c.name === "," || c.name === "(") depthAt = null;
+        else if (!depthAt && c.name !== ")" && !/Comment/.test(c.name)) names.push((depthAt = c.name === "VariableDefinition" ? src(c) : "?"));
+      }
+      if (names.some((x) => TEXT_KEYS.has(x) || x === "options")) out.set(src(name), names);
+    },
+  });
+  return out;
 }
 
 const NOT_A_NAME = new Set("Math Number String JSON Object Array Boolean Date Intl round floor ceil abs min max pow stringify parse toFixed toPrecision toLocaleString toUpperCase toLowerCase toString trim slice join map filter keys values entries split pop replace replaceAll get at from first last find some reduce sort flatMap concat charAt basename value fmt format num text str out res result opts options this app doc state data el node null undefined true false typeof new if else".split(" "));
@@ -157,16 +198,17 @@ export function unescapeJs(s) {
  */
 export function findTexts(text, tree = parse(text)) {
   const out = [];
+  const helpers = helpersOf(text, tree);
   tree.iterate({
     enter(ref) {
       if (ref.name !== "String" && ref.name !== "TemplateString") return;
       const node = ref.node;
       if (/\/\* i18n-ignore: [^*]+\*\/\s*$/.test(text.slice(Math.max(0, ref.from - 120), ref.from))) return;
       const { value, params, plural } = mergePlurals(readText(node, text));
-      const sink = sinkOf(node, text) || ((plural || isSentence(value)) && !isCode(node, text) ? { name: SENTENCE } : null);
+      const sink = sinkOf(node, text, helpers) || ((plural || isSentence(value)) && !isCode(node, text) ? { name: SENTENCE } : null);
       if (!sink) return;
       if (!isLanguage(value, sink)) return;
-      out.push({ node, from: node.from, to: node.to, line: text.slice(0, node.from).split("\n").length, sink: sink.name, direct: !!sink.direct, value, params, inFunction: inFunction(node) });
+      out.push({ node, from: node.from, to: node.to, line: text.slice(0, node.from).split("\n").length, sink: sink.name, helper: !!sink.helper, direct: !!sink.direct, value, params, inFunction: inFunction(node) });
     },
   });
   return out;
@@ -235,7 +277,7 @@ export function inFunction(node) {
   return false;
 }
 
-function sinkOf(node, text) {
+function sinkOf(node, text, helpers) {
   const src = (n) => text.slice(n.from, n.to);
   let at = node;
   for (let up = node.parent; up; at = up, up = up.parent) {
@@ -249,6 +291,9 @@ function sinkOf(node, text) {
       return null;
     }
     if (up.name === "ArrowFunction" && up.lastChild.from === at.from) continue;
+    // const SEL_LABELS = ["Reds", "Yellows"], const SCOPE_LABELS = { all: "Everything" }
+    const table = labelTable(up, at, src);
+    if (table !== undefined) return table;
     if (up.name === "Property") {
       if (up.firstChild.from === at.from) return null;
       const key = src(up.firstChild).replace(/^["']|["']$/g, "");
@@ -266,6 +311,9 @@ function sinkOf(node, text) {
       if (STEP_CALLS.has(callee)) return /^["'`]\p{Lu}\p{Ll}/u.test(src(node)) ? { name: STEP } : null;
       if (callee === "setAttribute") return i === 1 && TEXT_KEYS.has(src(args[0]).slice(1, -1)) ? { name: "setAttribute()", direct: true } : null;
       if (callee === "h" && args[0] && CODE_TAGS.test(src(args[0]).slice(1))) return null;
+      const param = helpers.get(callee)?.[i];
+      if (param === "options") return isSecondOfPair(node, text) ? { name: "options:" } : null;
+      if (TEXT_KEYS.has(param)) return { name: `${param}:`, helper: true };
       if (!Object.hasOwn(TEXT_CALLS, callee) || i < TEXT_CALLS[callee]) return null;
       return { name: `${callee}()`, direct: /^(h|append|prepend|replaceChildren)$/.test(callee) };
     }
@@ -281,6 +329,25 @@ function sinkOf(node, text) {
     return null;
   }
   return null;
+}
+
+/** `["relative", "Relative"]`: a value and the text for it. */
+function isSecondOfPair(node, text) {
+  const items = node.parent.name === "ArrayExpression" ? children(node.parent).filter((c) => !["[", "]", ","].includes(c.name)) : [];
+  return items.length === 2 && items[1].from === node.from && items[0].name === "String" && text[node.from] !== "`";
+}
+
+/** `const X_LABELS = [ … ]` and `const X_LABELS = { id: … }`: undefined when this place is no such table. */
+function labelTable(up, at, src) {
+  let decl = up;
+  if (up.name === "Property") {
+    if (up.firstChild.from === at.from) return undefined;
+    decl = up.parent.parent;
+    if (decl?.name === "ArgList" && src(decl.parent.firstChild) === "Object.freeze") decl = decl.parent.parent;
+  }
+  if (decl?.name !== "VariableDeclaration") return undefined;
+  const name = decl.getChild("VariableDefinition");
+  return name && /(^|_)(LABELS|TITLES)$/.test(src(name)) ? { name: "label:", helper: true } : undefined;
 }
 
 const calleeOf = (list, src) => (list?.name === "ArgList" && list.parent.name === "CallExpression" ? src(list.parent.firstChild).split(/[.?]+/).pop() : null);

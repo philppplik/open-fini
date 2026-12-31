@@ -1,5 +1,5 @@
 // Layout-studio commands: pages, linked text frames, fields, tables, table of contents.
-import { t } from "../i18n/index.js";
+import { t, N_ } from "../i18n/index.js";
 import { h, clone, uid } from "../core/util.js";
 import { createNode, walk } from "../core/nodes.js";
 import { addNodes } from "../core/ops.js";
@@ -141,7 +141,7 @@ export function registerLayoutCommands(app) {
     });
   };
   def("text.insertPageNumber", "Insert Page Number", insertField("pageNumber", "Page Number"), { enabled: hasDoc });
-  def("text.insertPageCount", "Insert Page Count", insertField("pageCount", "Page Count"), { enabled: hasDoc });
+  def("text.insertPageCount", "Insert Page Count", insertField("pageCount", N_("Page Count")), { enabled: hasDoc });
   def("text.insertDate", "Insert Date", insertField("date", "Date"), { enabled: hasDoc });
 
   // tables and charts: see commands/data.js

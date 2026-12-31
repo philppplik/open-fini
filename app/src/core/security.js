@@ -63,9 +63,9 @@ export function evaluateSecurity(status = {}) {
 
   // CSP and sandbox
   const csp = status.csp || {};
-  if (csp.desktop) add("csp", "Isolation", "Content-Security-Policy active", "ok", t("The desktop app enforces a restrictive policy: no remote application code, no plugins, no form submissions."));
-  else if (csp.header) add("csp", "Isolation", "Content-Security-Policy active", "ok", t("The server that delivered this page sends a Content-Security-Policy header."));
-  else add("csp", "Isolation", csp.header === undefined ? "Content-Security-Policy could not be checked" : t("No Content-Security-Policy header detected"), "info", t("In the browser the hosting server decides the policy. OpenFini itself loads no remote code; the desktop app enforces a policy of its own."));
+  if (csp.desktop) add("csp", "Isolation", t("Content-Security-Policy active"), "ok", t("The desktop app enforces a restrictive policy: no remote application code, no plugins, no form submissions."));
+  else if (csp.header) add("csp", "Isolation", t("Content-Security-Policy active"), "ok", t("The server that delivered this page sends a Content-Security-Policy header."));
+  else add("csp", "Isolation", csp.header === undefined ? t("Content-Security-Policy could not be checked") : t("No Content-Security-Policy header detected"), "info", t("In the browser the hosting server decides the policy. OpenFini itself loads no remote code; the desktop app enforces a policy of its own."));
   add("sandbox", "Isolation", t("Website previews and custom tools are sandboxed"), "ok", t("Previews run in a frame without access to OpenFini, its storage or your documents. Custom tools run in a frame without network access."));
   if (status.previewScripts === false) add("scripts", "Isolation", t("Scripts in website previews are off"), "ok", t("Pages are shown without running their JavaScript."));
 

@@ -82,6 +82,7 @@ export async function createSession(app, { onState }) {
     if ((goal?.id === "icon" || st.format === "ico") && Math.abs(ratio - 1) > 0.01) {
       out.push({ id: "square", level: "warn", text: st.format === "ico" ? t("The picture is not square. It stands in the middle of a transparent square.") : t("The picture is not square. App stores want square icons.") });
     }
+    if (st.format === "psd" && page.bg) out.push({ id: "psd-color", level: "info", text: t("The page color is not part of a PSD: the page is transparent there.") });
     if (credits) out.push({ id: "credits", level: "info", text: t("{n, plural, one {# placed asset needs} other {# placed assets need}} a credit or a look at the license: File ▸ Credits.", { n: credits }) });
     return out;
   }

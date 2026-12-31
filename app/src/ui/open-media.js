@@ -21,11 +21,21 @@ export function commonRate(fps) {
   return Math.abs(near - fps) / fps < 0.01 ? near : Math.min(120, Math.max(1, Math.round(fps)));
 }
 
-/** Frames per second of a video, measured from the times of its frames; 30 when they cannot be read. */
+/**
+ * Frames per second from the times of the frames (µs, sorted): the average step between two frames, without the steps that
+ * are none: a time that is there twice (some encoders write a key frame again) and gaps where a recording lost frames.
+ */
+export function rateOf(times = []) {
+  const steps = times.slice(1).map((x, i) => x - times[i]).filter((x) => x > 0).sort((a, b) => a - b);
+  const typical = steps[steps.length >> 1];
+  const real = steps.filter((x) => x > typical / 2 && x < typical * 1.5);
+  return commonRate(real.length ? (real.length * 1e6) / real.reduce((a, b) => a + b, 0) : 0);
+}
+
+/** Frames per second of a video; 30 when the times of its frames cannot be read. */
 async function frameRate(file) {
   const { demuxVideo } = await import("../scene/demux.js");
-  const times = demuxVideo(file.bytes, file.mime)?.times;
-  return commonRate(times?.length > 1 ? ((times.length - 1) * 1e6) / (times.at(-1) - times[0]) : 0);
+  return rateOf(demuxVideo(file.bytes, file.mime)?.times);
 }
 
 function explain(title, text) {
@@ -50,40 +60,66 @@ export function explainMedia(app, file, err) {
   return null;
 }
 
-async function newFilm(app, file, video) {
+/** A film from one video, or from several files that belong together: one after the other. */
+async function newFilm(app, files, video) {
   const [{ probeMedia }, { referTo }, M, { newScene }] = await Promise.all([import("../scene/media.js"), import("../scene/media-refs.js"), import("../scene/model.js"), import("../scene/host.js")]);
-  let item;
-  try {
-    item = await probeMedia(file.bytes, file.name, file.mime);
-  } catch {
-    return cannotPlay(file.name, video);
+  const title = stem(files[0].name);
+  let model = null;
+  for (const file of files) {
+    let item;
+    try {
+      item = await probeMedia(file.bytes, file.name, file.mime);
+    } catch {
+      cannotPlay(file.name, video);
+      continue;
+    }
+    await referTo(item, file);
+    model ||= M.emptyScene({ title, ...(video && { width: item.w, height: item.h, fps: await frameRate(file) }) });
+    const added = M.addMedia(model, item);
+    model = M.placeMedia(added.model, added.id, { start: M.duration(model) }).model;
   }
-  await referTo(item, file);
-  const title = stem(file.name);
-  const empty = M.emptyScene({ title, ...(video && { width: item.w, height: item.h, fps: await frameRate(file) }) });
-  const { model, id } = M.addMedia(empty, item);
-  return newScene(app, { title, model: M.placeMedia(model, id, { start: 0 }).model });
+  return model && newScene(app, { title, model });
 }
 
-async function newSong(app, file) {
-  const { songFromFile } = await import("../sound/import.js");
-  try {
-    return await songFromFile(app, file);
-  } catch (err) {
-    return explainMedia(app, file, err);
-  }
+async function newSong(app, files) {
+  const { songFromFiles } = await import("../sound/import.js");
+  return songFromFiles(app, files, (file, err) => explainMedia(app, file, err));
 }
 
+let waiting = null; // the open question about the Sound Studio: { files, tell }
+
+/** One question for all sound files that arrive while it is open. Files dropped together go into one song or film. */
 function askForSound(app, file) {
-  openDialog({
+  if (waiting) {
+    waiting.files.push(file);
+    waiting.tell();
+    return null;
+  }
+  const files = [file];
+  const which = h("p.of-dialog__text", { hidden: true });
+  const answer = (make) => async (close) => {
+    waiting = null;
+    close();
+    const together = files.filter((f) => f.dropped);
+    if (together.length) await make(together);
+    for (const f of files) if (!f.dropped) await make([f]);
+  };
+  const { dlg } = openDialog({
     title: t("Open “{name}”", { name: file.name }),
-    body: h("p.of-dialog__text", t("The Sound Studio opens music and recordings. It is a preview and is switched off.")),
+    body: h("div", which, h("p.of-dialog__text", t("The Sound Studio opens music and recordings. It is a preview and is switched off."))),
     width: 520,
+    onClose: () => waiting?.files === files && (waiting = null),
     buttons: [
-      { label: t("Open in Scene Studio"), onClick: (close) => (close(), newFilm(app, file, false)) },
-      { label: t("Turn on Sound Studio"), variant: "primary", onClick: (close) => (close(), app.setPref("labsSound", true), newSong(app, file)) },
+      { label: t("Open in Scene Studio"), onClick: answer((list) => newFilm(app, list, false)) },
+      { label: t("Turn on Sound Studio"), variant: "primary", onClick: answer((list) => (app.setPref("labsSound", true), newSong(app, list))) },
     ],
   });
+  const tell = () => {
+    dlg.setAttribute("label", t("{n, plural, one {Open # sound file} other {Open # sound files}}", { n: files.length }));
+    which.hidden = false;
+    which.textContent = files.length > 6 ? `${files.slice(0, 5).map((f) => f.name).join(", ")} …` : files.map((f) => f.name).join(", ");
+  };
+  waiting = { files, tell };
   return null;
 }
 
@@ -97,10 +133,10 @@ export async function openMedia(app, file) {
     await app.sceneUI.importFiles([file], { place: true });
     return null;
   }
-  if (video) return newFilm(app, file, true);
+  if (video) return newFilm(app, [file], true);
   if (open === "sound" && app.studio === "sound" && app.soundUI && !app.soundUI.readOnly) {
     await (await import("../sound/import.js")).importInto(app.soundUI, [file]);
     return null;
   }
-  return app.prefs.labsSound ? newSong(app, file) : askForSound(app, file);
+  return app.prefs.labsSound ? newSong(app, [file]) : askForSound(app, file);
 }

@@ -132,7 +132,7 @@ test("run_plan through the session: refs, one approval list, one undo step", asy
   // approval text lists the steps when any step needs approval
   s.setOverrides({ approval: "careful" });
   const careful = (await s.toolList()).find((t) => t.name === "run_plan");
-  assert.match(careful.needsApproval({ steps: [{ tool: "add_shape" }, { tool: "list_layers" }] }), /plan of 2 steps[\s\S]*1\. add_shape\n2\. list_layers/);
+  assert.match(await careful.needsApproval({ steps: [{ tool: "add_shape" }, { tool: "list_layers" }] }), /plan of 2 steps[\s\S]*1\. add_shape\n2\. list_layers/);
 });
 
 test("query_layers, apply_to_many and describe_page via the demo prompt", async () => {
