@@ -37,7 +37,7 @@ export function renderMarkdown(src) {
   let i = 0;
   let para = [];
   const flush = () => {
-    if (para.length) root.append(h("p", ...inline(para.join(" "))));
+    if (para.length) root.append(h("p", null, inline(para.join(" "))));
     para = [];
   };
   while (i < lines.length) {
@@ -60,7 +60,7 @@ export function renderMarkdown(src) {
     const head = /^(#{1,4})\s+(.*)$/.exec(line);
     if (head) {
       flush();
-      root.append(h(`h${Math.min(4, head[1].length + 1)}`, ...inline(head[2])));
+      root.append(h(`h${Math.min(4, head[1].length + 1)}`, null, inline(head[2])));
       i++;
       continue;
     }
@@ -70,7 +70,7 @@ export function renderMarkdown(src) {
       const ordered = /\d/.test(li[1]);
       const list = h(ordered ? "ol" : "ul");
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
-        list.append(h("li", ...inline(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""))));
+        list.append(h("li", null, inline(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""))));
         i++;
       }
       root.append(list);
@@ -80,7 +80,7 @@ export function renderMarkdown(src) {
       flush();
       const q = [];
       while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ""));
-      root.append(h("blockquote", ...inline(q.join(" "))));
+      root.append(h("blockquote", null, inline(q.join(" "))));
       continue;
     }
     if (/^\s*---+\s*$/.test(line)) {

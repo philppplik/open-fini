@@ -276,7 +276,8 @@ export async function previewFileDialog(app) {
     for (const f of picked) if (f !== main) siblings[normalizePath(f.name)] = new Uint8Array(await f.arrayBuffer());
     const html = standaloneHtml(main.name, bytes, siblings);
     const sandbox = kind === "html" ? "allow-scripts" : "";
-    body = h("iframe.of-filepreview__frame", { sandbox, srcdoc: `<!doctype html><meta charset="utf-8">${html}`, title: main.name });
+    body = h("iframe.of-filepreview__frame", { sandbox, title: main.name });
+    body.srcdoc = `<!doctype html><meta charset="utf-8">${html}`;
   }
   body.style.cssText = "width:100%;height:65vh;border:0;object-fit:contain;background:#fff";
   openDialog({ title: t("Preview: {name}", { name: main.name }), body, width: 900, buttons: [{ label: "Close", variant: "primary", onClick: (close) => close() }] });

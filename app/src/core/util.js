@@ -104,9 +104,21 @@ export function debounce(fn, ms) {
   return d;
 }
 
+// What h() never makes, because names and values can come from documents, websites, rooms, extensions and AI answers:
+// elements that run or load code, attributes that are read as HTML or code, script addresses, CSS that loads something.
+const NO_TAG = /^(script|object|embed|base|meta|frame|frameset)$/i;
+const NO_ATTR = /^(on|(srcdoc|innerhtml|outerhtml|csstext)$)/i;
+const NO_CSS = /[\\<]|@import|(url|image|image-set|src)\s*\(/i;
+const URL_ATTR = /^(xlink:)?(href|src|action|formaction|data|poster)$/i;
+const unsafe = (k, v) =>
+  NO_ATTR.test(k) ||
+  (k === "style" && typeof v !== "object" && NO_CSS.test(v)) ||
+  (URL_ATTR.test(k) && /^(javascript|vbscript):/i.test(String(v).replace(/[^!-~]/g, ""))); // browsers skip blanks and control characters
+
 /**
  * Tiny hyperscript helper: h('div.class#id', {onclick, style:{}, dataset:{}}, child, ...)
  * Children may be strings, numbers, nodes, arrays (flattened) or null/false (skipped).
+ * Unsafe attributes are left out (docs/security.md); set `frame.srcdoc` on the element where it is meant.
  */
 export function h(tag, attrs, ...children) {
   let cls = "";
@@ -114,6 +126,7 @@ export function h(tag, attrs, ...children) {
   const m = /^([a-zA-Z][\w-]*)?((?:[.#][\w-]+)*)$/.exec(tag);
   if (!m) throw new TypeError("h() needs an element name with classes and an id, for example div.card#first");
   const name = m[1] || "div";
+  if (NO_TAG.test(name)) throw new TypeError(`h() does not make <${name}>`);
   for (const part of m[2].match(/[.#][\w-]+/g) || []) {
     if (part[0] === ".") cls += (cls ? " " : "") + part.slice(1);
     else id = part.slice(1);
@@ -125,10 +138,11 @@ export function h(tag, attrs, ...children) {
     for (const k in attrs) {
       const v = attrs[k];
       if (v == null || v === false) continue;
-      if (k === "class") el.className = (el.className ? el.className + " " : "") + v;
-      else if (k === "style" && typeof v === "object") for (const p in v) p[0] === "-" ? el.style.setProperty(p, v[p]) : (el.style[p] = v[p]);
+      if (/^on/i.test(k) && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (unsafe(k, v)) continue;
+      else if (k === "class") el.className = (el.className ? el.className + " " : "") + v;
+      else if (k === "style" && typeof v === "object") for (const p in v) unsafe(p) || (p[0] === "-" ? el.style.setProperty(p, v[p]) : (el.style[p] = v[p]));
       else if (k === "dataset") Object.assign(el.dataset, v);
-      else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
       else if (k in el && k !== "list" && !k.includes("-")) {
         try {
           el[k] = v;
