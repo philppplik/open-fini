@@ -2,7 +2,7 @@
 // written, opened again and compared. The readers are not the counterparts of our writers: the browser's decoders for
 // PNG, JPEG, WebP, AVIF, ICO and SVG, pdf.js for PDF, the TIFF reader of the import, and for PSD and ORA a small reader
 // here. An option without an entry in CASES fails, so a new option needs its proof.
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { installState } from "./lib.mjs";
 
 /** In the page: a document in which every option can show an effect, and window.X with the readers. */
@@ -216,7 +216,8 @@ async function setup(fontB64) {
         if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > (st.format === "webp" ? 4 : 0)) gray = false; // WebP rounds its color planes
         if (d[i + 3] < 255) see++;
       }
-      return { ...r, files: list.length, names: list.map((f) => f.name), size: list[0].bytes.length, sizes: r.sizes, width: r.img.width, height: r.img.height, corner: px4(r.img, 1, 1), colors: colors.size, gray, see };
+      return { ...r, files: list.length, names: list.map((f) => f.name), size: list[0].bytes.length, sizes: r.sizes, width: r.img.width, height: r.img.height, corner: px4(r.img, 1, st.format === "ico" ? r.img.height / 2 : 1), // an icon is a square: its corners are empty, its left edge is the page
+        colors: colors.size, gray, see };
     },
     diff(a, b) {
       if (a.width !== b.width || a.height !== b.height) return Infinity;
@@ -266,11 +267,11 @@ const CASES = {
   quality: [{ value: 20, check: "(a, b, X) => b.size < a.size * 0.95 && X.diff(a, b) > 0.2 && X.diff(a, b) < 20", base: { svgImages: "jpeg" } }],
   maxKB: [{ value: 5, base: { quality: 100 }, check: "(a, b, X) => a.size > 5000 && b.size <= 5000 && b.size > 3000 && X.diff(a, b) < 25" }],
   background: [
-    { value: "transparent", not: ["jpeg"], check: "(a, b, X, f) => (f === 'ico' ? b.see > a.see * 1.2 : a.corner[3] === 255 && b.corner[3] === 0)" },
-    { value: "white", check: "(a, b, X, f) => f === 'ico' || (b.corner.every((v) => v > 250) && a.corner[2] < 215)" },
-    { value: "custom", base: { bgColor: "#2040c0" }, check: "(a, b, X, f) => f === 'ico' || (Math.abs(b.corner[2] - 0xc0) < 8 && b.corner[0] < 50)" },
+    { value: "transparent", not: ["jpeg"], check: "(a, b, X, f) => a.corner[3] === 255 && b.corner[3] === 0" },
+    { value: "white", check: "(a, b, X, f) => (b.corner.every((v) => v > 250) && a.corner[2] < 215)" },
+    { value: "custom", base: { bgColor: "#2040c0" }, check: "(a, b, X, f) => (Math.abs(b.corner[2] - 0xc0) < 8 && b.corner[0] < 50)" },
   ],
-  bgColor: [{ value: "#c02040", base: { background: "custom", bgColor: "#2040c0" }, check: "(a, b, X, f) => f === 'ico' || (b.corner[0] > 180 && a.corner[0] < 50)" }],
+  bgColor: [{ value: "#c02040", base: { background: "custom", bgColor: "#2040c0" }, check: "(a, b, X, f) => (b.corner[0] > 180 && a.corner[0] < 50)" }],
   colorMode: [
     { value: "gray", check: "(a, b, X, f) => !a.gray && b.gray && (f !== 'png' || b.type === 0) && (f !== 'tiff' || b.photometric === 1)" },
     { value: "indexed", only: ["png"], check: "(a, b, X) => b.type === 3 && b.colors <= 256 && b.size < a.size && X.diff(a, b) < 12" },
@@ -323,6 +324,19 @@ const CASES = {
   metaKeywords: META("metaKeywords", "summerlight"),
 };
 
+/** EXPORT_FILES=<folder>: one file of each format with special settings, to open them with other programs. */
+async function keepFiles(j, formats, dir) {
+  await mkdir(dir, { recursive: true });
+  const meta = { metaTitle: "Proof title", metaAuthor: "Ada Example" };
+  const SPECIAL = { png: [{}, { colorMode: "indexed", colors: 16, density: 300, ...meta }, { interlace: true, embedProfile: true, background: "transparent" }], jpeg: [{}, { quality: 30, density: 300, embedProfile: true, ...meta }], tiff: [{}, { colorMode: "cmyk", density: 300 }, ...["deflate", "packbits", "none"].map((tiffCompression) => ({ tiffCompression, embedProfile: true, ...meta })), { colorMode: "gray" }], pdf: [{}, { scope: "all", bleed: "document", cropMarks: true, ...meta }, { standard: "x4" }, { pdfColor: "cmyk" }] };
+  for (const format of formats) {
+    for (const [i, more] of (SPECIAL[format] || [{}]).entries()) {
+      const b64 = await j.eval(async (st) => { const [f] = await window.X.make(st); let s = ""; for (let k = 0; k < f.bytes.length; k += 32768) s += String.fromCharCode(...f.bytes.subarray(k, k + 32768)); return btoa(s); }, { format, ...more });
+      await writeFile(`${dir}/${format}-${i}.${{ jpeg: "jpg", tiff: "tif" }[format] || format}`, Buffer.from(b64, "base64"));
+    }
+  }
+}
+
 export const journeys = [
   {
     name: "export-options",
@@ -372,6 +386,7 @@ export const journeys = [
         await j.eval(() => window.X.trim?.());
       }
       if (process.env.EXPORT_VERBOSE) console.log(`${n} cases, ${info.formats.join(" ")}`);
+      if (process.env.EXPORT_FILES) await keepFiles(j, info.formats, process.env.EXPORT_FILES);
       j.ok(!faults.length, `${faults.length} of ${n} cases:\n    ${faults.slice(0, 40).join("\n    ")}`);
       j.ok(n > 500, `only ${n} cases were run`);
     },

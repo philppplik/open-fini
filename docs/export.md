@@ -92,7 +92,7 @@ Basic options appear first; the rest is under **Advanced** (its open state is re
 | Metadata | Include metadata, Title, Author, Copyright, Description, Keywords | PNG, JPEG, TIFF, SVG, PDF | PNG `iTXt` + XMP, JPEG XMP, TIFF tags + XMP, SVG `<title>` `<desc>` `<metadata>`, PDF Info + XMP |
 
 OpenRaster (`.ora`, Pixel studio) keeps pixel layers with position, opacity and blend mode; text, shapes and turned layers are only in
-the merged picture. PSD keeps its earlier behavior (one Photoshop layer per top-level layer); only the page choice applies.
+the merged picture. PSD keeps its earlier behavior (one Photoshop layer per top-level layer; the page color is not in the file); only the page choice applies.
 
 Several files are saved as one ZIP archive. The summary under the options shows the number of files, the pixel size and
 resolution of the first file and its name, or why the export cannot run (for example a page outside the range).
@@ -123,6 +123,7 @@ their name, *Send by email* and *Export*.
 reader that is not our encoder's counterpart (the browser, pdf.js, the import's TIFF reader, small readers for PSD and ORA in the
 test) and fails when nothing changed, the change is wrong, or the option is offered where it does nothing. An option without a proof
 fails too.
+`EXPORT_FILES=<folder>` keeps one or more files of each format, to open them with other programs.
 
 ### Limits behind the goals
 
