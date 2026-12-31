@@ -22,6 +22,7 @@ import { VibeSession } from "./session.js";
 import { WriteLock } from "./locks.js";
 import { FileJournal } from "./file-journal.js";
 import { Checkpoints } from "./checkpoints.js";
+import { Thinking } from "./thinking.js";
 
 const LIMITS_KEY = "vibe.modelLimits"; // what models cannot take (ai/model-limits.js): model names and dates only
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "mcp";
@@ -132,6 +133,7 @@ export class VibeHub extends Emitter {
     this.knowledge = null;
     this.projectSig = new Map();
     this.view = new SessionView(this);
+    this.thinking = new Thinking(this); // what can be set about the thinking of each model, and what was chosen
     this.activeId = null;
     this.activate(this.create().id);
     this.lock.on(() => this.emit("lock", this.lock));
@@ -245,7 +247,7 @@ export class VibeHub extends Emitter {
     if (!id || id === "demo") return provider;
     const { ModelLimits, withLimits } = await this.ai();
     this.limits ||= kvGet(LIMITS_KEY).catch(() => null).then((saved) => new ModelLimits(saved || {}, { onChange: (all) => void kvSet(LIMITS_KEY, all).catch(() => {}) }));
-    return withLimits(provider, await this.limits, id);
+    return withLimits(provider, await this.limits, id, { effortFor: (model) => this.thinking.effortFor(id, model), onList: (models) => this.thinking.listed(id, models) });
   }
 
   async #provider(id) {

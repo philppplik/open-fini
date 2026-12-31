@@ -23,6 +23,8 @@ import { messageMarkdown, retryPlan, isRealUser, isCheck, CHECK_MARK } from "../
 import { badgeText } from "./changes.js";
 import { undoRuns, redoRun } from "./undo-ui.js";
 import { watchBubbleStyle } from "./bubble-style.js";
+import { createComposerBar, pillContent } from "./composer-bar.js";
+import { thinkingOptions } from "../../ai/thinking.js";
 import { createNowLine } from "./now-line.js";
 import { createQueueList } from "./queue-list.js";
 import { createStream } from "./stream-text.js";
@@ -34,6 +36,10 @@ import { refusalCard } from "./native-help.js";
 const CHIP_ICON = { file: "file-earmark-code", document: "files", layer: "layers", attachment: "paperclip", member: "people", tool: "wrench", skill: "mortarboard" };
 
 const textOfMessage = (m) => (typeof m.content === "string" ? m.content : (m.content || []).filter((b) => b.type === "text" && !/^\[Attached/.test(b.text)).map((b) => b.text).join("\n"));
+
+const LEVEL_NAMES = { auto: N_("Automatic"), off: N_("Off"), on: N_("On"), minimal: N_("Minimal"), low: N_("Low"), medium: N_("Medium"), high: N_("High"), xhigh: N_("Very high"), max: N_("Maximum") };
+const THINKING = { auto: N_("Thinking automatic"), off: N_("Thinking off"), on: N_("Thinking on"), minimal: N_("Thinking minimal"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high"), xhigh: N_("Thinking very high"), max: N_("Thinking maximum") };
+const thinkingLabel = (value) => t(THINKING[value] || THINKING.auto);
 
 const IDEA_GROUP_LABELS = { app: N_("App"), vector: N_("Vector studio"), pixel: N_("Pixel studio"), layout: N_("Layout studio"), code: N_("Code studio"), office: N_("Office studio"), scene: N_("Scene studio"), automation: N_("Automation and memory") };
 
@@ -538,11 +544,11 @@ export function createChat(vs) {
   const mic = tip("mic", t("Dictate (speech input)"), () => dictate());
   const toolsBtn = tip("tools", t("Tools for this chat"), () => openToolsPopover(toolsBtn), { "aria-haspopup": "dialog" });
   // what the next request sends (context-panel.js, lazy): tokens per item, drop items, memory for this chat
-  const ctxBtn = tip("stack", "Context window", () => import("./context-panel.js").then((m) => m.openContextPanel(vs, ctxBtn, { draft: input.value })), { "aria-haspopup": "dialog" });
+  const ctxBtn = tip("stack", "Context window", () => openContext(ctxBtn), { "aria-haspopup": "dialog" });
   const sendBtn = h("button.of-composer__send", { type: "button", ...ta({ "aria-label": t("Send") }) }, iconEl("arrow-up"));
   // while a run is active: Stop stays, and a draft can be said now (Enter) or kept for afterwards
   const stopBtn = h("button.of-composer__send.running", { type: "button", hidden: true, "aria-label": t("Stop"), title: t("Stop (Esc)"), onclick: () => session.abort() }, iconEl("stop-fill"));
-  const laterBtn = h("button.of-btn.of-btn--sm.of-composer__later", { type: "button", hidden: true, title: t("Send it when this run has ended (Ctrl+Enter)"), onclick: () => send(undefined, null, "after") }, t("Afterwards"));
+  const laterBtn = h("button.of-btn.of-btn--sm.of-composer__later", { type: "button", hidden: true, "aria-label": t("Afterwards"), title: t("Send it when this run has ended (Ctrl+Enter)"), onclick: () => send(undefined, null, "after") }, iconEl("clock-history"), h("span", t("Afterwards")));
   const paintSend = () => {
     const { running } = session;
     const can = !!input.value.trim() || files.length > 0 || mentions.chips.length > 0;
@@ -554,9 +560,9 @@ export function createChat(vs) {
     sendBtn.setAttribute("aria-label", running ? t("Say it now") : t("Send"));
     sendBtn.title = running ? t("Say it now: Vibe reads it at its next step (Enter)") : t("Send (Enter)");
   };
-  const modelPill = h("button.of-pill-btn", { type: "button", "aria-haspopup": "dialog", "data-tip": t("Model for this chat") });
-  const modePill = h("button.of-pill-btn", { type: "button", ...ta({ tip: "How much Vibe may do without asking" }) });
-  const thinkPill = h("button.of-pill-btn", { type: "button", ...ta({ tip: "Reasoning effort (models that support it)" }) });
+  const modelPill = h("button.of-pill-btn.of-composer__model", { type: "button", "aria-haspopup": "dialog", "data-tip": t("Model for this chat") });
+  const modePill = h("button.of-pill-btn.of-composer__mode", { type: "button", "aria-haspopup": "menu", ...ta({ tip: "How much Vibe may do without asking" }) });
+  const thinkPill = h("button.of-pill-btn.of-composer__think", { type: "button", "aria-haspopup": "menu", hidden: true, ...ta({ tip: "How much this model thinks before it answers" }) });
   const suggestEl = h("div.of-skillsug.hidden", { role: "status", "aria-live": "polite" });
 
   // slash commands: /skill-name, /new, /undo, /clear, /create-skill (the "/" menu of composer-mentions.js)
@@ -590,7 +596,26 @@ export function createChat(vs) {
     ...(skillCache.length ? skillCache : vs.skills() || []).map((s) => ({ skill: true, name: s.name, hint: `${s.argumentHint ? `[${s.argumentHint}] ` : s.params?.length ? `[${s.params.map((p) => p.name).join(", ")}] ` : ""}${s.description}`, run: (rest) => useSkill(s, rest) })),
   ];
   const mentions = createMentions({ vs, input, commands: COMMANDS, onChange: () => paintSend() });
-  const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, h("div.of-composer__bar", { role: "toolbar", "aria-label": t("Composer") }, attach, mic, toolsBtn, ctxBtn, h("span.of-composer__sep"), modelPill, modePill, thinkPill, h("span.of-composer__spacer"), laterBtn, stopBtn, sendBtn), mentions.popover, mentions.live);
+  let voiceOn = false; // voice chat: speech in, reply read aloud, listen again
+  const voiceBtn = tip("volume-up", "Voice chat", () => toggleVoice(), { "aria-pressed": "false" });
+  const openContext = (anchor) => import("./context-panel.js").then((m) => m.openContextPanel(vs, anchor, { draft: input.value }));
+  const toolsOff = () => session.overrides?.disabledTools?.length > 0;
+  const bar = createComposerBar(app, {
+    lead: [attach, mic],
+    extras: [
+      { el: voiceBtn, item: () => ({ label: t("Voice chat"), icon: "volume-up", checked: voiceOn, run: () => toggleVoice() }), changed: () => voiceOn },
+      { el: toolsBtn, item: (at) => ({ label: `${t("Tools for this chat")}: ${toolsOff() ? t("some are off") : t("all are on")}`, icon: "tools", run: () => openToolsPopover(at) }), changed: toolsOff },
+      { el: ctxBtn, item: (at) => ({ label: t("Context window"), icon: "stack", run: () => openContext(at) }) },
+      { el: thinkPill, pill: true, item: () => ({ label: thinkingLabel(thinkingNow().value), icon: "lightbulb", items: thinkingItems() }), changed: () => thinkingNow().value !== thinkingNow().facts?.standard },
+    ],
+    fold: [ctxBtn, toolsBtn, voiceBtn, thinkPill],
+    model: modelPill,
+    mode: modePill,
+    later: { el: laterBtn, item: () => ({ label: t("Send after this run"), icon: "clock-history", shortcut: "Mod+Enter", disabled: laterBtn.hidden, run: () => send(undefined, null, "after") }) },
+    stop: stopBtn,
+    send: sendBtn,
+  });
+  const box = h("div.of-composer", suggestEl, mentions.chipsEl, chips, input, bar.el, mentions.popover, mentions.live);
   const whereEl = h("p.of-composer__hint");
   const root = h("div.of-vchat", main, h("div.of-vchat__dock", createNowLine(app, vs.hub, session, { reveal, seen: () => !waiting() || inView(waiting()), other: (b) => otherModels(app, vs, session, b) }), createQueueList(session, { note }), box, whereEl));
 
@@ -833,12 +858,12 @@ export function createChat(vs) {
   };
   let speech = null; // the runtime module once loaded
   let rec = null;
-  let voiceOn = false;
   const loadSpeech = async () => (speech ||= await import("../../vibe/speech-runtime.js"));
   function stopVoice() {
     voiceOn = false;
     voiceBtn.classList.remove("active");
     voiceBtn.setAttribute("aria-pressed", "false");
+    bar.paint();
     rec?.stop();
     speech?.stopSpeaking();
   }
@@ -898,23 +923,23 @@ export function createChat(vs) {
     }
     if (voiceOn && !session.running && !R.isSpeaking()) dictate({ auto: true });
   }
-  const voiceBtn = tip("volume-up", "Voice chat", () => {
+  function toggleVoice() {
     if (voiceOn) return stopVoice();
     voiceOn = true;
     voiceBtn.classList.add("active");
     voiceBtn.setAttribute("aria-pressed", "true");
+    bar.paint();
     dictate({ auto: true });
-  }, { "aria-pressed": "false" });
+  }
   const paintVoice = () => {
     voiceBtn.hidden = !voiceCfg().voiceMode;
     mic.hidden = sttEngine() === "off" || (sttEngine() === "system" && !(window.SpeechRecognition || window.webkitSpeechRecognition));
     if (voiceBtn.hidden && voiceOn) stopVoice();
   };
-  mic.after(voiceBtn);
   paintVoice();
   // ------------------------------------------------------------ pills
   const MODES = { careful: N_("Ask for every change"), balanced: N_("Ask for risky steps"), auto: N_("Auto-apply") };
-  const THINKING = { off: N_("Thinking off"), low: N_("Thinking low"), medium: N_("Thinking medium"), high: N_("Thinking high") };
+  const MODES_SHORT = { careful: N_("Always ask"), balanced: N_("Ask if risky"), auto: N_("Applies everything") };
   app.vibeWhere = () => whereItGoes(session);
   function paintPills() {
     whereEl.textContent = `${t("Vibe can make mistakes. Changes can be undone in the Activity tab or with Ctrl+Z.")} ${whereItGoes(session)}`;
@@ -922,11 +947,35 @@ export function createChat(vs) {
     const s = session.settings ? session.settings() : vibeStore.settings;
     const ov = session.overrides || {};
     const p = s.activeProvider ? vibeStore.provider(s.activeProvider) : null;
-    modelPill.replaceChildren(iconEl("cpu"), h("span", `${s.activeProvider && s.model ? `${t(p?.label || "Provider")} · ${s.model.split("/").pop()}` : t("Demo (offline)")}${ov.model ? ` ${t("(this chat)")}` : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`), iconEl("chevron-down"));
-    modePill.replaceChildren(iconEl(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield"), h("span", `${t(MODES[s.approval])}${ov.approval ? ` ${t("(this chat)")}` : ""}`));
+    const model = `${s.activeProvider && s.model ? `${t(p?.label || "Provider")} · ${s.model.split("/").pop()}` : t("Demo (offline)")}${ov.model ? ` ${t("(this chat)")}` : ""}${(s.routes || []).some((r) => r.id === s.activeRoute && r.targets.some((x) => x.enabled !== false)) && ov.fallback !== false ? " ↪" : ""}`;
+    modelPill.replaceChildren(...pillContent("cpu", model, s.activeProvider && s.model ? s.model.split("/").pop() : t("Demo (offline)")), iconEl("chevron-down"));
+    modelPill.setAttribute("aria-label", `${t("Model for this chat")}: ${model}`);
+    modelPill.setAttribute("data-tip", `${t("Model for this chat")}: ${model}`);
+    const mode = `${t(MODES[s.approval])}${ov.approval ? ` ${t("(this chat)")}` : ""}`;
+    modePill.replaceChildren(...pillContent(s.approval === "auto" ? "lightning-charge" : s.approval === "careful" ? "shield-check" : "shield", mode, t(MODES_SHORT[s.approval])));
+    modePill.dataset.mode = s.approval;
+    modePill.setAttribute("aria-label", `${t("How much Vibe may do without asking")}: ${mode}`);
+    modePill.setAttribute("data-tip", `${t("How much Vibe may do without asking")}: ${mode}`);
     paintVoice();
-    thinkPill.replaceChildren(iconEl("lightbulb"), h("span", t(THINKING[s.reasoning] || THINKING.off)));
+    const thinking = thinkingNow({ ask: true });
+    thinkPill.hidden = !thinking.facts; // nothing to set for this model, or not known yet
+    thinkPill.setAttribute("aria-label", thinkingLabel(thinking.value));
+    thinkPill.setAttribute("data-tip", thinkingLabel(thinking.value));
+    thinkPill.classList.toggle("changed", !!thinking.facts && thinking.value !== thinking.facts.standard);
+    if (thinking.facts) thinkPill.replaceChildren(...pillContent("lightbulb", thinkingLabel(thinking.value)));
     paintSend();
+    bar.fit();
+    bar.paint();
+  }
+  /** What can be set about the thinking of this chat's model, and what is set. */
+  function thinkingNow(o) {
+    const s = session.settings();
+    const [id, model] = [s.activeProvider, s.model];
+    return { id, model, facts: vs.hub.thinking.facts(id, model, o), value: vs.hub.thinking.choice(id, model) };
+  }
+  function thinkingItems() {
+    const { id, model, facts, value } = thinkingNow();
+    return thinkingOptions(facts).map((k) => ({ label: t(LEVEL_NAMES[k]), checked: value === k, run: () => vs.hub.thinking.choose(id, model, k) }));
   }
   modelPill.addEventListener("click", () => vs.openModelPicker(modelPill));
   modePill.addEventListener("click", () => {
@@ -949,8 +998,10 @@ export function createChat(vs) {
   });
   thinkPill.addEventListener("click", () => {
     const r = thinkPill.getBoundingClientRect();
-    showContextMenu(app, r.left, r.top - 150, ["off", "low", "medium", "high"].map((k) => ({ label: k === "off" ? "Off" : k[0].toUpperCase() + k.slice(1), checked: vibeStore.settings.reasoning === k, run: () => vibeStore.saveSettings({ reasoning: k }) })));
+    const items = thinkingItems();
+    showContextMenu(app, r.left, Math.max(8, r.top - 12 - items.length * 32), items);
   });
+  vs.hub.thinking.on("change", paintPills);
   vibeStore.on("change", paintPills);
   session.on("status", paintPills);
 

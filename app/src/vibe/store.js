@@ -26,7 +26,8 @@ export const DEFAULT_SETTINGS = () => ({
   embedProvider: null,
   embedModel: "",
   approval: "balanced", // careful: confirm every change · balanced: confirm costs, deletes and new tools · auto: apply everything except new tools and MCP calls
-  reasoning: "off", // off | low | medium | high
+  reasoning: "off", // up to 1.4.0-beta.5: one setting for all models; still the first value of a model without its own
+  thinking: {}, // "<provider id>/<model>" -> off | on | a level (vibe/thinking.js)
   // how much Vibe does by itself, and when a run pauses (vibe/run-control.js, docs/vibe-studio.md)
   autonomy: null, // ask | balanced | through; null follows the approval mode. Never changes what needs approval
   runSteps: null, // limits of one run: null = the default of the level, 0 = none

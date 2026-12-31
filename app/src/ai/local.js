@@ -73,7 +73,7 @@ export function localBody(text) {
   for (const m of b.messages || []) {
     if (Array.isArray(m.content)) m.content = m.content.map((p) => (p.type === "image_url" ? { type: "text", text: "(An image is attached. You cannot see images.)" } : p));
   }
-  b.chat_template_kwargs = { ...b.chat_template_kwargs, enable_thinking: !!b.reasoning_effort };
+  b.chat_template_kwargs = { ...b.chat_template_kwargs, enable_thinking: !!b.reasoning_effort && b.reasoning_effort !== "none" };
   delete b.reasoning_effort;
   return JSON.stringify(b);
 }

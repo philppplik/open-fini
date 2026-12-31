@@ -353,6 +353,14 @@ the Demo model.
   you back (sending a message also resumes following).
 - Message **Copy** buttons, **Retry** (sends the last message again as a new message), a Stop button that is
   always there while a run is active, and a composer that grows up to 40% of the panel height.
+- **One row of buttons** under the message field, at every width. What does not fit moves into the menu behind **…**, always in
+  the same order: context window, tools, voice chat, thinking, *Afterwards*. Attach, microphone, model, approval and Send or Stop
+  never leave the row. The approval button first gets short words, then only its icon; the level that applies everything
+  always has a colored background. The thinking button shows its name and value, or only the lamp, colored when it is changed.
+  A dot on **…** means that something in the menu is not at its default. `Left` and `Right` go through the row.
+- **Thinking** is shown only for models where it can be set, with the values the model accepts, and is remembered per model.
+  *Automatic* sends nothing and leaves it to the model. OpenRouter and Ollama are asked what a model supports, other services are
+  known (`app/src/ai/thinking.js`). For a server that says nothing about it, the button stays hidden.
 
 ## Activity tab
 
@@ -946,7 +954,7 @@ developer** (also in the Troubleshooting dialog). Format: [ai-logging.md](ai-log
 | Write lock, run undo, sub-agent engine, query/ref/scene helpers (pure) | `app/src/vibe/locks.js`, `run-undo.js`, `file-journal.js` (undo of code files), `agents.js`, `query.js` |
 | Store, custom tools, quick actions, OAuth return | `app/src/vibe/` |
 | Studio UI | `app/src/ui/vibe/` (chat list `chat-list.js`, skills `panel-skills.js`, settings host `settings-ai.js`), `app/styles/vibe.css`, `app/styles/vibe-engine.css`, `app/styles/vibe-ui.css` |
-| Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, toolbars `message-actions.js` |
+| Mentions and composer | pure `mentions.js` (trigger detection, fuzzy ranking, context blocks), UI `composer-mentions.js`, the row of buttons `composer-bar.js`, toolbars `message-actions.js` |
 | Change sets and diffs | pure `changes.js` (snapshots, layer/file/paragraph diffs, per-hunk revert), recorder `change-recorder.js` (hooked via `hub.changeProbe` in `VibeSession#wrap`), drawer `diff-view.js` |
 | Canvas panel | `panel-canvas.js` (preview, outline, rings, before/after, time), one view per studio in `canvas-views.js` |
 | Single steps | `app/src/vibe/checkpoints.js` with `step-ops.js` (pages, layers) and `merge.js` (other content, files), list `ui/vibe/step-list.js` ([ADR 0043](adr/0043-vibe-steps-and-live-view.md)) |

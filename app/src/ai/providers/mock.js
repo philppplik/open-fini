@@ -434,7 +434,7 @@ export function createMockProvider(opts = {}) {
       yield* words(finalText(messages, idx + 1));
       return;
     }
-    if (request.reasoning) yield { type: "thinking", delta: "Considering the request and the tools available. " };
+    if (request.reasoning?.effort) yield { type: "thinking", delta: "Considering the request and the tools available. " };
     const hello = /\b(hi|hello|hey)\b/i.test(prompt);
     yield* words(
       hello

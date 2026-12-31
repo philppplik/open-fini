@@ -836,8 +836,9 @@ button.of-status__item:hover { background: var(--of-hover); color: var(--of-text
 
 /* ------------------------------------------------------------------ menus & dialogs */
 
-.of-ctxmenu { position: fixed; z-index: 3000; display: none; }
+.of-ctxmenu { position: fixed; z-index: 3000; display: none; width: max-content; max-width: calc(100vw - 16px); }
 .of-ctxmenu.open { display: block; }
+@media (max-width: 480px) { .of-ctxmenu sl-menu-item::part(base) { white-space: normal; } } /* long entries take two lines instead of leaving the window */
 sl-menu { min-width: 220px; }
 sl-menu-item::part(base) { font-size: var(--of-fs-md); padding-block: 4px; }
 sl-menu-item .of-kbd { margin-left: 24px; }

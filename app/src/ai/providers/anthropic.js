@@ -1,6 +1,7 @@
 // Anthropic Messages API provider (streaming, tools, images, thinking, prompt caching).
 // Pure: `fetch` is injected. Works from browsers via the direct-browser-access header.
 
+import { claudeThinking } from "../thinking.js";
 import { ProviderError, doFetch, errorFromBody, joinUrl, parseJsonLenient, parseSse, toBlocks } from "../util.js";
 
 export { ProviderError };
@@ -120,7 +121,17 @@ export function createAnthropicProvider(opts = {}) {
     const body = { model: req.model, stream: true, messages: toAnthropicMessages(req.messages) };
     let maxTokens = req.maxTokens ?? 8192;
     let thinking = null;
-    if (req.reasoning && req.reasoning.effort) {
+    const effort = req.reasoning?.effort;
+    const how = claudeThinking(req.model);
+    if (how?.style === "adaptive") {
+      if (effort === "off") {
+        if (how.stop) thinking = { type: how.stop };
+      } else if (effort) {
+        thinking = { type: "adaptive", display: "summarized" };
+        body.output_config = { effort };
+        if (req.maxTokens == null) maxTokens = 32768;
+      }
+    } else if (effort && effort !== "off") {
       const want = req.reasoning.budgetTokens ?? EFFORT_BUDGET[req.reasoning.effort] ?? EFFORT_BUDGET.medium;
       if (req.maxTokens == null) maxTokens = want + 8192;
       const budget = Math.min(want, maxTokens - 1024);
@@ -128,7 +139,7 @@ export function createAnthropicProvider(opts = {}) {
     }
     body.max_tokens = maxTokens;
     if (thinking) body.thinking = thinking;
-    else if (req.temperature != null) body.temperature = req.temperature;
+    else if (req.temperature != null && how?.temperature !== false) body.temperature = req.temperature;
     if (req.system) body.system = cache ? [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }] : req.system;
     if (req.tools && req.tools.length) {
       body.tools = req.tools.map((t, i) => {
@@ -139,7 +150,7 @@ export function createAnthropicProvider(opts = {}) {
       const tc = req.toolChoice;
       if (tc === "none") body.tool_choice = { type: "none" };
       else if (tc === "auto") body.tool_choice = { type: "auto" };
-      else if (tc && tc.name && !thinking) body.tool_choice = { type: "tool", name: tc.name }; // forced tools are not allowed with thinking
+      else if (tc && tc.name && !thinking && how?.stop !== null && how?.stop !== "between_tools") body.tool_choice = { type: "tool", name: tc.name }; // forced tools are not allowed with thinking
     }
     return body;
   }

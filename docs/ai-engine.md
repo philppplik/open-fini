@@ -56,7 +56,7 @@ provider = {
   embed(texts, {model}) -> Promise<number[][]>,
   generateImage({prompt, model, size?, n?, image?, mask?, background?, imageApi?}) -> Promise<{mime, data}[]>,
 }
-request = { model, system?, messages, tools?, maxTokens?, temperature?, reasoning?: {effort:'low'|'medium'|'high'},
+request = { model, system?, messages, tools?, maxTokens?, temperature?, reasoning?: {effort:'off'|'on'|'minimal'|'low'|'medium'|'high'|'xhigh'|'max'} (see *Thinking*),
             toolChoice?: 'auto'|'none'|{name} }
 ```
 
@@ -133,6 +133,17 @@ object `{type:'linear',angle,stops:[{offset,color}]}`, `add_text{text,x,y,fontSi
 `set_style{ids,...}`, `apply_adjustment{kind,id,params}`, `create_website{template}`, `write_file{path,content}`.
 `embed` returns hashed bag-of-words vectors, `generateImage` returns a small valid gradient PNG. A custom
 `script(request, {signal})` async generator may yield provider events; a missing `done` is synthesized.
+
+
+### Thinking
+
+`ai/thinking.js` says what can be set for a model: `{ levels, off, standard }`, `null` (nothing) or `undefined` (ask the service).
+Known services come from tables, OpenRouter's list has `reasoning` and `supported_parameters`, Ollama's `/api/show` has the
+capability and the values. Entries of `listModels()` carry it as `think`. The choice of the person is kept per
+`<provider id>/<model>` (`vibe/thinking.js`). Vibe sends `reasoning: { perModel: true }`; `withLimits` puts in the setting of the
+model that answers, so a fallback model never gets a value of another one. A service that refuses the setting is asked once more
+without it, and the chat says so. Claude 4.6 and newer get `thinking:{type:'adaptive'}` with `output_config.effort`, older ones
+`budget_tokens`; `off` is sent only where the model accepts it.
 
 ## Model routing and fallback
 

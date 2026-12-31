@@ -1042,7 +1042,7 @@ export class VibeSession extends Emitter {
         },
         toolTimeout,
         contextBudget: CONTEXT,
-        reasoning: s.reasoning === "off" ? undefined : { effort: s.reasoning },
+        reasoning: { perModel: true }, // what was chosen for the model that answers (thinking.js)
         signal: this.abortCtl.signal,
         onEvent: emitEvent,
         approve,
@@ -1137,6 +1137,7 @@ export class VibeSession extends Emitter {
     const text = {
       images: t("{model} cannot see pictures. It works on with the text; your pictures stay in the chat.", { model: name }),
       refused: t("The AI service did not take the picture. Vibe works on with the text; your picture stays in the chat."),
+      thinking: t("{model} did not accept the thinking setting. Vibe works on without it.", { model: name }),
       tools: t("{model} takes only {n} tools at once. Vibe gives it the most important ones, and it can look for the others.", { model: name, n }),
     }[what];
     if (!text) return;

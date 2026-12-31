@@ -280,6 +280,34 @@ export function createMenubar(app) {
   return bar;
 }
 
+/**
+ * Calls `gone` when the person scrolls what `anchor` is part of, so that it moves away. What scrolls by itself (a timeline
+ * that follows its song, a chat that follows the answer) and what is scrolled elsewhere does not count. Scroll bars and
+ * touch begin with a pointerdown, which closes a menu anyway. Returns the function that stops watching.
+ */
+export function onScrolledAway(anchor, gone) {
+  const from = anchor.getBoundingClientRect();
+  let wheel = null; // the last turn of the wheel: { on, at }
+  const turned = (e) => {
+    wheel = { on: e.target, at: performance.now() };
+    if (e.target === anchor && /^(canvas|svg)$/i.test(anchor.tagName)) gone(); // a canvas stays in place, its picture moves
+  };
+  const scrolled = (e) => {
+    if (!wheel || performance.now() - wheel.at > 400 || !e.target.contains(anchor) || !e.target.contains(wheel.on)) return;
+    const now = anchor.getBoundingClientRect();
+    if (Math.abs(now.left - from.left) > 1 || Math.abs(now.top - from.top) > 1) gone();
+  };
+  document.addEventListener("wheel", turned, { capture: true, passive: true });
+  document.addEventListener("scroll", scrolled, true);
+  return () => {
+    document.removeEventListener("wheel", turned, { capture: true });
+    document.removeEventListener("scroll", scrolled, true);
+  };
+}
+
+let pressed = null; // what the person pressed last: a menu belongs to it
+globalThis.document?.addEventListener?.("pointerdown", (e) => (pressed = { on: e.composedPath()[0], at: performance.now() }), true);
+
 /** Floating context menu at client coordinates. */
 let ctxHost = null;
 const LAST_KEY = "openfini.ctx.last";
@@ -295,6 +323,7 @@ function readLast() {
 export function closeContextMenu(restoreFocus = true) {
   if (!ctxHost?.classList.contains("open")) return;
   ctxHost.classList.remove("open");
+  ctxHost._unwatch?.();
   const back = ctxHost._returnTo;
   ctxHost._returnTo = null;
   ctxHost._onClose?.();
@@ -354,18 +383,26 @@ export function showContextMenu(app, x, y, items, opts = {}) {
   });
   ctxHost._returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   ctxHost._onClose = opts.onClose || null;
+  const anchor = pressed && performance.now() - pressed.at < 1500 ? pressed.on : ctxHost._returnTo;
+  ctxHost._unwatch = anchor instanceof Element ? onScrolledAway(anchor, () => closeContextMenu(false)) : null;
   ctxHost.append(menu);
   ctxHost.style.left = `${Math.max(8, Math.min(x, innerWidth - 240))}px`;
   ctxHost.style.top = `${Math.max(8, Math.min(y, innerHeight - 60))}px`;
   ctxHost.style.setProperty("--of-ctx-max", `${innerHeight - 16}px`);
   ctxHost.classList.add("open");
-  requestAnimationFrame(() => {
+  const place = () => {
     const r = ctxHost.getBoundingClientRect();
     let left = Math.max(8, Math.min(x, innerWidth - r.width - 8));
     let top = y;
     if (top + r.height > innerHeight - 8) top = y - r.height >= 8 && y > innerHeight / 2 ? y - r.height : innerHeight - r.height - 8;
     ctxHost.style.left = `${left}px`;
     ctxHost.style.top = `${Math.max(8, top)}px`;
+  };
+  requestAnimationFrame(() => {
+    place();
+    // the entries get their full width only when they have drawn themselves
+    const grown = new ResizeObserver(() => (menu.isConnected ? place() : grown.disconnect()));
+    grown.observe(menu);
     customElements.whenDefined("sl-menu-item").then(() => {
       const first = menu.querySelector("sl-menu-item:not([disabled])");
       if (first && ctxHost.classList.contains("open")) {
