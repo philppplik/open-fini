@@ -2,7 +2,7 @@
 // canvas and every export, no matter whether a color comes from the layer, a style, the text itself or the page below.
 //
 //   textContrast(doc, page) → Map(node id → { text, spots, unsure })
-//     spots   [{ text, color, background, ratio, need, alpha }], one per place where a run stands on another background
+//     spots   [{ text, color, background, ratio, need, alpha, backdrop }], one per place where a run stands on another background
 //     unsure  true when part of the text stands on a picture, gradient, effect or blend mode: nothing is claimed about it
 //   contrastFix(entry) → "#rrggbb" that reads well everywhere, or null when one color cannot do that safely
 //
@@ -48,7 +48,7 @@ function flatten(items, m, state, out) {
     } else if (it.t === "path") {
       const inside = area(it.d, im);
       const has = (x, y) => inside(x, y) && state.clips.every((c) => c(x, y));
-      if (it.fill) out.push(it.fill.type === "solid" && !state.odd ? { has, color: rgb(it.fill.color), alpha: (it.fill.alpha ?? 1) * state.alpha } : { has, alpha: state.alpha });
+      if (it.fill) out.push(it.fill.type === "solid" && !state.odd ? { has, id: it.node, color: rgb(it.fill.color), alpha: (it.fill.alpha ?? 1) * state.alpha } : { has, alpha: state.alpha });
     } else if (it.t === "adjust") {
       out.push({ has: () => true, alpha: 1 }); // changes everything below it
     } else {
@@ -102,6 +102,7 @@ export function textContrast(doc, page) {
       for (const f of [0.1, 0.5, 0.9]) {
         const [x, y] = apply(item.m, run.x + run.width * f, run.y - run.font.size * 0.3);
         let bg = paper;
+        let backdrop = "page";
         let known = !pending.some((b) => b && x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h);
         for (let i = 0; i < at; i++) {
           const p = list[i];
@@ -109,6 +110,7 @@ export function textContrast(doc, page) {
           if (!p.color) known = false;
           else {
             bg = over(bg, p.color, p.alpha);
+            backdrop = p.id || backdrop;
             if (p.alpha >= 0.999) known = true; // covers whatever was below
           }
         }
@@ -116,7 +118,7 @@ export function textContrast(doc, page) {
         else if (!seen.has(hex(bg))) {
           seen.add(hex(bg));
           const shown = over(bg, rgb(run.fill.color), alpha);
-          entry.spots.push({ text: run.text, color: run.fill.color, background: hex(bg), ratio: Math.round(ratioOf(shown, bg) * 100) / 100, need, alpha: item.alpha });
+          entry.spots.push({ text: run.text, color: run.fill.color, background: hex(bg), ratio: Math.round(ratioOf(shown, bg) * 100) / 100, need, alpha: item.alpha, backdrop });
         }
       }
     }

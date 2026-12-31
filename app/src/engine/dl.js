@@ -542,6 +542,7 @@ function compileNode(node, ctx) {
     case "star":
     case "path":
       own = shapeItems(node);
+      if (own[0]) own[0].node = node.id; // text and shapes say whose they are (engine/color/text-contrast.js)
       break;
     case "text":
       own = textItems(node, ctx);

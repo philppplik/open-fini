@@ -138,6 +138,11 @@ test("checkpoint: save, diff, restore", async () => {
   await assert.rejects(run("restore_checkpoint", { name: "nope" }), /No checkpoint/);
 });
 
+globalThis.OffscreenCanvas ??= class {
+  getContext() {
+    return { font: "", measureText: (s) => ({ width: s.length * 8, fontBoundingBoxAscent: 13, fontBoundingBoxDescent: 4, actualBoundingBoxAscent: 8 }) };
+  }
+};
 test("measure: gaps, overlaps, alignment, spacing, contrast", async () => {
   const m = measure([{ id: "a", x: 0, y: 0, w: 100, h: 50 }, { id: "b", x: 120, y: 0, w: 100, h: 50 }, { id: "c", x: 240, y: 0, w: 100, h: 60 }, { id: "d", x: 50, y: 20, w: 20, h: 10 }]);
   assert.deepEqual(m.union, { x: 0, y: 0, w: 340, h: 60 });

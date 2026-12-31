@@ -675,6 +675,11 @@ export class Doc extends Emitter {
     );
   }
 
+  /** Name for a copy of a page or master page. */
+  copyName(name) {
+    return t("{name} copy", { name });
+  }
+
   /** Switches facing pages and arranges the pasteboard, as one undo step. */
   setFacing(facing) {
     this.tx("Facing Pages", () => {

@@ -7957,6 +7957,7 @@
   "Turn on Sound Studio": "Sound Studio einschalten",
   "Untitled sound": "Unbenannter Sound",
   "Song, {where}: {problem}": "Song, {where}: {problem}",
+  "Sort": "Sortierung",
   "The song has {count} more problems.": "Der Song hat {count} weitere Probleme.",
   "The song was saved by a newer version of OpenFini (schema {schema}); this version opens it read-only.": "Der Song wurde mit einer neueren Version von OpenFini gespeichert (Schema {schema}); diese Version öffnet ihn schreibgeschützt.",
   "Applies to the selected rows and columns. An empty height makes a row as high as its text.": "Gilt für die ausgewählten Zeilen und Spalten. Ohne Höhe wird eine Zeile so hoch wie ihr Text.",

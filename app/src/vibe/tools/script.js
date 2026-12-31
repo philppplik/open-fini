@@ -330,7 +330,7 @@ export function scriptTools(app, ctx) {
         if (!byPage.has(pg)) byPage.set(pg, textContrast(doc, pg));
         const e = byPage.get(pg).get(n.id);
         const worst = e && [...e.spots].sort((x, y) => x.ratio / x.need - y.ratio / y.need)[0];
-        if (worst) contrast.push({ id: n.id, color: worst.color, background: worst.background, ratio: worst.ratio, passes: worst.ratio >= worst.need, ...(e.unsure && { note: "Part of the text stands on a picture, gradient or effect; look at a screenshot." }) });
+        if (worst) contrast.push({ id: n.id, color: worst.color, background: worst.background, backdrop: worst.backdrop, ratio: worst.ratio, passes: worst.ratio >= worst.need, ...(e.unsure && { note: "Part of the text stands on a picture, gradient or effect; look at a screenshot." }) });
         else if (e?.unsure) contrast.push({ id: n.id, passes: null, note: "The text stands on a picture, gradient or effect; look at a screenshot." });
       }
       return { layers: boxes, ...m, ...(contrast.length ? { contrast } : {}) };
