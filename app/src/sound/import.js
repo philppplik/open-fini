@@ -1,6 +1,6 @@
 // Puts a sound file into a song.
 //
-//   songFromFile(app, file) → doc         a new song with the file on an audio track
+//   songFromFiles(app, files, onError) → doc  a new song with each file on an audio track
 //   addToSong(ws, files, { at, track }) → ids of the clips       into the open song, at the playhead
 //   importInto(ws, files, { at, track })                        the same, and tells the person what went wrong
 //
@@ -48,11 +48,21 @@ async function trackOps(file, rate, at) {
   };
 }
 
-export async function songFromFile(app, file) {
-  const title = stem(file.name);
-  const empty = protectMaster(emptyModel({ title, seed: crypto.getRandomValues(new Uint32Array(1))[0] }));
-  const { ops } = await trackOps(file, empty.rate, 0);
-  return openSoundModel(app, applyAll(empty, ops).model, { title });
+/** A new song from one file, or from several that belong together: each on a track of its own from the start. */
+export async function songFromFiles(app, files, onError) {
+  const title = stem(files[0].name);
+  let model = protectMaster(emptyModel({ title, seed: crypto.getRandomValues(new Uint32Array(1))[0] }));
+  let any = false;
+  for (const file of files) {
+    try {
+      const { ops } = await trackOps(file, model.rate, 0);
+      model = applyAll(model, ops).model;
+      any = true;
+    } catch (err) {
+      onError(file, err);
+    }
+  }
+  return any ? openSoundModel(app, model, { title }) : null;
 }
 
 /**

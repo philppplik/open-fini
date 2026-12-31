@@ -4,7 +4,7 @@ The work list for the stable version. It holds every known fault from the releas
 is open on GitHub (as of December 30, 2026). An item is **gone** only when its proof has run on the release build and somebody other than its author has looked at it.
 Items that stay go to the release page and to [known-limits.md](known-limits.md).
 
-State: **repaired** = in a beta.5 commit, proof on the release build still open · **in work** = a branch exists · **open** = nobody has it yet.
+State: **repaired** = in a commit, proof on the release build still open · **in work** = a branch exists · **open** = nobody has it yet.
 
 ## Must be gone
 
@@ -31,6 +31,24 @@ State: **repaired** = in a beta.5 commit, proof on the release build still open 
 | Code Studio, window 1024 × 700: the bottom dock is drawn 112 px high, but 110 px are stored, so it is 2 px lower after a restart | open | the journey allows 4 px | `dock-bottom-code-1024` with 0 px |
 | Show me, "Round the corners", window 1080 × 675: the field is hidden below the edge of the panel, the ring sits on the Layers tabs, the panel does not scroll to it | open | | the guide in a window of this size: the ring is on the visible field |
 | *Help ▸ OpenFini Website*, the About window and `package.json` name the old github.io address instead of https://ofini.philipp-paulik.de | open | | search the project for `github.io`; open both links in the installed app |
+
+## Found by the acceptance test of beta.5
+
+Repaired after beta.5, so they are in the next version.
+
+| Known issue | State | Branch or pull request | Proof |
+| --- | --- | --- | --- |
+| Vibe: in a chat with Auto-apply of its own, publishing, pushing and pulling ran without a question; plans, custom tools and scripts could carry calls past it | repaired | #435, after beta.5 | `tests/vibe/asks-again.test.js`; "Deploy the website now" at the level "Work through" in the installed app: the question waits |
+| Vibe, Canvas: the panel stays on slide 1 while the assistant works on slide 2 | repaired | #435, after beta.5 | journeys `vibe-canvas-late-picture`, `vibe-live-panel` (10 of 10) |
+| Vibe, Canvas: empty paper for 6 to 9 seconds before the first picture of a 3D scene (computer without a graphics chip) | repaired | #435, after beta.5 | journey `vibe-canvas-studios`: the panel says that it draws; the time itself is unchanged |
+| Sheet: a refused word and the question before closing fight for the focus, 192 notices in 5 seconds | repaired | #435, after beta.5 | journey `sheet-refused-word` |
+| Sheet: Ctrl+S writes half a formula into the file | repaired | #435, after beta.5 | journey `sheet-half-formula-save` |
+| Sheet: the first click on another tab only takes the typed text over | repaired | #435, after beta.5 | journey `sheet-tab-one-click` |
+| Scene: a video with 30 frames per second opens with 31 | repaired | #435, after beta.5 | `tests/scene/open-media.test.js` |
+| Vibe: a line of 4,000 characters blocks the window for 7 seconds | repaired | #435, after beta.5 | `tests/vibe/small-jobs.test.js` |
+| German: names in the Adjust panel of Pixel are English, and the 100 % check does not notice | repaired | #435, after beta.5 | `tests/i18n/effect-labels.test.js`, `tests/i18n/guard.test.js` |
+| Several documents at 390 px: the active tab lies outside of the strip | repaired | #435, after beta.5 | journey `narrow-tabs` |
+| Sound switched off: two dropped sound files open two questions | repaired | #435, after beta.5 | journey `open-music-many` |
 
 ## Sound Studio (Labs)
 

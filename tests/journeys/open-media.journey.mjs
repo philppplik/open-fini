@@ -92,4 +92,36 @@ export const journeys = [
       j.equal(await j.eval(() => [Object.keys(window.openfini.doc.office.model.tracks).length, window.openfini.docs.length]), [2, 1], "one undo step, one document");
     },
   },
+  {
+    name: "open-music-many",
+    options: { studio: "vector" },
+    async run(j) {
+      await j.eval(wav, 1);
+      // two files let go together, from the desktop onto the window
+      const drop = () => {
+        const data = new DataTransfer();
+        for (const name of ["Gitarre.wav", "Gesang.wav"]) data.items.add(new File([window.media["Lied.wav"]], name));
+        document.querySelector(".of-canvasarea").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+      };
+      const press = (text) => [...document.querySelectorAll("sl-button, button")].find((b) => b.textContent.trim() === text).click();
+      const questions = () => [...document.querySelectorAll(".of-dialog")].map((d) => [d.getAttribute("label"), /Gitarre\.wav, Gesang\.wav/.test(d.textContent)]);
+      await j.eval(drop);
+      await j.until(() => !!document.querySelector(".of-dialog"), "the question");
+      await j.eval(() => new Promise((r) => setTimeout(r, 800)));
+      j.equal(await j.eval(questions), [["Open 2 sound files", true]], "one question that names both files");
+      await j.shot("ask");
+      await j.eval(press, "Turn on Sound Studio");
+      await j.until(() => !!window.openfini.soundUI, "the song");
+      const song = () => [window.openfini.docs.length, Object.values(window.openfini.doc.office.model.sources).map((s) => s.name.replace(/\.wav$/, "")).sort(), Object.values(window.openfini.doc.office.model.clips).map((c) => c.at)];
+      j.equal(await j.eval(song), [1, ["Gesang", "Gitarre"], [0, 0]], "one song with both files from the start");
+      // the other answer: one film with both, one after the other
+      await j.eval(() => (window.openfini.setPref("labsSound", false), window.openfini.newDoc({ name: "Other", width: 300, height: 200, studio: "vector" }), window.openfini.setStudio("vector")));
+      await j.eval(drop);
+      await j.until(() => !!document.querySelector(".of-dialog"), "the question again");
+      await j.eval(() => new Promise((r) => setTimeout(r, 800)));
+      await j.eval(press, "Open in Scene Studio");
+      await j.until(() => window.openfini.doc?.office?.kind === "scene", "the film");
+      j.equal(await j.eval(() => [document.querySelectorAll(".of-dialog[open]").length, Object.values(window.openfini.doc.office.model.clips).map((c) => Math.round(c.start)).sort()]), [0, [0, 1]], "one film with both sounds");
+    },
+  },
 ];

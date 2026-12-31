@@ -1,6 +1,6 @@
 // The Data panel (right dock, Layout studio): table, cell and chart controls for the selection, plus the
 // insert shortcuts when nothing is selected.
-import { t as tr, t } from "../../i18n/index.js";
+import { t as tr, t, N_ } from "../../i18n/index.js";
 import { h, empty, frameScheduler } from "../../core/util.js";
 import { numField, selectField, switchField, button, segmented, colorField, section } from "../controls.js";
 import { isChart, editChart } from "../../core/data-nodes.js";

@@ -159,4 +159,41 @@ export const journeys = [
       j.equal(await j.eval(wideSettings), [], "sections of the Settings that need sideways scrolling");
     },
   },
+  {
+    name: "narrow-tabs",
+    options: { studio: "vector", lang: "de", view: { width: WIDTHS[0], height }, prefs },
+    async run(j) {
+      const strip = () => {
+        const box = document.querySelector(".of-doctabs");
+        const css = getComputedStyle(box);
+        const b = box.getBoundingClientRect();
+        const r = document.querySelector(".of-doctab.active").getBoundingClientRect();
+        return r.left >= b.left + parseFloat(css.paddingLeft) - 1 && r.right <= b.right - parseFloat(css.paddingRight) + 1;
+      };
+      await j.eval(() => {
+        for (let i = 1; i <= 7; i++) window.openfini.newDoc({ name: `Entwurf Nummer ${i}`, width: 300, height: 200, studio: "vector" });
+      });
+      const settle = () => j.eval(() => new Promise((r) => setTimeout(r, 150)));
+      await settle();
+      j.equal(await j.eval(strip), true, "the tab of the newest document is in the strip");
+      for (const i of [0, 3, 6]) {
+        await j.eval((n) => window.openfini.activateDoc(window.openfini.docs[n]), i);
+        await settle();
+        j.equal(await j.eval(strip), true, `the tab of document ${i + 1} is in the strip`);
+      }
+      await resize(j, 600);
+      await settle();
+      await resize(j, WIDTHS[0]);
+      await settle();
+      j.equal(await j.eval(strip), true, "still there after the window became narrower");
+      // the strip stays where the person scrolled it while the same document is open
+      const kept = await j.eval(() => {
+        const box = document.querySelector(".of-doctabs");
+        box.scrollLeft = 0;
+        window.openfini.emit("docs");
+        return box.scrollLeft;
+      });
+      j.equal(kept, 0, "a look at the other tabs is not undone");
+    },
+  },
 ];

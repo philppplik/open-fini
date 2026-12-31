@@ -169,14 +169,14 @@ export function attachTableTools(ws) {
     if (p.axis === "col")
       items = [word(t("Insert left"), op("colLeft")), word(t("Insert right"), op("colRight")), sep(),
         act("arrow-left", N_("Move column left"), op("moveCol", -1), !p.a), act("arrow-right", N_("Move column right"), op("moveCol", 1), p.b === T.cols.length - 1), sep(),
-        size(t("Width (mm)"), mm(T.cols[p.a]), (pt) => pt > 0 && ed.tableOp("colWidths", withWidth(ed, rect, pt))), sep(), act("trash", "Delete column", op("deleteCol"))];
+        size(t("Width (mm)"), mm(T.cols[p.a]), (pt) => pt > 0 && ed.tableOp("colWidths", withWidth(ed, rect, pt))), sep(), act("trash", N_("Delete column"), op("deleteCol"))];
     else if (p.axis === "row")
       items = [word(t("Insert above"), op("rowAbove")), word(t("Insert below"), op("rowBelow")), sep(),
         act("arrow-up", N_("Move row up"), op("moveRow", -1), !p.a), act("arrow-down", N_("Move row down"), op("moveRow", 1), p.b === T.rows.length - 1), sep(),
-        size(t("Height (mm)"), T.rows[p.a].height ? mm(T.rows[p.a].height) : "", (pt) => ed.tableOp("rowHeight", pt)), sep(), act("trash", "Delete row", op("deleteRow"))];
+        size(t("Height (mm)"), T.rows[p.a].height ? mm(T.rows[p.a].height) : "", (pt) => ed.tableOp("rowHeight", pt)), sep(), act("trash", N_("Delete row"), op("deleteRow"))];
     else
       items = [word(t("Equal widths"), cmd("office.distributeColumns")), word(t("Fit to content"), () => fitToContent(ed)), word(t("Fit to page"), cmd("office.fitTable")), sep(),
-        act("palette", "Table styles", cmd("office.tableStyles")), act("trash", "Delete table", op("deleteTable"))];
+        act("palette", N_("Table styles"), cmd("office.tableStyles")), act("trash", N_("Delete table"), op("deleteTable"))];
     const el = h("div.of-tt__bar", items);
     el.addEventListener("mousedown", (e) => e.target.tagName !== "INPUT" && e.preventDefault());
     return el;

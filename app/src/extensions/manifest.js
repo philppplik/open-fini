@@ -259,7 +259,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
     if (tid && label) templates.push(t);
   }
 
-  const handlers = (key, label) => {
+  const handlers = (key, what) => {
     const out = [];
     for (const [i, x] of list(r, `contributes.${key}`, cc[key], LIMITS[key]).entries()) {
       const p = `contributes.${key}[${i}]`;
@@ -270,7 +270,7 @@ export function validateManifest(raw, { hostVersion } = {}) {
       const hid = str(r, `${p}.id`, x.id, { max: 64, re: LOCAL_ID });
       const title = str(r, `${p}.title`, x.title, { max: 60 });
       const exts = (Array.isArray(x.extensions) ? x.extensions : x.extension !== undefined ? [x.extension] : []).map((e) => String(e).toLowerCase().replace(/^\./, ""));
-      if (!exts.length || exts.length > 10 || !exts.every((e) => /^[a-z0-9]{1,10}$/.test(e))) r.err(`${p}.extensions`, `needs 1–10 file extensions without dots, e.g. ["gpl"] for a ${label}`);
+      if (!exts.length || exts.length > 10 || !exts.every((e) => /^[a-z0-9]{1,10}$/.test(e))) r.err(`${p}.extensions`, `needs 1–10 file extensions without dots, e.g. ["gpl"] for a ${what}`);
       if (!hasCmd(x.command)) r.err(`${p}.command`, `“${x.command}” is not declared in contributes.commands`);
       if (hid && title && exts.length && hasCmd(x.command)) out.push({ id: hid, title, extensions: exts, command: x.command });
     }

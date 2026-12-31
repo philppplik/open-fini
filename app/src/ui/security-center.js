@@ -13,7 +13,7 @@ import { platform } from "../platform/index.js";
 import { t, N_, t as tr, tm } from "../i18n/index.js";
 
 const sw = (key, label, hint, extra = {}) => ({ type: "switch", key, label, hint, ...extra });
-const custom = (label, hint, render) => ({ type: "custom", label, hint, render });
+const custom = (label, searchWords, render) => ({ type: "custom", label, hint: searchWords, render });
 const action = (label, hint, btn, run, danger = false) => ({ type: "action", label, hint, button: btn, run, danger });
 
 // ------------------------------------------------------------------ clearing data
@@ -310,7 +310,7 @@ export function securitySection(app) {
         ],
       },
       { title: N_("Programs and terminal"), items: [custom(N_("Programs and terminal"), "terminal shell trust trusted folders assistant commands approval environment variables dev server log", (a) => lazyBlock(() => import("./settings-programs.js").then((m) => m.programSettings(a))))] },
-      { title: N_("Collaboration"), items: [custom("Collaboration rooms", "collaboration room relay encrypted invite members leave", (a, rerender) => collabStatus(a, rerender))] },
+      { title: N_("Collaboration"), items: [custom(N_("Collaboration rooms"), "collaboration room relay encrypted invite members leave", (a, rerender) => collabStatus(a, rerender))] },
       { title: N_("App lock"), items: [custom(N_("App lock passphrase encrypt idle"), "passphrase lock screen idle minutes hidden encrypt session recent files", (a, rerender) => lockControls(a, rerender))] },
       {
         title: N_("Opening files and links"),
@@ -334,7 +334,7 @@ export function securitySection(app) {
           action(N_("Delete all local data"), N_("Removes everything OpenFini stores here, including settings, the lock and the offline copy. Your saved files are not touched."), "Delete…", () => deleteAllDialog(app), true),
         ],
       },
-      { title: N_("Integrity"), items: [custom("Integrity self-check", "verify app files hashes manifest", () => integrityControls())] },
+      { title: N_("Integrity"), items: [custom(N_("Integrity self-check"), "verify app files hashes manifest", () => integrityControls())] },
       {
         title: "Reset",
         items: [action(N_("Reset all settings"), N_("Restores every setting in this dialog to its default. Your documents are not touched."), N_("Reset…"), async () => { if (await confirmDialog({ title: "Reset settings", message: "Restore all settings to their defaults?", ok: "Reset", danger: true })) { app.resetPrefs(); app.toast(tr("Settings reset."), "success", 1800); } }, true)],

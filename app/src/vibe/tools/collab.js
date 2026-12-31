@@ -64,7 +64,7 @@ export function collabTools(app) {
       if (!inRoom(app)) throw new Error("The user is not in a collaboration room. They can start or join one with Studio ▸ Collaborate…");
       const m = await app.collab.session.chat(a.text, a.reply_to ? { reply: a.reply_to } : {});
       return { posted: m.id };
-    }, { needsApproval: (a) => `Send “${String(a.text).slice(0, 120)}” to everyone in the room?` }),
+    }, { needsApproval: (a) => `Send “${String(a.text).slice(0, 120)}” to everyone in the room?`, alwaysAsk: true }),
 
     // ---- shared documents and "Edit together" (beta), docs/collaboration.md ▸ Live editing
     tool("share_document", "Shares the active document with the collaboration room: mode “live” makes it a linked live document that everyone with the Editor role edits together (beta; Vector, Pixel structure, Layout and Code; Office documents are shared as a copy), mode “copy” sends a snapshot others can open on their own. Only while the user is in a room.", {
@@ -75,7 +75,7 @@ export function collabTools(app) {
       const c = await rt(app);
       await c.shareFlow(doc, a.mode === "copy" ? "copy" : "live");
       return { shared: doc.name, mode: a.mode, status: c.liveStatus(doc) };
-    }, { needsApproval: (a) => `Share the document “${app.doc?.name || "?"}” with everyone in the room${a.mode === "copy" ? " as a copy" : " as a live document they can edit"}?` }),
+    }, { needsApproval: (a) => `Share the document “${app.doc?.name || "?"}” with everyone in the room${a.mode === "copy" ? " as a copy" : " as a live document they can edit"}?`, alwaysAsk: true }),
 
     tool("get_sharing_status", "Tells whether the active document is shared with the room: live or not, how many people edit it, whether editing is paused, who shared it, and whether this user may edit it.", {}, [], async () => {
       const doc = requireDoc(app);

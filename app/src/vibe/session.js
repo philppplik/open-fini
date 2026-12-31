@@ -59,6 +59,11 @@ const LOOK_WITH = { vector: "screenshot or describe_page", layout: "screenshot o
 // calls that wait for something else than the app: no limit, or a long one
 const NO_LIMIT = new Set(["ask_user", "propose_plan", "wait_agent", "plan_work", "work_task"]);
 const SLOW = /export|render|transcribe|compile|publish|^git_|^run_|generate_image|edit_image|^mcp_|^ext_|call_tool|add_source|crawl|to_scene|install|search_packages|computer/;
+// "Auto-apply" is about the document. These still ask in it: code that is new or not OpenFini's own, and what costs money,
+// starts a program, sends something to another service or into a room (comments), or deletes for good. "Always allow" is the person's answer to them;
+// what publishes, pushes or reaches other people asks every single time (`alwaysAsk` of the tool).
+const NEW_CODE = /^(?:mcp_|ext_)|^(?:create_tool|create_skill|create_extension|install_extension_from_url|install_vscode_extension|run_extension_command)$/;
+const OUTSIDE = new Set(["generate_image", "edit_image", "latex_compile", "scene_transcribe", "set_model_route", "forget_memory", "rag_remove", "add_comment", "reply_comment", "resolve_comment", "board_add_comment", "edit_file"]);
 const CONTEXT = 100_000; // estimated tokens of the conversation before older steps are shortened; the tools come on top
 const SAVE_EVERY = 5000;
 const CONTINUE = /^\s*(please |bitte )?(continue|go on|keep going|carry on|resume|weiter|mach(e)? weiter|weitermachen|fahr(e)? fort)( please| bitte)?[\s.!]*$/i;
@@ -271,6 +276,24 @@ export class VibeSession extends Emitter {
       this.pendingAsks.push(q);
       this.#setStatus("approval");
       this.emit("ask", q);
+    });
+  }
+
+  /** Asks the person about one call: true when it may run. No level and no mode answers instead (docs/security.md). */
+  #approve(call) {
+    return new Promise((resolve) => {
+      const endWait = this.status_.wait("approval", { name: call.name });
+      const req = { ...call, chatId: this.id, resolve: (ok) => {
+        endWait();
+        this.runLog?.approval(call.name, ok, call.reason);
+        this.pendingApprovals = this.pendingApprovals.filter((x) => x !== req);
+        this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
+        resolve(ok);
+      } };
+      if (call.agent) req.reason = `Agent “${call.agent.role}”: ${call.reason || `Allow ${call.name}?`}`;
+      this.pendingApprovals.push(req);
+      this.#setStatus("approval");
+      this.emit("approval", req);
     });
   }
 
@@ -511,7 +534,7 @@ export class VibeSession extends Emitter {
       if (t.alwaysAsk) return t.needsApproval?.(input) || false; // web tools: per-domain approval, never skipped by a mode or "Always allow"
       if (s.autoAllow.includes(t.name)) return false;
       const own = t.needsApproval?.(input);
-      if (mode === "auto") return t.name === "create_tool" || t.name.startsWith("mcp_") || t.name.startsWith("ext_") || t.name === "install_extension_from_url" || t.name === "create_extension" || t.name === "run_extension_command" || t.name === "create_skill" ? own || `Run ${t.name}?` : false;
+      if (mode === "auto") return NEW_CODE.test(t.name) ? own || `Run ${t.name}?` : OUTSIDE.has(t.name) && own;
       if (mode === "careful" && !t.readOnly && t.name !== "update_plan" && t.name !== "ask_user") return own || `Allow “${t.name}”?`;
       return own || false;
     };
@@ -742,6 +765,11 @@ export class VibeSession extends Emitter {
     const callTool = async (name, args) => {
       const t = byName.get(name);
       if (!t) throw new Error(`Unknown tool “${name}”.`);
+      if (this.#blocked(t)) throw new Error(GATE_ERROR);
+      if (!ctx.allowed(name)) throw new Error(`“${name}” is not allowed while the active skill restricts tools.`);
+      // the OK for a custom tool does not cover what leaves the document through it
+      const reason = await this.#policy(t, s.approval === "careful" ? { ...s, approval: "balanced" } : s)(args || {});
+      if (reason && !(await this.#approve({ id: uid("call"), name, input: args || {}, reason: String(reason === true ? `Run ${name}?` : reason) }))) throw new Error("The user declined this action.");
       return t.run(args, {});
     };
     const custom = customToolDefs(vibeStore.customTools, callTool, (text) => this.emit("notice", { kind: "log", text }));
@@ -889,20 +917,8 @@ export class VibeSession extends Emitter {
     // AI log (vibe/ai-log.js, docs/ai-logging.md): metadata by default, content only when verbose logging is on
     const runLog = vibeStore.settings.aiLog !== false ? createRunLog({ verbose: !!vibeStore.settings.aiLogVerbose }) : null;
     runLog?.start({ chat: this.id, model, provider: providerId, route: route.chain ? s.activeRoute || "chain" : null, system, skills: (this.ctx.skills || []).map((x) => x.name), tools: tools.length, prompt: text, source: this.chat.source || (this.hidden ? "quick-action" : "chat"), mode: s.approval });
-    const approve = (call) => new Promise((resolve) => {
-      const endWait = this.status_.wait("approval", { name: call.name });
-      const req = { ...call, chatId: this.id, resolve: (ok) => {
-        endWait();
-        runLog?.approval(call.name, ok, call.reason);
-        this.pendingApprovals = this.pendingApprovals.filter((x) => x !== req);
-        this.#setStatus(this.pendingApprovals.length || this.pendingAsks.length ? "approval" : "running");
-        resolve(ok);
-      } };
-      if (call.agent) req.reason = `Agent “${call.agent.role}”: ${call.reason || `Allow ${call.name}?`}`;
-      this.pendingApprovals.push(req);
-      this.#setStatus("approval");
-      this.emit("approval", req);
-    });
+    this.runLog = runLog;
+    const approve = (call) => this.#approve(call);
     // a look or a change, for the check before "done"; call_tool counts as the tool it calls
     const byName = new Map(tools.map((x) => [x.name, x]));
     const kindOf = (name, input) => {
@@ -973,7 +989,7 @@ export class VibeSession extends Emitter {
     const agentProvider = glue && route.policy.fallbackBackground ? await glue.buildRoutedProvider(this.hub, route, { primaryModel: providerId === "demo" ? undefined : agentModel }) : provider;
     const toolTimeout = (x, input) => {
       const name = x.name === "call_tool" ? String(input?.name || "call_tool") : x.name;
-      return x.waitsForUser || NO_LIMIT.has(name) ? 0 : SLOW.test(name) ? 60 * 60_000 : 10 * 60_000;
+      return x.waitsForUser || x.custom || NO_LIMIT.has(name) ? 0 : SLOW.test(name) ? 60 * 60_000 : 10 * 60_000;
     };
     const onFailure = async (e) => (await import("./call-help.js")).helpFor(e, { doc: this.app.doc, tools, skills: this.ctx.skills });
     const makeManager = (parentTools, depth, budget, signal, prefix) => {

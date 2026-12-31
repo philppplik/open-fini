@@ -96,6 +96,11 @@ function summarize(flat, page) {
   return [`Page “${page.name}” ${Math.round(page.w)}x${Math.round(page.h)} px${page.bg ? `, background ${page.bg}` : ", transparent"}: ${flat.length ? types : "empty"}.`, pal ? `Main colors: ${pal}.` : "", texts.length ? `Text: ${texts.join(", ")}${flat.filter((f) => f.text).length > 6 ? " …" : ""}.` : "", hidden ? `${hidden} hidden layer(s).` : "", outside ? `${outside} top-level layer(s) lie completely outside the page.` : ""].filter(Boolean).join(" ");
 }
 
+/** Throws for a call that needs the person: nobody can answer from inside a script. Reading can need it too (web, files, clipboard). */
+export async function scriptGate(t, args, ctx, where = "a script") {
+  if (t.readOnly ? await ctx.policy?.(t.name, args) : t.alwaysAsk || t.needsApproval?.(args)) throw new Error(`“${t.name}” needs the user's approval for each call, so it cannot run inside ${where}. Return the values and call ${t.name} directly.`);
+}
+
 export function powerTools(app, ctx) {
   const lookup = (name) => {
     const t = ctx.lookup?.(name);
@@ -149,6 +154,8 @@ export function powerTools(app, ctx) {
           const args = resolveRefs(s.args || {}, results);
           const problems = validateSchema(args, t.inputSchema, "args");
           if (problems.length) throw new Error(explain(s.tool, args, t.inputSchema, problems, "args"));
+          // a $ref can turn a harmless call into one the person was not asked about
+          if (JSON.stringify(args) !== JSON.stringify(s.args || {}) && !(await ctx.policy?.(s.tool, s.args || {})) && (await ctx.policy?.(s.tool, args))) throw new Error(`“${s.tool}” needs the user's approval with these values. Call it directly, with the values written out.`);
           const r = await t.run(args, { ...(c || {}), id: `${c?.id || "plan"}.${sid}`, name: s.tool });
           const v = resultValue(r);
           results[sid] = v;
@@ -179,15 +186,19 @@ export function powerTools(app, ctx) {
         });
         return { input: { ...a, steps }, notes };
       },
-      needsApproval: (a) => {
+      // each step keeps the rule it has as a call of its own, in every mode, and the question says what it is about
+      alwaysAsk: true,
+      needsApproval: async (a) => {
         const needs = [];
+        const lines = [];
         for (const s of a.steps || []) {
-          const r = ctx.policy?.(s.tool, s.args || {});
+          const r = await ctx.policy?.(s.tool, s.args || {});
           if (r) needs.push(s.tool);
+          if (r || lines.length < 20) lines.push(`${lines.length + 1}. ${s.tool}${typeof r === "string" && r !== `Allow “${s.tool}”?` ? `: ${r}` : ""}`);
         }
         if (!needs.length) return false;
-        const list = (a.steps || []).slice(0, 20).map((s, i) => `${i + 1}. ${s.tool}`).join("\n");
-        return `Run a plan of ${a.steps.length} steps (${[...new Set(needs)].join(", ")} need approval):\n${list}${a.steps.length > 20 ? "\n…" : ""}`;
+        const list = lines.join("\n");
+        return `Run a plan of ${a.steps.length} steps (${[...new Set(needs)].join(", ")} need approval):\n${list}${a.steps.length > lines.length ? "\n…" : ""}`;
       },
     }),
 
@@ -276,6 +287,7 @@ export function powerTools(app, ctx) {
         const t = lookup(name);
         if (!t.readOnly) throw new Error(`evaluate may only call read-only tools; “${name}” changes the document. Return the values and call the tool yourself (or use run_plan).`);
         if (ctx.allowed && !ctx.allowed(name)) throw new Error(`“${name}” is not allowed while the active skill restricts tools.`);
+        await scriptGate(t, args || {}, ctx, "evaluate");
         return resultValue(await t.run(args, {}));
       }, { timeoutMs: (a.timeoutSeconds || 5) * 1000, onLog: (s) => logs.length < 50 && logs.push(s), isolated: true });
       return { result, ...(logs.length ? { logs } : {}) };
