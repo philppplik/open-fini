@@ -24,7 +24,6 @@ const textField = ({ label: name, value = "", placeholder = "", multiline = fals
   return { el: h("label.of-textlabel", h("span.of-num__label", label), input), input, set: (v) => document.activeElement !== input && (input.value = v ?? "") };
 };
 
-const N_ = (s) => s; // marks texts for the i18n catalog; the controls translate them
 // prettier-ignore
 const PLACES = { all: N_("All"), outer: N_("Outer edge"), inner: N_("Inner lines"), top: N_("Top"), bottom: N_("Bottom"), left: N_("Left"), right: N_("Right"), none: N_("None"), auto: N_("Auto") };
 const CUR = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "CNY", "INR"];
