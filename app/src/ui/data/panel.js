@@ -319,7 +319,7 @@ export function createDataPanel(app) {
       sw(N_("Gridlines"), "gridlines"),
       h("div.of-row", optionalNum("Min", "min"), optionalNum("Max", "max")),
       sw(t("Logarithmic value axis"), "log"),
-      sel("Sort", "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
+      sel(N_("Sort"), "sort", [{ value: "none", label: tr("As entered") }, { value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]),
     );
     const marks = h(
       "div.of-form",
