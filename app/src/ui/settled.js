@@ -18,9 +18,17 @@ export function unfinished(doc = document, visible = seen) {
 
 export async function settled(ms = 4000, check = unfinished) {
   const end = performance.now() + ms;
-  while (check()) {
-    if (performance.now() > end) return false;
-    await new Promise((r) => setTimeout(r, 40));
+  // the main window of the desktop app is hidden meanwhile, and there timers run once a second: whatever loads wakes this
+  let wake = () => {};
+  const loaded = () => queueMicrotask(wake);
+  for (const ev of ["load", "error", "sl-load"]) globalThis.document?.addEventListener(ev, loaded, true);
+  try {
+    while (check()) {
+      if (performance.now() > end) return false;
+      await new Promise((r) => ((wake = r), setTimeout(r, 40)));
+    }
+    return true;
+  } finally {
+    for (const ev of ["load", "error", "sl-load"]) globalThis.document?.removeEventListener(ev, loaded, true);
   }
-  return true;
 }

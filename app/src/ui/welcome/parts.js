@@ -21,12 +21,12 @@ function drawing(entry) {
   return h("span.of-wl__abs", { style: { "--tpl": entry.accent || "var(--of-accent)" } }, h("em", nameOf(entry)), h("i", { style: { width: "70%" } }), h("i", { style: { width: "50%" } }), h("u"));
 }
 
-export function templatePicture(entry) {
+export function templatePicture(entry, lazy = false) {
   const src = pictureOf(entry.id, lang());
   const box = h("span.of-wl__pic", { "aria-hidden": "true" });
   if (!src) box.append(drawing(entry));
   else {
-    const img = h("img", { alt: "", loading: "lazy", decoding: "async", draggable: false });
+    const img = h("img", { alt: "", loading: lazy ? "lazy" : "eager", decoding: "async", draggable: false });
     img.addEventListener("load", () => box.classList.add("is-there"), { once: true });
     img.addEventListener("error", () => box.replaceChildren(drawing(entry)), { once: true });
     img.src = src;
@@ -35,8 +35,8 @@ export function templatePicture(entry) {
   return box;
 }
 
-export function templateCard(wl, entry) {
-  const pic = templatePicture(entry);
+export function templateCard(wl, entry, lazy) {
+  const pic = templatePicture(entry, lazy);
   const film = entry.studio === "scene";
   if (film) pic.append(h("span.of-wl__play", icon("play-btn")));
   const small = [kindOf(entry), entry.extension?.name].filter(Boolean).join(" · ");

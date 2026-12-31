@@ -73,7 +73,7 @@ export function templatesPage(wl) {
   const studios = [...new Set(templates.map((e) => e.studio))].filter((s) => count(s) || s === state.studio);
   const chip = (id, label, n) => h("button", { type: "button", class: id === state.studio ? "is-on" : "", "aria-pressed": String(id === state.studio), "data-studio": id || "all", onclick: () => (wl.go({ page: "templates", purpose: state.purpose, studio: id }), document.querySelector(`.of-wl__chips [data-studio="${id || "all"}"]`)?.focus({ preventScroll: true })) }, label, h("small", String(n)));
   const list = filterTemplates(inPurpose, { studio: state.studio });
-  const grid = h("div.of-wl__row.is-grid", { "data-keys": ".of-wl__item" }, mixed(list, !state.studio && !state.purpose).map((e) => templateCard(wl, e)));
+  const grid = h("div.of-wl__row.is-grid", { "data-keys": ".of-wl__item" }, mixed(list, !state.studio && !state.purpose).map((e, i) => templateCard(wl, e, i > 11)));
   wl.say(t("{n, plural, one {# template} other {# templates}}", { n: list.length }));
   return [
     head(title, null, pick),
