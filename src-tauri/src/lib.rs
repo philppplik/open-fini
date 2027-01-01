@@ -364,6 +364,7 @@ pub fn run() {
         .manage(workspace_watch::Watches::default())
         .manage(linked::Pages::default())
         .manage(inference::LocalAi::default())
+        .manage(inference::speech::SpeechAi::default())
         .manage(fileaccess::FileGrants::default())
         .manage(computer::Computer::default())
         .manage(native_door::Door::default())
@@ -446,6 +447,7 @@ pub fn run() {
             inference::local_ai_processor,
             inference::local_ai_stop,
             inference::local_ai_chat,
+            inference::speech::local_ai_hear,
             fileaccess::files_grants,
             fileaccess::files_grant_pick,
             fileaccess::files_grant_set_write,

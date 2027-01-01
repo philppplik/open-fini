@@ -43,7 +43,9 @@ test("every command the page names is allowed where it runs", () => {
     }
     if (text.includes("__TAURI__")) for (const [, cmd] of text.matchAll(/\binvoke\??\.?\(\s*["'`](\w+[_|]\w+)["'`]/g)) assert.ok(manifest.includes(cmd), `${file} calls ${cmd}, which the desktop side does not have`);
   }
-  assert.deepEqual(manifest.filter((c) => !seen.has(c)), [], "commands nobody calls");
+  // the page side comes with the voice settings; the line fails as soon as a file names it, and goes then
+  const coming = ["local_ai_hear"];
+  assert.deepEqual(manifest.filter((c) => !seen.has(c)), coming, "commands nobody calls");
 });
 
 test("every plugin and window call of the page is allowed in the main and in a second window", () => {

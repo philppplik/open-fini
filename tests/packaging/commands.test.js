@@ -10,7 +10,7 @@ const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")
 test("every Tauri command is in the manifest and the default capability", () => {
   const lib = read("src-tauri/src/lib.rs");
   const handler = /generate_handler!\[([\s\S]*?)\]/.exec(lib)[1];
-  const commands = [...handler.matchAll(/(?:\w+::)?(\w+),?/g)].map((m) => m[1]).filter(Boolean).sort();
+  const commands = [...handler.matchAll(/(?:\w+::)*(\w+),?/g)].map((m) => m[1]).filter(Boolean).sort();
   const manifest = [...read("src-tauri/build.rs").matchAll(/^\s*"(\w+)",$/gm)].map((m) => m[1]).sort();
   const own = (file) => JSON.parse(read(`src-tauri/capabilities/${file}`)).permissions.filter((p) => typeof p === "string" && p.startsWith("allow-")).map((p) => p.slice(6).replace(/-/g, "_"));
   // computer use has its own capability for the main window only (docs/vibe-computer-use.md); everything else is in default.json

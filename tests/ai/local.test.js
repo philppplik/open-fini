@@ -7,7 +7,7 @@ import { runAgent } from "../../app/src/ai/agent.js";
 import { buildSystemPrompt } from "../../app/src/ai/skills.js";
 import { createNetwork } from "../../app/src/core/network.js";
 
-const { models, engine } = JSON.parse(readFileSync(new URL("../../src-tauri/local-models.json", import.meta.url), "utf8"));
+const { models, engine, speech } = JSON.parse(readFileSync(new URL("../../src-tauri/local-models.json", import.meta.url), "utf8"));
 const by = (p) => models.find((m) => m.purpose === p);
 const pc = (gib, o = {}) => ({ memory: gib * 2 ** 30, gpus: [], unified: false, ...o });
 
@@ -18,6 +18,22 @@ test("the catalog has one model per purpose, each with source, exact version, li
     assert.ok(m.url.includes(m.version) && m.page.startsWith("https://") && m.licenseUrl.startsWith("https://"));
   }
   assert.ok(engine.files.every((f) => f.url.startsWith("https://github.com/ggml-org/llama.cpp/releases/download/")));
+});
+
+test("speech models: two files from one exact version, the sound part on the processor, only on this computer", () => {
+  for (const m of speech.models) {
+    assert.equal(m.files.length, 2);
+    for (const f of m.files) {
+      assert.match(f.sha256, /^[0-9a-f]{64}$/);
+      assert.equal(f.url, `https://huggingface.co/${m.source}/resolve/${m.version}/${f.file}`);
+    }
+    assert.ok(m.memoryBytes > m.files.reduce((n, f) => n + f.size, 0) && m.languages.includes("de") && m.languages.includes("en"));
+    assert.ok(!models.some((x) => x.id === m.id), "ids are unique across chat and speech");
+  }
+  const after = (k) => speech.args[speech.args.indexOf(k) + 1];
+  assert.equal(after("--host"), "127.0.0.1");
+  assert.equal(after("--mmproj"), "{sound}");
+  assert.ok(speech.args.includes("--no-mmproj-offload") && speech.args.includes("--offline"));
 });
 
 test("what fits: by memory, and by a graphics card that holds the whole model", () => {
@@ -92,13 +108,14 @@ test("a task that is too large and native errors come back as sentences, without
 
 test("the speed test writes a fixed number of tokens after a short first answer; a slow start is announced", async () => {
   let n = 0;
+  const seen = [];
   const c = core(async (a) => {
     a.onEvent.onmessage({ type: "starting" });
-    await new Promise((r) => setTimeout(r, n++ ? 0 : 60));
+    // the first start lasts until it is announced as slow, the second ends at once: no race with a busy computer
+    if (!n++) while (!seen.includes(true)) await new Promise((r) => setTimeout(r, 5));
     return [{ type: "head", status: 200, contentType: "application/json" }, data(JSON.stringify({ choices: [{ message: { content: "x" } }], timings: { predicted_per_second: n === 1 ? 3 : 40 } })), { type: "end" }];
   });
-  const seen = [];
-  assert.equal(await createLocalProvider({ core: c, onStart: (slow) => seen.push(slow), slow: 0.02 }).trial("m"), 40);
+  assert.equal(await createLocalProvider({ core: c, onStart: (slow) => seen.push(slow), slow: 0.5 }).trial("m"), 40);
   assert.deepEqual(seen, [false, true, false]);
   const sent = c.calls.map(([, a]) => JSON.parse(a.body));
   assert.deepEqual(sent.map((b) => [b.max_tokens, b.ignore_eos]), [[4, true], [64, true]]);
